@@ -37,7 +37,7 @@ public record Position(int x, int y) {
      * @return a value &gt;= 0, and 0 only when both positions are equal
      * @throws NullPointerException if {@code other} is {@code null}
      */
-    public int manhattenDistance(Position other){
+    public int manhattanDistance(Position other){
         Objects.requireNonNull(other, "other");
         return Math.abs(x- other.x)+ Math.abs(y- other.y);
     }

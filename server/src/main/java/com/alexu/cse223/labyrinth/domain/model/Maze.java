@@ -49,12 +49,12 @@ public final class Maze {
 
         this.height = layout.length;
         if (height < MIN_SIZE || height >MAX_SIZE){
-            throw new InvalidMazeException("Height must be"+ MIN_SIZE+ ".."+ MAX_SIZE+ " but was "+ height);
+            throw new InvalidMazeException("Height must be "+ MIN_SIZE+ ".."+ MAX_SIZE+ " but was "+ height);
         }
 
         this.width = layout[0].length;
         if (width < MIN_SIZE || width >MAX_SIZE){
-            throw new InvalidMazeException("Width must be"+ MIN_SIZE+ ".."+ MAX_SIZE+ " but was "+ width);
+            throw new InvalidMazeException("Width must be "+ MIN_SIZE+ ".."+ MAX_SIZE+ " but was "+ width);
         }
 
         this.cells = new Cell[height][width];
