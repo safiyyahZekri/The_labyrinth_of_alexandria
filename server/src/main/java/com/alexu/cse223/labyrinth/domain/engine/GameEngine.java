@@ -69,7 +69,7 @@ public class GameEngine {
             return List.of();
         }
 
-        int upcomingTurn = session.getTurnNumber() + 1;
+        int upcomingTurn = session.nextTurn();
         List<GameEvent> turnEvents = new ArrayList<>();
 
         hero.moveTo(targetPos);
@@ -120,11 +120,9 @@ public class GameEngine {
 
     private void collectGemIfPresent(int turn, Hero hero, List<GameEvent> turnEvents) {
         Position heroPos = hero.getPosition();
-        Iterator<Gem> iterator = session.getGems().iterator();
-        while (iterator.hasNext()) {
-            Gem gem = iterator.next();
+        for (Gem gem : session.getGems()) {
             if (gem.getPosition().equals(heroPos)) {
-                iterator.remove();
+                session.removeGem(gem);
                 hero.incrementGemsCollected();
                 hero.gainLife();
                 turnEvents.add(new GemCollected(turn, heroPos, hero.getLives()));
@@ -222,9 +220,11 @@ public class GameEngine {
     }
 
     private void finalizeTurn(int turn, GameStatus resultingStatus, List<GameEvent> turnEvents) {
-        session.setTurnNumber(turn);
-        session.setStatus(resultingStatus);
-        if (resultingStatus == GameStatus.WON || resultingStatus == GameStatus.LOST) {
+        if (resultingStatus == GameStatus.WON) {
+            session.markWon();
+            turnEvents.add(new GameEnded(turn, resultingStatus));
+        } else if (resultingStatus == GameStatus.LOST) {
+            session.markLost();
             turnEvents.add(new GameEnded(turn, resultingStatus));
         }
         for (GameEvent event : turnEvents) {
