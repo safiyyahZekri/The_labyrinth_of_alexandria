@@ -8,4 +8,8 @@ public class Gem {
         this.position = position;
     }
 
+    public Position getPosition() {
+        return position;
+    }
+
 }
