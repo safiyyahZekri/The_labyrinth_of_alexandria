@@ -17,9 +17,8 @@ public class RandomWalkStrategy implements EnemyMovementStrategy {
         List<Direction> dir = List.of(Direction.UP,Direction.DOWN,Direction.LEFT,Direction.RIGHT);
         Direction move = dir.get(movement_index);
 
-        while ( !maze.cellAt(enemyPosition.move(move)).isWalkable()
-
-        ) {
+        while ( !maze.cellAt(enemyPosition.move(move)).isWalkable() ) 
+        {
             movement_index = rnd.nextInt() %4;
             move = dir.get(movement_index);
         }    
