@@ -4,6 +4,9 @@ import com.alexu.cse223.labyrinth.domain.strategy.EnemyMovementStrategy;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Holds the runtime state of a single labyrinth match.
+ */
 public class GameSession {
     private final String id;
     private final Maze maze;
@@ -16,6 +19,17 @@ public class GameSession {
     private GameStatus status;
     private long elapsedMillis;
 
+    /**
+     * Creates a new active game session with turn count at zero and elapsed time at zero.
+     *
+     * @param id        unique session identifier
+     * @param maze      labyrinth layout for the match
+     * @param hero      player hero instance
+     * @param enemies   initial enemies in the session
+     * @param gems      initial gems in the session
+     * @param levelName configured level name
+     * @param strategy  movement strategy used for enemies
+     */
     public GameSession(String id, Maze maze, Hero hero, List<Enemy> enemies, List<Gem> gems,
                        String levelName, EnemyMovementStrategy strategy) {
         this.id = id;
@@ -30,70 +44,98 @@ public class GameSession {
         this.elapsedMillis = 0L;
     }
 
+    /** @return session identifier */
     public String getId() {
         return id;
     }
 
+    /** @return session maze */
     public Maze getMaze() {
         return maze;
     }
 
+    /** @return session hero */
     public Hero getHero() {
         return hero;
     }
 
+    /** @return list of enemies in the session */
     public List<Enemy> getEnemies() {
         return enemies;
     }
 
+    /** @return list of active gems in the session */
     public List<Gem> getGems() {
         return gems;
     }
 
+    /** @return level name */
     public String getLevelName() {
         return levelName;
     }
 
+    /** @return enemy movement strategy */
     public EnemyMovementStrategy getStrategy() {
         return strategy;
     }
 
+    /** @return current completed turn count */
     public int getTurnNumber() {
         return turnNumber;
     }
 
+    /** @return current game status */
     public GameStatus getStatus() {
         return status;
     }
 
+    /** @return accumulated active elapsed time in milliseconds */
     public long getElapsedMillis() {
         return elapsedMillis;
     }
 
+    /**
+     * Sets the current turn number.
+     *
+     * @param turnNumber updated turn count
+     */
     public void setTurnNumber(int turnNumber) {
         this.turnNumber = turnNumber;
     }
 
+    /**
+     * Sets the current game status.
+     *
+     * @param status new game status
+     */
     public void setStatus(GameStatus status) {
         this.status = status;
     }
 
+    /**
+     * Adds positive elapsed time while the match is not finished.
+     *
+     * @param deltaMillis elapsed time to add in milliseconds
+     */
     public void addElapsedMillis(long deltaMillis) {
         if (deltaMillis > 0 && !isFinished()) {
             this.elapsedMillis += deltaMillis;
         }
     }
 
+    /** @return {@code true} if the game is won or lost */
     public boolean isFinished() {
         return status == GameStatus.WON || status == GameStatus.LOST;
     }
 
+    /** Pauses the match if it is currently in progress. */
     public void pause() {
         if (status == GameStatus.IN_PROGRESS) {
             status = GameStatus.PAUSED;
         }
     }
 
+    /** Resumes the match if it is currently paused. */
     public void resume() {
         if (status == GameStatus.PAUSED) {
             status = GameStatus.IN_PROGRESS;
