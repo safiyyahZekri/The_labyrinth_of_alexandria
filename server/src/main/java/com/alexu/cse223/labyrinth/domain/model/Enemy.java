@@ -8,6 +8,10 @@ public class Enemy {
         this.position = position;
     }
 
+    public Position getPosition(){
+        return position;
+    } 
+
     public void moveTo(Position p){
         this.position = p;
     }
