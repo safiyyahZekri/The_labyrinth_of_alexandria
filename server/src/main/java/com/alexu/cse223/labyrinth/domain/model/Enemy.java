@@ -1,4 +1,4 @@
-public package com.alexu.cse223.labyrinth.domain.model;
+package com.alexu.cse223.labyrinth.domain.model;
 
 public class Enemy {
 
