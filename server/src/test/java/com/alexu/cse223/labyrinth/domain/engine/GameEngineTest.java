@@ -15,7 +15,7 @@ import com.alexu.cse223.labyrinth.domain.model.GameSession;
 import com.alexu.cse223.labyrinth.domain.model.GameStatus;
 import com.alexu.cse223.labyrinth.domain.model.Gem;
 import com.alexu.cse223.labyrinth.domain.model.Hero;
-import com.alexu.cse223.labyrinth.domain.model.LifeLoseCause;
+import com.alexu.cse223.labyrinth.domain.model.LifeLossCause;
 import com.alexu.cse223.labyrinth.domain.model.Maze;
 import com.alexu.cse223.labyrinth.domain.model.Position;
 import com.alexu.cse223.labyrinth.domain.strategy.EnemyMovementStrategy;
@@ -140,7 +140,7 @@ class GameEngineTest {
         assertEquals(entrance, hero.getPosition());
         assertEquals(2, hero.getLives());
         assertEquals(GameStatus.IN_PROGRESS, session.getStatus());
-        assertTrue(events.stream().anyMatch(e -> e instanceof LifeLost lost && lost.getCause() == LifeLoseCause.WELL));
+        assertTrue(events.stream().anyMatch(e -> e instanceof LifeLost lost && lost.getCause() == LifeLossCause.WELL));
     }
 
     @Test
@@ -182,7 +182,7 @@ class GameEngineTest {
 
         assertEquals(entrance, hero.getPosition());
         assertEquals(2, hero.getLives());
-        assertTrue(events.stream().anyMatch(e -> e instanceof LifeLost lost && lost.getCause() == LifeLoseCause.ENEMY));
+        assertTrue(events.stream().anyMatch(e -> e instanceof LifeLost lost && lost.getCause() == LifeLossCause.ENEMY));
     }
 
     @Test
@@ -195,7 +195,7 @@ class GameEngineTest {
 
         assertEquals(entrance, hero.getPosition());
         assertEquals(2, hero.getLives());
-        assertTrue(events.stream().anyMatch(e -> e instanceof LifeLost lost && lost.getCause() == LifeLoseCause.ENEMY));
+        assertTrue(events.stream().anyMatch(e -> e instanceof LifeLost lost && lost.getCause() == LifeLossCause.ENEMY));
     }
 
     @Test
