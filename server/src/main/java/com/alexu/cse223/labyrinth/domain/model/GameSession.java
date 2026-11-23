@@ -113,12 +113,12 @@ public class GameSession {
     }
 
     /**
-     * Adds positive elapsed time while the match is not finished.
+     * Adds positive elapsed time while the match is in progress.
      *
      * @param deltaMillis elapsed time to add in milliseconds
      */
     public void addElapsedMillis(long deltaMillis) {
-        if (deltaMillis > 0 && !isFinished()) {
+        if (deltaMillis > 0 && status == GameStatus.IN_PROGRESS) {
             this.elapsedMillis += deltaMillis;
         }
     }
