@@ -61,12 +61,12 @@ public class GameSession {
 
     /** @return list of enemies in the session */
     public List<Enemy> getEnemies() {
-        return enemies;
+        return List.copyOf(enemies);
     }
 
     /** @return list of active gems in the session */
     public List<Gem> getGems() {
-        return gems;
+        return List.copyOf(gems);
     }
 
     /** @return level name */
@@ -95,30 +95,52 @@ public class GameSession {
     }
 
     /**
-     * Sets the current turn number.
+     * Advances and returns the next turn number.
      *
-     * @param turnNumber updated turn count
+     * @return incremented turn number
      */
-    public void setTurnNumber(int turnNumber) {
-        this.turnNumber = turnNumber;
+    public int nextTurn() {
+        turnNumber++;
+        return turnNumber;
+    }
+
+    /** Marks the session as won. */
+    public void markWon() {
+        status = GameStatus.WON;
+    }
+
+    /** Marks the session as lost. */
+    public void markLost() {
+        status = GameStatus.LOST;
     }
 
     /**
-     * Sets the current game status.
+     * Adds a gem to the session.
      *
-     * @param status new game status
+     * @param gem gem to add
      */
-    public void setStatus(GameStatus status) {
-        this.status = status;
+    public void addGem(Gem gem) {
+        if (gem != null) {
+            gems.add(gem);
+        }
     }
 
     /**
-     * Adds positive elapsed time while the match is not finished.
+     * Removes a gem from the session.
+     *
+     * @param gem gem to remove
+     */
+    public void removeGem(Gem gem) {
+        gems.remove(gem);
+    }
+
+    /**
+     * Adds positive elapsed time while the match is in progress.
      *
      * @param deltaMillis elapsed time to add in milliseconds
      */
     public void addElapsedMillis(long deltaMillis) {
-        if (deltaMillis > 0 && !isFinished()) {
+        if (deltaMillis > 0 && status == GameStatus.IN_PROGRESS) {
             this.elapsedMillis += deltaMillis;
         }
     }

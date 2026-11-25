@@ -15,7 +15,7 @@ import com.alexu.cse223.labyrinth.domain.model.GameSession;
 import com.alexu.cse223.labyrinth.domain.model.GameStatus;
 import com.alexu.cse223.labyrinth.domain.model.Gem;
 import com.alexu.cse223.labyrinth.domain.model.Hero;
-import com.alexu.cse223.labyrinth.domain.model.LifeLoseCause;
+import com.alexu.cse223.labyrinth.domain.model.LifeLossCause;
 import com.alexu.cse223.labyrinth.domain.model.Maze;
 import com.alexu.cse223.labyrinth.domain.model.Position;
 import java.util.ArrayList;
@@ -28,7 +28,7 @@ import java.util.Set;
  * Executes single turns of a {@link GameSession}, resolving movement, hazards, enemies, gems, and events.
  */
 public class GameEngine {
-    private static final double GEM_SPAWN_PROBABILITY = 0.25;
+    private static final double GEM_SPAWN_PROBABILITY = 0.15;
     private static final int MAX_ACTIVE_GEMS = 3;
 
     private final GameSession session;
@@ -49,17 +49,15 @@ public class GameEngine {
     }
 
     /**
-     * Advances the game by one turn in the given direction.
+     * Advances the game by one turn in the given direction when in progress.
+     * Rejects moves with no state change or events while paused or finished.
      *
      * @param d direction to move the hero
      * @return immutable list of domain events emitted during the turn
      */
     public List<GameEvent> playTurn(Direction d) {
-        if (session.isFinished()) {
+        if (session.isFinished() || session.getStatus() == GameStatus.PAUSED) {
             return List.of();
-        }
-        if (session.getStatus() == GameStatus.PAUSED) {
-            session.resume();
         }
 
         Maze maze = session.getMaze();
@@ -71,14 +69,14 @@ public class GameEngine {
             return List.of();
         }
 
-        int upcomingTurn = session.getTurnNumber() + 1;
+        int upcomingTurn = session.nextTurn();
         List<GameEvent> turnEvents = new ArrayList<>();
 
         hero.moveTo(targetPos);
         turnEvents.add(new HeroMoved(upcomingTurn, currentPos, targetPos));
 
         Cell targetCell = maze.cellAt(targetPos);
-        CellType type = targetCell.getType();
+        CellType type = targetCell.type();
 
         if (type == CellType.EXIT) {
             finalizeTurn(upcomingTurn, GameStatus.WON, turnEvents);
@@ -86,7 +84,7 @@ public class GameEngine {
         }
 
         if (type == CellType.WELL) {
-            if (handleLifeLoss(upcomingTurn, LifeLoseCause.WELL, maze, hero, turnEvents)) {
+            if (handleLifeLoss(upcomingTurn, LifeLossCause.WELL, maze, hero, turnEvents)) {
                 return List.copyOf(turnEvents);
             }
         } else if (type == CellType.LOOPHOLE) {
@@ -101,7 +99,7 @@ public class GameEngine {
         collectGemIfPresent(upcomingTurn, hero, turnEvents);
 
         if (isEnemyAt(hero.getPosition())) {
-            if (handleLifeLoss(upcomingTurn, LifeLoseCause.ENEMY, maze, hero, turnEvents)) {
+            if (handleLifeLoss(upcomingTurn, LifeLossCause.ENEMY, maze, hero, turnEvents)) {
                 return List.copyOf(turnEvents);
             }
         }
@@ -109,7 +107,7 @@ public class GameEngine {
         moveEnemies(maze, hero);
 
         if (isEnemyAt(hero.getPosition())) {
-            if (handleLifeLoss(upcomingTurn, LifeLoseCause.ENEMY, maze, hero, turnEvents)) {
+            if (handleLifeLoss(upcomingTurn, LifeLossCause.ENEMY, maze, hero, turnEvents)) {
                 return List.copyOf(turnEvents);
             }
         }
@@ -122,11 +120,9 @@ public class GameEngine {
 
     private void collectGemIfPresent(int turn, Hero hero, List<GameEvent> turnEvents) {
         Position heroPos = hero.getPosition();
-        Iterator<Gem> iterator = session.getGems().iterator();
-        while (iterator.hasNext()) {
-            Gem gem = iterator.next();
+        for (Gem gem : session.getGems()) {
             if (gem.getPosition().equals(heroPos)) {
-                iterator.remove();
+                session.removeGem(gem);
                 hero.incrementGemsCollected();
                 hero.gainLife();
                 turnEvents.add(new GemCollected(turn, heroPos, hero.getLives()));
@@ -158,8 +154,8 @@ public class GameEngine {
             if (candidate != null
                     && maze.isInside(candidate)
                     && maze.isWalkable(candidate)
-                    && maze.cellAt(candidate).getType() != CellType.WELL
-                    && maze.cellAt(candidate).getType() != CellType.LOOPHOLE
+                    && maze.cellAt(candidate).type() != CellType.WELL
+                    && maze.cellAt(candidate).type() != CellType.LOOPHOLE
                     && !occupied.contains(candidate)) {
                 enemy.moveTo(candidate);
                 occupied.add(candidate);
@@ -181,7 +177,7 @@ public class GameEngine {
         for (int y = 0; y < maze.getHeight(); y++) {
             for (int x = 0; x < maze.getWidth(); x++) {
                 Position p = new Position(x, y);
-                CellType cellType = maze.cellAt(p).getType();
+                CellType cellType = maze.cellAt(p).type();
                 if ((cellType == CellType.FLOOR || cellType == CellType.ENTRANCE)
                         && !p.equals(hero.getPosition())
                         && !isEnemyAt(p)
@@ -206,7 +202,7 @@ public class GameEngine {
         return false;
     }
 
-    private boolean handleLifeLoss(int turn, LifeLoseCause cause, Maze maze,
+    private boolean handleLifeLoss(int turn, LifeLossCause cause, Maze maze,
                                    Hero hero, List<GameEvent> turnEvents) {
         hero.loseLife();
         turnEvents.add(new LifeLost(turn, cause, hero.getLives()));
@@ -216,14 +212,19 @@ public class GameEngine {
             return true;
         }
 
-        hero.moveTo(maze.getEntrance());
+        Position beforeRespawn = hero.getPosition();
+        Position entrance = maze.getEntrance();
+        hero.moveTo(entrance);
+        turnEvents.add(new HeroMoved(turn, beforeRespawn, entrance));
         return false;
     }
 
     private void finalizeTurn(int turn, GameStatus resultingStatus, List<GameEvent> turnEvents) {
-        session.setTurnNumber(turn);
-        session.setStatus(resultingStatus);
-        if (resultingStatus == GameStatus.WON || resultingStatus == GameStatus.LOST) {
+        if (resultingStatus == GameStatus.WON) {
+            session.markWon();
+            turnEvents.add(new GameEnded(turn, resultingStatus));
+        } else if (resultingStatus == GameStatus.LOST) {
+            session.markLost();
             turnEvents.add(new GameEnded(turn, resultingStatus));
         }
         for (GameEvent event : turnEvents) {

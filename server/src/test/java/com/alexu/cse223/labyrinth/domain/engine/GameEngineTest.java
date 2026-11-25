@@ -15,7 +15,7 @@ import com.alexu.cse223.labyrinth.domain.model.GameSession;
 import com.alexu.cse223.labyrinth.domain.model.GameStatus;
 import com.alexu.cse223.labyrinth.domain.model.Gem;
 import com.alexu.cse223.labyrinth.domain.model.Hero;
-import com.alexu.cse223.labyrinth.domain.model.LifeLoseCause;
+import com.alexu.cse223.labyrinth.domain.model.LifeLossCause;
 import com.alexu.cse223.labyrinth.domain.model.Maze;
 import com.alexu.cse223.labyrinth.domain.model.Position;
 import com.alexu.cse223.labyrinth.domain.strategy.EnemyMovementStrategy;
@@ -88,11 +88,24 @@ class GameEngineTest {
 
     @Test
     void flow1a_shouldDoNothingWhenGameAlreadyFinished() {
-        session.setStatus(GameStatus.WON);
+        session.markWon();
 
         List<GameEvent> events = engine.playTurn(Direction.RIGHT);
 
         assertTrue(events.isEmpty());
+        assertEquals(new Position(1, 1), hero.getPosition());
+        assertEquals(0, session.getTurnNumber());
+        verifyNoInteractions(publisher, strategy);
+    }
+
+    @Test
+    void shouldRejectMovesWhilePausedWithoutResumingOrAdvancingTurn() {
+        session.pause();
+
+        List<GameEvent> events = engine.playTurn(Direction.RIGHT);
+
+        assertTrue(events.isEmpty());
+        assertEquals(GameStatus.PAUSED, session.getStatus());
         assertEquals(new Position(1, 1), hero.getPosition());
         assertEquals(0, session.getTurnNumber());
         verifyNoInteractions(publisher, strategy);
@@ -131,7 +144,7 @@ class GameEngineTest {
     }
 
     @Test
-    void flow4b_shouldLoseLifeAndRespawnAtEntranceOnWell() {
+    void flow4b_shouldLoseLifeRespawnAtEntranceAndEmitRespawnHeroMovedOnWell() {
         Position wellPos = new Position(2, 1);
         when(maze.cellAt(wellPos)).thenReturn(new Cell(wellPos, CellType.WELL));
 
@@ -140,6 +153,16 @@ class GameEngineTest {
         assertEquals(entrance, hero.getPosition());
         assertEquals(2, hero.getLives());
         assertEquals(GameStatus.IN_PROGRESS, session.getStatus());
+
+        List<HeroMoved> movedEvents = events.stream()
+                .filter(HeroMoved.class::isInstance)
+                .map(HeroMoved.class::cast)
+                .toList();
+        assertEquals(2, movedEvents.size());
+        assertEquals(new Position(1, 1), movedEvents.get(0).getFrom());
+        assertEquals(wellPos, movedEvents.get(0).getTo());
+        assertEquals(wellPos, movedEvents.get(1).getFrom());
+        assertEquals(entrance, movedEvents.get(1).getTo());
         assertTrue(events.stream().anyMatch(e -> e instanceof LifeLost lost && lost.getCause() == LifeLoseCause.WELL));
     }
 
@@ -162,13 +185,13 @@ class GameEngineTest {
     void flow4d_shouldCollectGemAndGainLifeCappedAtFive() {
         hero.gainLife();
         hero.gainLife();
-        gems.add(new Gem(new Position(2, 1)));
+        session.addGem(new Gem(new Position(2, 1)));
 
         List<GameEvent> events = engine.playTurn(Direction.RIGHT);
 
         assertEquals(5, hero.getLives());
         assertEquals(1, hero.getGemsCollected());
-        assertTrue(gems.isEmpty());
+        assertTrue(session.getGems().isEmpty());
         assertTrue(events.stream().anyMatch(e -> e instanceof GemCollected));
     }
 
