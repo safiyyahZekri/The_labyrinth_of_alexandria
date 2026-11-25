@@ -15,7 +15,7 @@ import com.alexu.cse223.labyrinth.domain.model.GameSession;
 import com.alexu.cse223.labyrinth.domain.model.GameStatus;
 import com.alexu.cse223.labyrinth.domain.model.Gem;
 import com.alexu.cse223.labyrinth.domain.model.Hero;
-import com.alexu.cse223.labyrinth.domain.model.LifeLossCause;
+import com.alexu.cse223.labyrinth.domain.events.LifeLossCause;
 import com.alexu.cse223.labyrinth.domain.model.Maze;
 import com.alexu.cse223.labyrinth.domain.model.Position;
 import com.alexu.cse223.labyrinth.domain.strategy.EnemyMovementStrategy;
@@ -70,6 +70,16 @@ class GameEngineTest {
         lenient().when(maze.cellAt(any())).thenAnswer(inv -> new Cell(inv.getArgument(0), CellType.FLOOR));
         lenient().when(random.nextDouble()).thenReturn(0.99);
 
+        rebuildSession();
+    }
+
+    /**
+     * Creates a fresh session and engine from the current test fields.
+     *
+     * <p>{@link GameSession} copies the enemy list in its constructor, so a test that adds an
+     * enemy after {@link #setUp()} must call this again for the session to see it.
+     */
+    private void rebuildSession() {
         session = new GameSession("test-session", maze, hero, enemies, gems, "EASY", strategy);
         engine = new GameEngine(session, random, publisher);
     }
@@ -163,7 +173,7 @@ class GameEngineTest {
         assertEquals(wellPos, movedEvents.get(0).getTo());
         assertEquals(wellPos, movedEvents.get(1).getFrom());
         assertEquals(entrance, movedEvents.get(1).getTo());
-        assertTrue(events.stream().anyMatch(e -> e instanceof LifeLost lost && lost.getCause() == LifeLoseCause.WELL));
+        assertTrue(events.stream().anyMatch(e -> e instanceof LifeLost lost && lost.getCause() == LifeLossCause.WELL));
     }
 
     @Test
@@ -171,7 +181,6 @@ class GameEngineTest {
         Position holeA = new Position(2, 1);
         Position holeB = new Position(4, 4);
         when(maze.cellAt(holeA)).thenReturn(new Cell(holeA, CellType.LOOPHOLE));
-        when(maze.cellAt(holeB)).thenReturn(new Cell(holeB, CellType.LOOPHOLE));
         when(maze.partnerOf(holeA)).thenReturn(holeB);
 
         List<GameEvent> events = engine.playTurn(Direction.RIGHT);
@@ -199,26 +208,28 @@ class GameEngineTest {
     void flow4e_shouldLoseLifeWhenHeroStepsOntoEnemy() {
         Enemy enemy = new Enemy(new Position(2, 1));
         enemies.add(enemy);
+        rebuildSession();
         when(strategy.nextMove(eq(enemy), any(), any(), any())).thenReturn(new Position(2, 2));
 
         List<GameEvent> events = engine.playTurn(Direction.RIGHT);
 
         assertEquals(entrance, hero.getPosition());
         assertEquals(2, hero.getLives());
-        assertTrue(events.stream().anyMatch(e -> e instanceof LifeLost lost && lost.getCause() == LifeLoseCause.ENEMY));
+        assertTrue(events.stream().anyMatch(e -> e instanceof LifeLost lost && lost.getCause() == LifeLossCause.ENEMY));
     }
 
     @Test
     void flow6a_shouldLoseLifeWhenEnemyMovesOntoHero() {
         Enemy enemy = new Enemy(new Position(2, 2));
         enemies.add(enemy);
+        rebuildSession();
         when(strategy.nextMove(enemy, new Position(2, 1), maze, random)).thenReturn(new Position(2, 1));
 
         List<GameEvent> events = engine.playTurn(Direction.RIGHT);
 
         assertEquals(entrance, hero.getPosition());
         assertEquals(2, hero.getLives());
-        assertTrue(events.stream().anyMatch(e -> e instanceof LifeLost lost && lost.getCause() == LifeLoseCause.ENEMY));
+        assertTrue(events.stream().anyMatch(e -> e instanceof LifeLost lost && lost.getCause() == LifeLossCause.ENEMY));
     }
 
     @Test
