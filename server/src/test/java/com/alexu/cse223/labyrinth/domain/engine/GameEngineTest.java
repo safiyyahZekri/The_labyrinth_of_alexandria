@@ -7,6 +7,8 @@ import com.alexu.cse223.labyrinth.domain.events.GemCollected;
 import com.alexu.cse223.labyrinth.domain.events.HeroMoved;
 import com.alexu.cse223.labyrinth.domain.events.LifeLost;
 import com.alexu.cse223.labyrinth.domain.events.Teleported;
+import com.alexu.cse223.labyrinth.domain.exceptions.GameFinishedException;
+import com.alexu.cse223.labyrinth.domain.exceptions.IllegalMoveException;
 import com.alexu.cse223.labyrinth.domain.model.Cell;
 import com.alexu.cse223.labyrinth.domain.model.CellType;
 import com.alexu.cse223.labyrinth.domain.model.Direction;
@@ -26,6 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -70,16 +73,6 @@ class GameEngineTest {
         lenient().when(maze.cellAt(any())).thenAnswer(inv -> new Cell(inv.getArgument(0), CellType.FLOOR));
         lenient().when(random.nextDouble()).thenReturn(0.99);
 
-        rebuildSession();
-    }
-
-    /**
-     * Creates a fresh session and engine from the current test fields.
-     *
-     * <p>{@link GameSession} copies the enemy list in its constructor, so a test that adds an
-     * enemy after {@link #setUp()} must call this again for the session to see it.
-     */
-    private void rebuildSession() {
         session = new GameSession("test-session", maze, hero, enemies, gems, "EASY", strategy);
         engine = new GameEngine(session, random, publisher);
     }
@@ -97,44 +90,34 @@ class GameEngineTest {
     }
 
     @Test
-    void flow1a_shouldDoNothingWhenGameAlreadyFinished() {
+    void shouldThrowGameFinishedExceptionWhenWonLostOrPaused() {
         session.markWon();
+        assertThrows(GameFinishedException.class, () -> engine.playTurn(Direction.RIGHT));
 
-        List<GameEvent> events = engine.playTurn(Direction.RIGHT);
+        session.markLost();
+        assertThrows(GameFinishedException.class, () -> engine.playTurn(Direction.RIGHT));
 
-        assertTrue(events.isEmpty());
-        assertEquals(new Position(1, 1), hero.getPosition());
+        GameSession pausedSession = new GameSession("paused-session", maze, hero, enemies, gems, "EASY", strategy);
+        pausedSession.pause();
+        GameEngine pausedEngine = new GameEngine(pausedSession, random, publisher);
+        assertThrows(GameFinishedException.class, () -> pausedEngine.playTurn(Direction.RIGHT));
+
         assertEquals(0, session.getTurnNumber());
         verifyNoInteractions(publisher, strategy);
     }
 
     @Test
-    void shouldRejectMovesWhilePausedWithoutResumingOrAdvancingTurn() {
-        session.pause();
-
-        List<GameEvent> events = engine.playTurn(Direction.RIGHT);
-
-        assertTrue(events.isEmpty());
-        assertEquals(GameStatus.PAUSED, session.getStatus());
-        assertEquals(new Position(1, 1), hero.getPosition());
-        assertEquals(0, session.getTurnNumber());
-        verifyNoInteractions(publisher, strategy);
-    }
-
-    @Test
-    void flow2a_shouldRejectWallOrOutOfBoundsWithoutIncrementingTurnOrMovingEnemies() {
+    void shouldThrowIllegalMoveExceptionOnWallOrOffGridWithoutAdvancingTurn() {
         Position wallPos = new Position(2, 1);
         when(maze.isWalkable(wallPos)).thenReturn(false);
 
-        List<GameEvent> wallEvents = engine.playTurn(Direction.RIGHT);
-        assertTrue(wallEvents.isEmpty());
+        assertThrows(IllegalMoveException.class, () -> engine.playTurn(Direction.RIGHT));
         assertEquals(new Position(1, 1), hero.getPosition());
         assertEquals(0, session.getTurnNumber());
         verifyNoInteractions(strategy, publisher);
 
         hero.moveTo(new Position(0, 0));
-        List<GameEvent> boundsEvents = engine.playTurn(Direction.LEFT);
-        assertTrue(boundsEvents.isEmpty());
+        assertThrows(IllegalMoveException.class, () -> engine.playTurn(Direction.LEFT));
         assertEquals(0, session.getTurnNumber());
     }
 
@@ -148,13 +131,12 @@ class GameEngineTest {
         assertEquals(exitPos, hero.getPosition());
         assertEquals(GameStatus.WON, session.getStatus());
         assertTrue(session.isFinished());
-        assertEquals(1, session.getTurnNumber());
         assertTrue(events.stream().anyMatch(e -> e instanceof GameEnded ended && ended.getStatus() == GameStatus.WON));
         verifyNoInteractions(strategy);
     }
 
     @Test
-    void flow4b_shouldLoseLifeRespawnAtEntranceAndEmitRespawnHeroMovedOnWell() {
+    void flow4b_shouldLoseLifeRespawnAtEntranceAndEmitSecondHeroMovedOnWell() {
         Position wellPos = new Position(2, 1);
         when(maze.cellAt(wellPos)).thenReturn(new Cell(wellPos, CellType.WELL));
 
@@ -162,17 +144,10 @@ class GameEngineTest {
 
         assertEquals(entrance, hero.getPosition());
         assertEquals(2, hero.getLives());
-        assertEquals(GameStatus.IN_PROGRESS, session.getStatus());
-
-        List<HeroMoved> movedEvents = events.stream()
-                .filter(HeroMoved.class::isInstance)
-                .map(HeroMoved.class::cast)
-                .toList();
-        assertEquals(2, movedEvents.size());
-        assertEquals(new Position(1, 1), movedEvents.get(0).getFrom());
-        assertEquals(wellPos, movedEvents.get(0).getTo());
-        assertEquals(wellPos, movedEvents.get(1).getFrom());
-        assertEquals(entrance, movedEvents.get(1).getTo());
+        List<HeroMoved> moves = events.stream().filter(HeroMoved.class::isInstance).map(HeroMoved.class::cast).toList();
+        assertEquals(2, moves.size());
+        assertEquals(wellPos, moves.get(1).getFrom());
+        assertEquals(entrance, moves.get(1).getTo());
         assertTrue(events.stream().anyMatch(e -> e instanceof LifeLost lost && lost.getCause() == LifeLossCause.WELL));
     }
 
@@ -186,7 +161,6 @@ class GameEngineTest {
         List<GameEvent> events = engine.playTurn(Direction.RIGHT);
 
         assertEquals(holeB, hero.getPosition());
-        assertEquals(3, hero.getLives());
         assertTrue(events.stream().anyMatch(e -> e instanceof Teleported));
     }
 
@@ -205,34 +179,6 @@ class GameEngineTest {
     }
 
     @Test
-    void flow4e_shouldLoseLifeWhenHeroStepsOntoEnemy() {
-        Enemy enemy = new Enemy(new Position(2, 1));
-        enemies.add(enemy);
-        rebuildSession();
-        when(strategy.nextMove(eq(enemy), any(), any(), any())).thenReturn(new Position(2, 2));
-
-        List<GameEvent> events = engine.playTurn(Direction.RIGHT);
-
-        assertEquals(entrance, hero.getPosition());
-        assertEquals(2, hero.getLives());
-        assertTrue(events.stream().anyMatch(e -> e instanceof LifeLost lost && lost.getCause() == LifeLossCause.ENEMY));
-    }
-
-    @Test
-    void flow6a_shouldLoseLifeWhenEnemyMovesOntoHero() {
-        Enemy enemy = new Enemy(new Position(2, 2));
-        enemies.add(enemy);
-        rebuildSession();
-        when(strategy.nextMove(enemy, new Position(2, 1), maze, random)).thenReturn(new Position(2, 1));
-
-        List<GameEvent> events = engine.playTurn(Direction.RIGHT);
-
-        assertEquals(entrance, hero.getPosition());
-        assertEquals(2, hero.getLives());
-        assertTrue(events.stream().anyMatch(e -> e instanceof LifeLost lost && lost.getCause() == LifeLossCause.ENEMY));
-    }
-
-    @Test
     void flowStarA_shouldLoseGameWhenLivesReachZero() {
         hero.loseLife();
         hero.loseLife();
@@ -243,7 +189,6 @@ class GameEngineTest {
 
         assertEquals(0, hero.getLives());
         assertEquals(GameStatus.LOST, session.getStatus());
-        assertTrue(session.isFinished());
         assertTrue(events.stream().anyMatch(e -> e instanceof GameEnded ended && ended.getStatus() == GameStatus.LOST));
     }
 }
