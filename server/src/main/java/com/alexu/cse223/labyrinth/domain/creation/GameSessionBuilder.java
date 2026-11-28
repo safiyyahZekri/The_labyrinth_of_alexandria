@@ -19,7 +19,8 @@ import java.util.UUID;
  * (maze, level, seed, gem rate, maximum gems, enemy count).
  *
  * <p>The maze, the level and the {@link InhabitantFactory} are required; everything else has a
- * default. Enemies and the initial gems are created through the factory, so this class never
+ * default (including the session id, which is a random UUID unless {@link #id(String)} is used).
+ * Enemies and the initial gems are created through the factory, so this class never
  * calls {@code new Enemy(...)} or {@code new Gem(...)} itself.
  *
  * <p><b>Determinism.</b> All random choices made while building come from a
@@ -44,6 +45,7 @@ public class GameSessionBuilder {
     private static final int DEFAULT_MAX_GEMS = 3;
     private static final int DEFAULT_ENEMY_COUNT = 2;
 
+    private String id;
     private Maze maze;
     private String levelName;
     private EnemyMovementStrategy strategy;
@@ -61,6 +63,22 @@ public class GameSessionBuilder {
      */
     public GameSessionBuilder(InhabitantFactory factory) {
         this.factory = factory;
+    }
+
+    /**
+     * Sets the id of the session. Optional: without it a random UUID is generated. Setting it is
+     * what lets a restarted game keep the id its player already knows.
+     *
+     * @param sessionId the id to give the session
+     * @return this builder, for chaining
+     * @throws IllegalArgumentException if {@code sessionId} is {@code null} or blank
+     */
+    public GameSessionBuilder id(String sessionId) {
+        if (sessionId == null || sessionId.isBlank()) {
+            throw new IllegalArgumentException("session id must not be null or blank");
+        }
+        this.id = sessionId;
+        return this;
     }
 
     /**
@@ -149,8 +167,9 @@ public class GameSessionBuilder {
     }
 
     /**
-     * Assembles the session: a fresh id, the hero standing on the entrance, the requested
-     * number of enemies and a random handful of initial gems.
+     * Assembles the session: an id (random unless set with {@link #id(String)}), the hero
+     * standing on the entrance, the requested number of enemies and a random handful of initial
+     * gems.
      *
      * <p>Enemies and gems are only placed on plain FLOOR cells, so none starts on the entrance,
      * an exit, a well or a loophole, and no two inhabitants share a cell. Enemies are placed
@@ -175,7 +194,8 @@ public class GameSessionBuilder {
         List<Gem> gems = createInitialGems(freeCells, random);
         Hero hero = new Hero(maze.getEntrance());
 
-        return new GameSession(UUID.randomUUID().toString(), maze, hero, enemies, gems, levelName, strategy);
+        String sessionId = id != null ? id : UUID.randomUUID().toString();
+        return new GameSession(sessionId, maze, hero, enemies, gems, levelName, strategy);
     }
 
     private void requireConfigured() {
