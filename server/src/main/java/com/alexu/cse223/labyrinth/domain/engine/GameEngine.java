@@ -7,6 +7,8 @@ import com.alexu.cse223.labyrinth.domain.events.GemCollected;
 import com.alexu.cse223.labyrinth.domain.events.HeroMoved;
 import com.alexu.cse223.labyrinth.domain.events.LifeLost;
 import com.alexu.cse223.labyrinth.domain.events.Teleported;
+import com.alexu.cse223.labyrinth.domain.exceptions.GameFinishedException;
+import com.alexu.cse223.labyrinth.domain.exceptions.IllegalMoveException;
 import com.alexu.cse223.labyrinth.domain.model.Cell;
 import com.alexu.cse223.labyrinth.domain.model.CellType;
 import com.alexu.cse223.labyrinth.domain.model.Direction;
@@ -48,25 +50,27 @@ public class GameEngine {
     }
 
     /**
-     * Advances the game by one turn in the given direction when in progress.
-     * Rejects moves with no state change or events while paused or finished.
+     * Advances the game by one turn in the given direction: the hero moves, the effects of the
+     * new cell are applied, enemies move, collisions are re-checked, a gem may spawn, and the
+     * turn's events are published.
+     *
+     * <p>A rejected move changes nothing: the turn counter does not advance, no enemy moves,
+     * and no event is published.
      *
      * @param d direction to move the hero
      * @return immutable list of domain events emitted during the turn
+     * @throws GameFinishedException if the game is already won or lost, or is currently paused
+     * @throws IllegalMoveException  if the target cell is a wall or lies outside the maze
      */
     public List<GameEvent> playTurn(Direction d) {
-        if (session.isFinished() || session.getStatus() == GameStatus.PAUSED) {
-            return List.of();
-        }
+        requireAcceptingMoves();
 
         Maze maze = session.getMaze();
         Hero hero = session.getHero();
         Position currentPos = hero.getPosition();
         Position targetPos = currentPos.move(d);
 
-        if (!maze.isInside(targetPos) || !maze.isWalkable(targetPos)) {
-            return List.of();
-        }
+        requireLegalTarget(maze, d, currentPos, targetPos);
 
         int upcomingTurn = session.nextTurn();
         List<GameEvent> turnEvents = new ArrayList<>();
@@ -115,6 +119,26 @@ public class GameEngine {
 
         finalizeTurn(upcomingTurn, GameStatus.IN_PROGRESS, turnEvents);
         return List.copyOf(turnEvents);
+    }
+
+    private void requireAcceptingMoves() {
+        switch (session.getStatus()) {
+            case WON -> throw new GameFinishedException("The game has been won; no further moves are accepted");
+            case LOST -> throw new GameFinishedException("The game has been lost; no further moves are accepted");
+            case PAUSED -> throw new GameFinishedException("The game is paused; resume it before moving");
+            default -> { /* IN_PROGRESS: moves are accepted */ }
+        }
+    }
+
+    private void requireLegalTarget(Maze maze, Direction d, Position from, Position target) {
+        if (!maze.isInside(target)) {
+            throw new IllegalMoveException("Cannot move " + d + " from " + from
+                    + ": " + target + " is outside the maze");
+        }
+        if (!maze.isWalkable(target)) {
+            throw new IllegalMoveException("Cannot move " + d + " from " + from
+                    + ": " + target + " is a wall");
+        }
     }
 
     private void collectGemIfPresent(int turn, Hero hero, List<GameEvent> turnEvents) {
