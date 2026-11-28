@@ -188,7 +188,7 @@ public class GameEngine {
 
         if (!candidates.isEmpty()) {
             Position chosen = candidates.get(random.nextInt(candidates.size()));
-            session.getGems().add(new Gem(chosen));
+            session.addGem(new Gem(chosen));
         }
     }
 
