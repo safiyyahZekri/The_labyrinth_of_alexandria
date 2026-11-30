@@ -10,7 +10,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 
 /**
  * Adapter that turns a plain-text maze file into a {@link Maze}.
@@ -29,6 +28,7 @@ public class TextMazeAdapter implements MazeSource {
     private static final String BYTE_ORDER_MARK = "﻿";
 
     private final Path file;
+    private final String id;
 
     /**
      * Creates a source for one maze file. The file is not read here; it is read by
@@ -40,10 +40,8 @@ public class TextMazeAdapter implements MazeSource {
      * @throws IllegalArgumentException if the file name gives an empty id, such as {@code ".txt"}
      */
     public TextMazeAdapter(Path file) {
-        this.file = Objects.requireNonNull(file, "file");
-        if (id().isBlank()) {
-            throw new IllegalArgumentException("File name " + file + " does not contain a maze id");
-        }
+        this.id = MazeFileNames.idOf(file);
+        this.file = file;
     }
 
     /**
@@ -53,9 +51,7 @@ public class TextMazeAdapter implements MazeSource {
      */
     @Override
     public String id() {
-        String name = file.getFileName().toString();
-        int dot = name.lastIndexOf('.');
-        return dot < 0 ? name : name.substring(0, dot);
+        return id;
     }
 
     /**
