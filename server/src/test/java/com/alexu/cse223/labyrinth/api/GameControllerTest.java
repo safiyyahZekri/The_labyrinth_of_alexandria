@@ -255,6 +255,43 @@ class GameControllerTest {
     }
 
     @Test
+    void move_withInvalidDirection_returns400ErrorResponse() throws Exception {
+        mockMvc.perform(post("/api/games/{id}/move", "any-id")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"direction\":\"SIDEWAYS\"}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.status").value(400))
+            .andExpect(jsonPath("$.error").value("Bad Request"))
+            .andExpect(jsonPath("$.message").exists());
+    }
+
+    @Test
+    void move_withMalformedJson_returns400ErrorResponse() throws Exception {
+        mockMvc.perform(post("/api/games/{id}/move", "any-id")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{bad json"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").exists());
+    }
+
+    @Test
+    void moveReturns400WhenARequiredValueIsMissing() throws Exception {
+        String json = """
+            {"direction":"DOWN"}
+            """;
+
+        when(facade.move("45", Direction.DOWN)).thenThrow(new NullPointerException("d"));
+
+        mockMvc.perform(post("/api/games/{id}/move", "45")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(json))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.status").value(400))
+            .andExpect(jsonPath("$.error").value("Bad Request"))
+            .andExpect(jsonPath("$.message").value("A required value is missing"));
+    }
+
+    @Test
     void getHudReturnsTheHudValues() throws Exception {
         HudDto hud = new HudDto(3, new Position(1, 2), 7, 90.0, 2, "hard");
 
@@ -370,4 +407,23 @@ class GameControllerTest {
         assertGameNotFound(mockMvc.perform(delete("/api/games/{id}", "zzz")));
     } 
     
+    @Test
+    void unknownUrlReturns404ErrorResponse() throws Exception {
+        mockMvc.perform(get("/api/does-not-exist"))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.status").value(404))
+            .andExpect(jsonPath("$.error").value("Not Found"))
+            .andExpect(jsonPath("$.message").value("No such endpoint"));
+    }
+
+    @Test
+    void wrongHttpMethodReturns405ErrorResponse() throws Exception {
+        // /move only accepts POST, so a GET should be rejected
+        mockMvc.perform(get("/api/games/{id}/move", "45"))
+            .andExpect(status().isMethodNotAllowed())
+            .andExpect(jsonPath("$.status").value(405))
+            .andExpect(jsonPath("$.error").value("Method Not Allowed"))
+            .andExpect(jsonPath("$.message").value("HTTP method not supported here"));
+    }
+
 }
