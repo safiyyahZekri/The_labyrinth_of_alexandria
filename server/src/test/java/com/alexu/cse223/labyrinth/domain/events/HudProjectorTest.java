@@ -1,7 +1,6 @@
 package com.alexu.cse223.labyrinth.domain.events;
 
 import com.alexu.cse223.labyrinth.domain.model.GameStatus;
-import com.alexu.cse223.labyrinth.domain.events.LifeLossCause;
 import com.alexu.cse223.labyrinth.domain.model.Position;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
