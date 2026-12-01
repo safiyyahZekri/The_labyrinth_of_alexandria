@@ -1,5 +1,6 @@
 package com.alexu.cse223.labyrinth.domain.engine;
 
+import com.alexu.cse223.labyrinth.domain.creation.InhabitantFactory;
 import com.alexu.cse223.labyrinth.domain.events.EventPublisher;
 import com.alexu.cse223.labyrinth.domain.events.GameEnded;
 import com.alexu.cse223.labyrinth.domain.events.GameEvent;
@@ -48,6 +49,9 @@ class GameEngineTest {
     @Mock
     private EventPublisher publisher;
 
+    @Mock
+    private InhabitantFactory factory;
+
     private Position entrance;
     private Hero hero;
     private List<Enemy> enemies;
@@ -74,7 +78,7 @@ class GameEngineTest {
         lenient().when(random.nextDouble()).thenReturn(0.99);
 
         session = new GameSession("test-session", maze, hero, enemies, gems, "EASY", strategy);
-        engine = new GameEngine(session, random, publisher);
+        engine = new GameEngine(session, random, publisher, factory);
     }
 
     @Test
@@ -99,7 +103,7 @@ class GameEngineTest {
 
         GameSession pausedSession = new GameSession("paused-session", maze, hero, enemies, gems, "EASY", strategy);
         pausedSession.pause();
-        GameEngine pausedEngine = new GameEngine(pausedSession, random, publisher);
+        GameEngine pausedEngine = new GameEngine(pausedSession, random, publisher, factory);
         assertThrows(GameFinishedException.class, () -> pausedEngine.playTurn(Direction.RIGHT));
 
         assertEquals(0, session.getTurnNumber());
