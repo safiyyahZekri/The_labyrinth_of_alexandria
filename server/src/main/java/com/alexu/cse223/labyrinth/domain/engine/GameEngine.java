@@ -1,5 +1,6 @@
 package com.alexu.cse223.labyrinth.domain.engine;
 
+import com.alexu.cse223.labyrinth.domain.creation.InhabitantFactory;
 import com.alexu.cse223.labyrinth.domain.events.EventPublisher;
 import com.alexu.cse223.labyrinth.domain.events.GameEnded;
 import com.alexu.cse223.labyrinth.domain.events.GameEvent;
@@ -23,6 +24,7 @@ import com.alexu.cse223.labyrinth.domain.model.Position;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -35,6 +37,7 @@ public class GameEngine {
     private final GameSession session;
     private final RandomSource random;
     private final EventPublisher publisher;
+    private final InhabitantFactory factory;
 
     /**
      * Constructs a turn engine bound to a session, random source, and event publisher.
@@ -43,10 +46,11 @@ public class GameEngine {
      * @param random    deterministic or live random source
      * @param publisher event publisher for domain events
      */
-    public GameEngine(GameSession session, RandomSource random, EventPublisher publisher) {
+    public GameEngine(GameSession session, RandomSource random, EventPublisher publisher, InhabitantFactory factory) {
         this.session = session;
         this.random = random;
         this.publisher = publisher;
+        this.factory = Objects.requireNonNull(factory, "factory");
     }
 
     /**
@@ -212,7 +216,7 @@ public class GameEngine {
 
         if (!candidates.isEmpty()) {
             Position chosen = candidates.get(random.nextInt(candidates.size()));
-            session.addGem(new Gem(chosen));
+            session.addGem(factory.createGem(chosen));
         }
     }
 
