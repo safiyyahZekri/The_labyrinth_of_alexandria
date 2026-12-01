@@ -1,0 +1,249 @@
+package com.alexu.cse223.labyrinth.domain.creation;
+
+import com.alexu.cse223.labyrinth.domain.engine.RandomSource;
+import com.alexu.cse223.labyrinth.domain.engine.SeededRandomSource;
+import com.alexu.cse223.labyrinth.domain.model.CellType;
+import com.alexu.cse223.labyrinth.domain.model.Enemy;
+import com.alexu.cse223.labyrinth.domain.model.GameSession;
+import com.alexu.cse223.labyrinth.domain.model.Gem;
+import com.alexu.cse223.labyrinth.domain.model.Hero;
+import com.alexu.cse223.labyrinth.domain.model.Maze;
+import com.alexu.cse223.labyrinth.domain.model.Position;
+import com.alexu.cse223.labyrinth.domain.strategy.EnemyMovementStrategy;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Builder that assembles a ready-to-play {@link GameSession} from its many optional parts
+ * (maze, level, seed, gem rate, maximum gems, enemy count).
+ *
+ * <p>The maze, the level and the {@link InhabitantFactory} are required; everything else has a
+ * default (including the session id, which is a random UUID unless {@link #id(String)} is used).
+ * Enemies and the initial gems are created through the factory, so this class never
+ * calls {@code new Enemy(...)} or {@code new Gem(...)} itself.
+ *
+ * <p><b>Determinism.</b> All random choices made while building come from a
+ * {@link SeededRandomSource} created from {@link #seed(long)}, so two builders configured
+ * identically produce identical starting layouts. {@code Math.random()} is never used.
+ *
+ * <p>Typical use:
+ * <pre>{@code
+ * GameSession session = new GameSessionBuilder(factory)
+ *         .maze(maze)
+ *         .level("HARD", strategy)
+ *         .seed(42L)
+ *         .enemyCount(3)
+ *         .build();
+ * }</pre>
+ *
+ * <p>Instances are not thread-safe and are meant to be used once, then discarded.
+ */
+public class GameSessionBuilder {
+
+    private static final double DEFAULT_GEM_RATE = 0.15;
+    private static final int DEFAULT_MAX_GEMS = 3;
+    private static final int DEFAULT_ENEMY_COUNT = 2;
+
+    private String id;
+    private Maze maze;
+    private String levelName;
+    private EnemyMovementStrategy strategy;
+    private final InhabitantFactory factory;
+    private long seed;
+    private double gemRate = DEFAULT_GEM_RATE;
+    private int maxGems = DEFAULT_MAX_GEMS;
+    private int enemyCount = DEFAULT_ENEMY_COUNT;
+
+    /**
+     * Creates a builder that will use the given factory to create enemies and gems.
+     * The factory is not checked here; a missing one is reported by {@link #build()}.
+     *
+     * @param factory creates the inhabitants placed in the maze; required before {@code build()}
+     */
+    public GameSessionBuilder(InhabitantFactory factory) {
+        this.factory = factory;
+    }
+
+    /**
+     * Sets the id of the session. Optional: without it a random UUID is generated. Setting it is
+     * what lets a restarted game keep the id its player already knows.
+     *
+     * @param sessionId the id to give the session
+     * @return this builder, for chaining
+     * @throws IllegalArgumentException if {@code sessionId} is {@code null} or blank
+     */
+    public GameSessionBuilder id(String sessionId) {
+        if (sessionId == null || sessionId.isBlank()) {
+            throw new IllegalArgumentException("session id must not be null or blank");
+        }
+        this.id = sessionId;
+        return this;
+    }
+
+    /**
+     * Sets the maze the match is played in (required).
+     *
+     * @param m the maze layout; a maze is immutable, so it may be shared between sessions
+     * @return this builder, for chaining
+     */
+    public GameSessionBuilder maze(Maze m) {
+        this.maze = m;
+        return this;
+    }
+
+    /**
+     * Sets the difficulty level and the movement strategy its enemies use (required).
+     *
+     * @param name the level name shown to the player, such as {@code "EASY"}
+     * @param s    the strategy that decides every enemy's next cell
+     * @return this builder, for chaining
+     */
+    public GameSessionBuilder level(String name, EnemyMovementStrategy s) {
+        this.levelName = name;
+        this.strategy = s;
+        return this;
+    }
+
+    /**
+     * Sets the seed for all random choices made while building. The same seed with the same
+     * configuration always yields the same starting layout. Defaults to {@code 0}.
+     *
+     * @param s the seed value
+     * @return this builder, for chaining
+     */
+    public GameSessionBuilder seed(long s) {
+        this.seed = s;
+        return this;
+    }
+
+    /**
+     * Sets the probability of each initial gem slot being filled. Each of the
+     * {@link #maxGems(int) maxGems} slots is filled independently with this probability.
+     * Defaults to {@code 0.15}.
+     *
+     * @param p the probability, between 0.0 and 1.0 inclusive
+     * @return this builder, for chaining
+     * @throws IllegalArgumentException if {@code p} is outside [0, 1] or is not a number
+     */
+    public GameSessionBuilder gemRate(double p) {
+        if (Double.isNaN(p) || p < 0.0 || p > 1.0) {
+            throw new IllegalArgumentException("gemRate must be between 0 and 1 but was " + p);
+        }
+        this.gemRate = p;
+        return this;
+    }
+
+    /**
+     * Sets the maximum number of gems that may be on the board when the match starts.
+     * Defaults to {@code 3}.
+     *
+     * @param g the upper bound; 0 means the match starts with no gems
+     * @return this builder, for chaining
+     * @throws IllegalArgumentException if {@code g} is negative
+     */
+    public GameSessionBuilder maxGems(int g) {
+        if (g < 0) {
+            throw new IllegalArgumentException("maxGems must not be negative but was " + g);
+        }
+        this.maxGems = g;
+        return this;
+    }
+
+    /**
+     * Sets how many enemies are placed in the maze. Defaults to {@code 2}, the minimum the
+     * assignment requires.
+     *
+     * @param n the number of enemies; 0 is allowed (useful for tests)
+     * @return this builder, for chaining
+     * @throws IllegalArgumentException if {@code n} is negative
+     */
+    public GameSessionBuilder enemyCount(int n) {
+        if (n < 0) {
+            throw new IllegalArgumentException("enemyCount must not be negative but was " + n);
+        }
+        this.enemyCount = n;
+        return this;
+    }
+
+    /**
+     * Assembles the session: an id (random unless set with {@link #id(String)}), the hero
+     * standing on the entrance, the requested number of enemies and a random handful of initial
+     * gems.
+     *
+     * <p>Enemies and gems are only placed on plain FLOOR cells, so none starts on the entrance,
+     * an exit, a well or a loophole, and no two inhabitants share a cell. Enemies are placed
+     * first, then gems on the cells that remain. The result is in progress at turn 0.
+     *
+     * @return a new, playable session
+     * @throws IllegalStateException if the factory, the maze, the level name or the strategy
+     *                               has not been set, or if the maze has fewer free FLOOR
+     *                               cells than the requested enemy count
+     */
+    public GameSession build() {
+        requireConfigured();
+
+        RandomSource random = new SeededRandomSource(seed);
+        List<Position> freeCells = freeFloorCells();
+        if (freeCells.size() < enemyCount) {
+            throw new IllegalStateException("Maze '" + maze.getId() + "' has only " + freeCells.size()
+                    + " free floor cells but " + enemyCount + " enemies were requested");
+        }
+
+        List<Enemy> enemies = createEnemies(freeCells, random);
+        List<Gem> gems = createInitialGems(freeCells, random);
+        Hero hero = new Hero(maze.getEntrance());
+
+        String sessionId = id != null ? id : UUID.randomUUID().toString();
+        return new GameSession(sessionId, maze, hero, enemies, gems, levelName, strategy);
+    }
+
+    private void requireConfigured() {
+        if (factory == null) {
+            throw new IllegalStateException("An InhabitantFactory is required");
+        }
+        if (maze == null) {
+            throw new IllegalStateException("A maze is required; call maze(...) before build()");
+        }
+        if (levelName == null || strategy == null) {
+            throw new IllegalStateException("A level and strategy are required; call level(...) before build()");
+        }
+    }
+
+    /** Every plain FLOOR cell in row-by-row order; the fixed order keeps seeded placement repeatable. */
+    private List<Position> freeFloorCells() {
+        List<Position> cells = new ArrayList<>();
+        for (int y = 0; y < maze.getHeight(); y++) {
+            for (int x = 0; x < maze.getWidth(); x++) {
+                Position p = new Position(x, y);
+                if (maze.cellAt(p).type() == CellType.FLOOR) {
+                    cells.add(p);
+                }
+            }
+        }
+        return cells;
+    }
+
+    private List<Enemy> createEnemies(List<Position> freeCells, RandomSource random) {
+        List<Enemy> enemies = new ArrayList<>(enemyCount);
+        for (int i = 0; i < enemyCount; i++) {
+            enemies.add(factory.createEnemy(takeRandom(freeCells, random)));
+        }
+        return enemies;
+    }
+
+    private List<Gem> createInitialGems(List<Position> freeCells, RandomSource random) {
+        List<Gem> gems = new ArrayList<>(maxGems);
+        for (int slot = 0; slot < maxGems && !freeCells.isEmpty(); slot++) {
+            if (random.nextDouble() < gemRate) {
+                gems.add(factory.createGem(takeRandom(freeCells, random)));
+            }
+        }
+        return gems;
+    }
+
+    /** Removes and returns a random cell, so the same cell is never handed out twice. */
+    private static Position takeRandom(List<Position> cells, RandomSource random) {
+        return cells.remove(random.nextInt(cells.size()));
+    }
+}
