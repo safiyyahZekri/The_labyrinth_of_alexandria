@@ -1,11 +1,11 @@
 package com.alexu.cse223.labyrinth.domain.strategy;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.List;
+import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Looks up an {@link EnemyMovementStrategy} by level name ("EASY", "MEDIUM", ...).
@@ -14,8 +14,9 @@ import java.util.Objects;
  * an {@code if/else} chain: adding a new difficulty means registering one more entry, and no
  * caller changes (Open/Closed principle).
  *
- * <p>A new registry already knows the built-in levels: {@code EASY} (random walk) and
- * {@code MEDIUM} (greedy chase with {@link GreedyChaseStrategy#DEFAULT_RADIUS}). More can be
+ * <p>A new registry already knows the built-in levels: {@code EASY} (random walk),
+ * {@code MEDIUM} (greedy chase with {@link GreedyChaseStrategy#DEFAULT_RADIUS}) and
+ * {@code HARD} (shortest-path chase). More can be
  * added with {@link #register(String, EnemyMovementStrategy)}.
  *
  * <p>Level names are case-insensitive and ignore surrounding spaces, so {@code "easy"},
@@ -27,8 +28,10 @@ public class StrategyRegistry {
     public static final String EASY = "EASY";
     /** Name of the built-in greedy-chase level. */
     public static final String MEDIUM = "MEDIUM";
+    /** Name of the built-in shortest-path-chase level. */
+    public static final String HARD = "HARD";
 
-    // LinkedHashMap keeps registration order, so levels() lists EASY before MEDIUM.
+    // LinkedHashMap keeps registration order, so levels() lists EASY, MEDIUM, HARD in that order.
     // All access goes through synchronized methods because LinkedHashMap is not thread-safe.
     private final Map<String, EnemyMovementStrategy> strategies = new LinkedHashMap<>();
 
@@ -36,6 +39,7 @@ public class StrategyRegistry {
     public StrategyRegistry() {
         register(EASY, new RandomWalkStrategy());
         register(MEDIUM, new GreedyChaseStrategy());
+        register(HARD, new ShortestPathChaseStrategy());
     }
 
     /**
@@ -72,10 +76,11 @@ public class StrategyRegistry {
     /**
      * The names of all registered levels, upper-case, in registration order.
      *
-     * @return a new list; changing it does not affect the registry
+     * @return a new set that iterates in registration order; changing it does not affect the
+     *         registry
      */
-    public synchronized List<String> levels() {
-        return new ArrayList<>(strategies.keySet());
+    public synchronized Set<String> levels() {
+        return new LinkedHashSet<>(strategies.keySet());
     }
 
     private static String normalise(String level) {
