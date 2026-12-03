@@ -1,6 +1,7 @@
 package com.alexu.cse223.labyrinth.repository;
 
 import com.alexu.cse223.labyrinth.domain.creation.HardCodedMazes;
+import com.alexu.cse223.labyrinth.domain.creation.MazeSource;
 import com.alexu.cse223.labyrinth.domain.model.Maze;
 import java.util.Comparator;
 import java.util.List;
@@ -85,6 +86,22 @@ public final class GameRegistry implements GameRepository {
         mazes.put(maze.getId(), maze);
     }
 
+    /**
+     * Loads every given source and adds its maze to the catalogue. The registry only knows the
+     * {@link MazeSource} interface; the outer layer decides which adapters (text, JSON, ...) to pass.
+     *
+     * @param sources the maze sources to load; must not be {@code null}
+     * @throws com.alexu.cse223.labyrinth.domain.model.InvalidMazeException if a source holds an
+     *         invalid maze
+     * @throws java.io.UncheckedIOException if a source cannot be read
+     */
+    public void loadMazes(List<MazeSource> sources) {
+        Objects.requireNonNull(sources, "sources");
+        for (MazeSource source : sources) {
+            registerMaze(source.load());
+        }
+    }
+    
     /**
      * Number of games currently stored.
      *
