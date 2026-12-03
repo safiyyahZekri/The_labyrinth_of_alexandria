@@ -10,6 +10,8 @@ import com.alexu.cse223.labyrinth.domain.model.CellType;
 import com.alexu.cse223.labyrinth.domain.model.Enemy;
 import com.alexu.cse223.labyrinth.domain.model.Maze;
 import com.alexu.cse223.labyrinth.domain.model.Position;
+import java.util.HashSet;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -137,12 +139,60 @@ class ShortestPathChaseStrategyTest {
         }
     }
 
-    // ---- stays put when there is nothing to do ------------------------------------------
+    /** The enemy at (4, 4) is walled in by wells on every side, and the hero is out of reach. */
+    private static final Maze BOXED = HardCodedMazes.fromRows("boxed",
+            "##########",
+            "#S......E#",
+            "##########",
+            "####W#####",
+            "###W.W####",
+            "####W#####",
+            "##########",
+            "##########");
+
+    // ---- wanders when the hero cannot be reached ----------------------------------------
 
     @Test
-    void staysPutWhenTheHeroCannotBeReached() {
-        assertEquals(new Position(3, 4), move(SEALED, new Position(3, 4), new Position(2, 1)));
+    void wandersToARandomNeighbourWhenTheHeroCannotBeReached() {
+        Position start = new Position(3, 4);
+        Position hero = new Position(2, 1);
+        Set<Position> seen = new HashSet<>();
+        // One source for many turns, as in a real game. (Fresh java.util.Random objects with
+        // neighbouring seeds return almost the same first value, so that would hide variety.)
+        SeededRandomSource random = new SeededRandomSource(42);
+
+        for (int turn = 0; turn < 50; turn++) {
+            Position next = strategy.nextMove(new Enemy(start), hero, SEALED, random);
+
+            assertEquals(1, start.manhattanDistance(next), "turn " + turn + " did not take one step");
+            assertEquals(CellType.FLOOR, SEALED.cellAt(next).type(), "turn " + turn + " left the floor");
+            seen.add(next);
+        }
+        // (3, 4) has four floor neighbours; 50 turns should reach more than one of them.
+        assertTrue(seen.size() > 1, "the wandering never varied: " + seen);
     }
+
+    @Test
+    void wanderingIsRepeatableForTheSameSeed() {
+        Position start = new Position(3, 4);
+        Position hero = new Position(2, 1);
+
+        Position first = strategy.nextMove(new Enemy(start), hero, SEALED, new SeededRandomSource(7));
+        Position second = strategy.nextMove(new Enemy(start), hero, SEALED, new SeededRandomSource(7));
+
+        assertEquals(first, second);
+    }
+
+    @Test
+    void neverWandersIntoAWellAndStaysPutWhenBoxedIn() {
+        Position start = new Position(4, 4);
+        for (int seed = 0; seed < 20; seed++) {
+            assertEquals(start, strategy.nextMove(new Enemy(start), new Position(2, 1), BOXED,
+                    new SeededRandomSource(seed)));
+        }
+    }
+
+    // ---- stays put when there is nothing to do ------------------------------------------
 
     @Test
     void staysPutWhenAlreadyOnTheHero() {
@@ -152,7 +202,7 @@ class ShortestPathChaseStrategyTest {
     // ---- other rules ----------------------------------------------------------------------
 
     @Test
-    void ignoresRandomnessSoEverySeedGivesTheSameMove() {
+    void ignoresRandomnessWhileTheHeroIsReachableSoEverySeedGivesTheSameMove() {
         Enemy enemy = new Enemy(new Position(3, 4));
         Position hero = new Position(1, 4);
         Position expected = new Position(3, 5);
@@ -160,14 +210,13 @@ class ShortestPathChaseStrategyTest {
         for (int seed = 0; seed < 50; seed++) {
             assertEquals(expected, strategy.nextMove(enemy, hero, TRAP, new SeededRandomSource(seed)));
         }
-        assertEquals(expected, strategy.nextMove(enemy, hero, TRAP, null));
     }
 
     @Test
     void doesNotMoveTheEnemyItself() {
         Enemy enemy = new Enemy(new Position(3, 4));
 
-        strategy.nextMove(enemy, new Position(1, 4), TRAP, null);
+        strategy.nextMove(enemy, new Position(1, 4), TRAP, new SeededRandomSource(42));
 
         assertEquals(new Position(3, 4), enemy.getPosition());
     }
@@ -175,6 +224,12 @@ class ShortestPathChaseStrategyTest {
     @Test
     void rejectsMissingHeroPosition() {
         assertThrows(NullPointerException.class,
-                () -> strategy.nextMove(new Enemy(new Position(3, 4)), null, TRAP, null));
+                () -> strategy.nextMove(new Enemy(new Position(3, 4)), null, TRAP, new SeededRandomSource(42)));
+    }
+
+    @Test
+    void rejectsMissingRandomSource() {
+        assertThrows(NullPointerException.class,
+                () -> strategy.nextMove(new Enemy(new Position(3, 4)), new Position(1, 4), TRAP, null));
     }
 }
