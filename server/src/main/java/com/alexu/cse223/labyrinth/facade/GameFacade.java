@@ -25,9 +25,6 @@ import com.alexu.cse223.labyrinth.facade.dto.MazeSummaryDto;
 import com.alexu.cse223.labyrinth.repository.GameRepository;
 import com.alexu.cse223.labyrinth.repository.LiveGame;
 import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The single entry point into the domain (Facade pattern). The REST controllers talk only to
@@ -40,11 +37,11 @@ import java.util.concurrent.ConcurrentHashMap;
  * they are mapped to HTTP status codes.
  *
  * <p>Calls that change a game are synchronized on that game, because a game engine handles one
- * turn at a time.
+ * turn at a time. The facade keeps no state of its own: the player name and seed of a game live
+ * in its {@link LiveGame}, so a restart can replay the game identically.
  *
- * <p>The facade also remembers the player name and the seed of each game it started, because
- * neither is part of {@link LiveGame}. They are needed to answer with the player's name and to
- * replay a restarted game with the same seed.
+ * <p>Missing or blank request values are rejected with {@link IllegalArgumentException} before
+ * any lookup happens.
  */
 public class GameFacade {
 
@@ -54,10 +51,6 @@ public class GameFacade {
     private final GameRepository repository;
     private final StrategyRegistry strategies;
     private final InhabitantFactory factory;
-    private final Map<String, GameInfo> infoByGameId = new ConcurrentHashMap<>();
-
-    /** What a started game needs remembered besides its {@link LiveGame}. */
-    private record GameInfo(String playerName, long seed) { }
 
     /**
      * Creates a facade over its collaborators, which are injected so tests can mock them.
@@ -93,19 +86,19 @@ public class GameFacade {
      * @param seed       the seed that makes the game replay identically, or {@code null} to
      *                   have one chosen
      * @return the initial state, including the new game id
-     * @throws IllegalArgumentException if {@code playerName} is {@code null} or blank, or
-     *                                  {@code level} is {@code null} or not a known level
+     * @throws IllegalArgumentException if {@code playerName}, {@code mazeId} or {@code level} is
+     *                                  {@code null} or blank, or {@code level} is not a known level
      * @throws MazeNotFoundException    if {@code mazeId} is not in the catalogue
      */
     public GameStateDto startGame(String playerName, String mazeId, String level, Long seed) {
         requireText(playerName, "playerName");
+        requireText(mazeId, "mazeId");
         requireText(level, "level");
         Maze maze = repository.findMaze(mazeId).orElseThrow(() -> new MazeNotFoundException(mazeId));
         EnemyMovementStrategy strategy = strategyFor(level);
 
         long actualSeed = seed != null ? seed : newSeed();
-        LiveGame live = assemble(null, maze, level, strategy, actualSeed);
-        infoByGameId.put(live.session().getId(), new GameInfo(playerName, actualSeed));
+        LiveGame live = assemble(null, maze, level, strategy, actualSeed, playerName);
         repository.save(live);
         return toState(live, List.of());
     }
@@ -133,7 +126,9 @@ public class GameFacade {
      * @throws GameFinishedException if the game is already won, lost or paused
      */
     public GameStateDto move(String gameId, Direction d) {
-        Objects.requireNonNull(d, "d");
+        if (d == null){
+            throw new IllegalArgumentException("direction must not be null");
+        }
         LiveGame live = requireGame(gameId);
         synchronized (live) {
             List<GameEvent> events = live.engine().playTurn(d);
@@ -169,12 +164,10 @@ public class GameFacade {
         LiveGame old = requireGame(gameId);
         synchronized (old) {
             GameSession session = old.session();
-            String id = session.getId();
-            GameInfo info = infoByGameId.getOrDefault(id, new GameInfo(null, newSeed()));
 
+            long seed = old.seed() != null ? old.seed() : newSeed();
             EnemyMovementStrategy strategy = strategyFor(session.getLevelName());
-            LiveGame fresh = assemble(id, session.getMaze(), session.getLevelName(), strategy, info.seed());
-            infoByGameId.put(id, info);
+            LiveGame fresh = assemble(session.getId(), session.getMaze(), session.getLevelName(), strategy, seed, old.playerName());
             repository.save(fresh);
             return toState(fresh, List.of());
         }
@@ -222,7 +215,6 @@ public class GameFacade {
     public void deleteGame(String gameId) {
         requireGame(gameId);
         repository.delete(gameId);
-        infoByGameId.remove(gameId);
     }
 
     private LiveGame requireGame(String gameId) {
@@ -240,7 +232,7 @@ public class GameFacade {
     }
 
     /** Builds a session and wires its engine, event publisher, HUD projector and event log. */
-    private LiveGame assemble(String id, Maze maze, String level, EnemyMovementStrategy strategy, long seed) {
+    private LiveGame assemble(String id, Maze maze, String level, EnemyMovementStrategy strategy, long seed , String playerName) {
         GameSessionBuilder builder = new GameSessionBuilder(factory)
                 .maze(maze)
                 .level(level, strategy)
@@ -257,16 +249,15 @@ public class GameFacade {
         publisher.subscribe(hud);
         publisher.subscribe(log);
 
-        GameEngine engine = new GameEngine(session, new SeededRandomSource(seed ^ ENGINE_SEED_SALT), publisher);
-        return new LiveGame(session, engine, hud, log);
+        GameEngine engine = new GameEngine(session, new SeededRandomSource(seed ^ ENGINE_SEED_SALT), publisher, factory);
+        return new LiveGame(session, engine, hud, log, playerName, seed);
     }
 
     private GameStateDto toState(LiveGame live, List<GameEvent> events) {
         GameSession s = live.session();
-        GameInfo info = infoByGameId.get(s.getId());
         return new GameStateDto(
                 s.getId(),
-                info != null ? info.playerName() : null,
+                live.playerName(),
                 s.getLevelName(),
                 s.getStatus(),
                 s.getTurnNumber(),

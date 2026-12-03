@@ -1,6 +1,7 @@
 package com.alexu.cse223.labyrinth.domain.engine;
 
 import com.alexu.cse223.labyrinth.domain.creation.HardCodedMazes;
+import com.alexu.cse223.labyrinth.domain.creation.InhabitantFactory;
 import com.alexu.cse223.labyrinth.domain.events.EventPublisher;
 import com.alexu.cse223.labyrinth.domain.events.GameEnded;
 import com.alexu.cse223.labyrinth.domain.events.GameEvent;
@@ -69,8 +70,23 @@ class GameEngineScenarioTest {
     private final List<Gem> gems = new ArrayList<>();
     private final Map<Enemy, Position> proposals = new HashMap<>();
     private final FixedRandom random = new FixedRandom();
+    private final List<Position> gemsCreatedByFactory = new ArrayList<>();
     private GameSession session;
     private GameEngine engine;
+
+    /** Factory that records every gem the engine asks it to create. */
+    private final InhabitantFactory factory = new InhabitantFactory() {
+        @Override
+        public Enemy createEnemy(Position p) {
+            return new Enemy(p);
+        }
+
+        @Override
+        public Gem createGem(Position p) {
+            gemsCreatedByFactory.add(p);
+            return new Gem(p);
+        }
+    };
 
     /** Enemy that stays put unless a test registers a proposal for it (null is a valid proposal). */
     private final EnemyMovementStrategy strategy =
@@ -281,6 +297,24 @@ class GameEngineScenarioTest {
     }
 
     @Test
+    void spawnedGemsAreCreatedByTheInhabitantFactory() {
+        random.spawnRoll = 0.0;
+        startEngine();
+
+        engine.playTurn(Direction.RIGHT);
+
+        assertEquals(1, gemsCreatedByFactory.size());
+        assertEquals(session.getGems().get(0).getPosition(), gemsCreatedByFactory.get(0));
+    }
+
+    @Test
+    void engineRequiresAFactory() {
+        assertThrows(NullPointerException.class,
+                () -> new GameEngine(new GameSession("s", maze, hero, enemies, gems, "TEST", strategy),
+                        random, new EventPublisher(), null));
+    }
+
+    @Test
     void noGemSpawnsWhenTheBoardAlreadyHoldsTheMaximum() {
         gems.add(new Gem(new Position(4, 4)));
         gems.add(new Gem(new Position(4, 5)));
@@ -344,7 +378,7 @@ class GameEngineScenarioTest {
         session = new GameSession("test-session", maze, hero, enemies, gems, "TEST", strategy);
         EventPublisher publisher = new EventPublisher();
         publisher.subscribe(e -> { /* the returned list is what these tests inspect */ });
-        engine = new GameEngine(session, random, publisher);
+        engine = new GameEngine(session, random, publisher, factory);
     }
 
     private void assertEnemyStays(Position start, Position proposal) {

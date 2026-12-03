@@ -214,7 +214,7 @@ class GameFacadeTest {
         RandomSource random = mock(RandomSource.class);
         lenient().when(random.nextDouble()).thenReturn(0.99);
 
-        GameEngine engine = new GameEngine(session, random, publisher);
+        GameEngine engine = new GameEngine(session, random, publisher, factory);
         return new LiveGame(session, engine, hud, log);
     }
 }
