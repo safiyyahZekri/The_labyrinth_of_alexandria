@@ -1,2 +1,94 @@
-# The_labyrinth_of_alexandria
-Programming 2 project
+# The Labyrinth of Alexandria
+
+CSE 223 (Programming 2) team project. A turn-based maze game: the hero walks from the entrance
+to an exit while enemies hunt them. Wells cost a life, loopholes teleport the hero to their
+partner, and gems give an extra life. The game runs on a Spring Boot server (Java 21); the player
+uses an Angular client in the browser.
+
+## Repository layout
+
+| Folder | What is in it |
+|---|---|
+| `server/` | Spring Boot server: domain model, game engine, enemy strategies, REST API |
+| `server/mazes/` | Maze files (`.txt` / `.json`), loaded when the server starts |
+| `client/` | Angular 22 client |
+| `docs/uml/` | Use-case, class and sequence diagrams (draw.io) |
+
+## Running it (development)
+
+You need JDK 21 and Node.js 22.22+, 24.15+ or 26.
+
+```
+cd server && ./mvnw spring-boot:run            # terminal 1: API on http://localhost:8080
+cd client && npm install && npm start          # terminal 2: game on http://localhost:4200
+```
+
+The server must be started from the `server/` folder, because that is where it looks for
+`mazes/`. In development the Angular dev server forwards every `/api/...` request to port 8080
+(`client/proxy.conf.json`), so no CORS setup is needed.
+*(The final "build and run in at most 3 commands" setup is still to come in week 3.)*
+
+Tests: `cd server && ./mvnw test` (JUnit 5) and `cd client && npx ng test --watch=false` (Vitest).
+
+## REST API
+
+| Method and path | Does |
+|---|---|
+| `GET /api/mazes` | List the mazes (id, width, height) |
+| `POST /api/games` | Start a game: `{playerName, mazeId, level, seed?}` → 201 + game state |
+| `GET /api/games/{id}` | Current game state |
+| `POST /api/games/{id}/move` | `{direction: "UP"\|"DOWN"\|"LEFT"\|"RIGHT"}` → game state with this turn's events |
+| `GET /api/games/{id}/hud` | Lives, position, turn, bearing to the exit, gems, level |
+| `POST /api/games/{id}/restart` · `/pause` · `/resume` | Control the game |
+| `DELETE /api/games/{id}` | Quit the game |
+
+Every error has the same JSON shape: `{status, error, message}`.
+
+## Maze files
+
+Put a `.txt` or `.json` file in `server/mazes/`. The file name is the maze id
+(`catacomb-3.txt` → `catacomb-3`), and no code has to change. Legend: `#` wall, `.` floor,
+`S` entrance (exactly one), `E` exit (at least one), `W` well, digits `1`-`9` loophole pairs
+(each digit exactly twice). A `.txt` file has one row per line; a `.json` file is
+`{"rows": ["...", "..."]}`. Size: 8 to 40 cells per side. A broken file stops the server at
+start-up with an error that names the problem. The built-in mazes `catacomb-1` and `catacomb-2`
+are always available as well.
+
+## Team design decisions
+
+The specification leaves the following points open; this is what we decided and why.
+
+1. **Levels.** EASY = random walk. MEDIUM = greedy chase within a radius of 5 (Manhattan
+   distance), random walk otherwise. HARD = shortest path (breadth-first search, recomputed
+   every turn).
+2. **HARD when the hero cannot be reached** (for example, after teleporting into an area that
+   only a loophole leads to): the enemy wanders to a random neighbour, like EASY, until a path
+   exists again. Standing still would look broken; wandering keeps the game alive.
+3. **Where enemies may step.** Never on a wall, a well or the entrance. They may step onto a
+   loophole only while the hero stands on it (to catch a hero who just teleported), and enemies
+   never teleport. This rule lives in one place, `Maze.isEnterableByEnemy` / `enemyNeighbours`,
+   and the three strategies and the engine all use it, so they can never disagree.
+4. **The entrance is a safe cell.** After losing a life the hero respawns on the entrance.
+   Because no enemy can stand on or step onto it, the hero loses at most one life per turn.
+5. **Spawn safe zone.** Enemies start at least 5 steps (Manhattan distance) from the entrance,
+   the MEDIUM sensing radius, so nobody is caught on turn 0. If a small maze has no room for
+   that, any free floor cell is used, so a valid maze can always be played.
+6. **Errors.** Bad user input is rejected by the facade with `IllegalArgumentException` → 400;
+   unknown game or maze → 404; moving in a finished or paused game → 409; wrong HTTP method → 405.
+   A `NullPointerException` (from `Objects.requireNonNull` inside the domain) means a bug in the
+   server, so it is answered with 500 and a generic message.
+7. **Repeatable games.** All randomness comes from a seeded `RandomSource`; `Math.random()` is
+   never used. The same seed and the same moves always give the same game.
+8. **API path.** Moves are sent to `POST /api/games/{id}/move` (one move per request).
+9. **Maze-design rule.** Every shipped maze should have at least one loop in its floor
+   corridors, so a hero chased by a HARD enemy can run around the loop instead of being
+   cornered in a dead end. Loopholes also help, because enemies cannot follow through them.
+   *Status:* `sunken-library` has 2 loops; `catacomb-1`, `catacomb-2` and `catacomb-3` have none
+   yet and still need one.
+
+## Patterns used
+
+Strategy (enemy movement), Adapter (maze files → `MazeSource`), Facade (`GameFacade`), Builder
+(`GameSessionBuilder`), Factory (`InhabitantFactory`), Singleton (`GameRegistry`), Observer
+(`EventPublisher` → `HudProjector`, `EventLog`). Dependencies only point inward:
+api / adapter / config → facade → repository → domain.
