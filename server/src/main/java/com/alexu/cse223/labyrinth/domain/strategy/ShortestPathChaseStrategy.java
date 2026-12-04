@@ -1,12 +1,10 @@
 package com.alexu.cse223.labyrinth.domain.strategy;
 
 import com.alexu.cse223.labyrinth.domain.engine.RandomSource;
-import com.alexu.cse223.labyrinth.domain.model.CellType;
 import com.alexu.cse223.labyrinth.domain.model.Enemy;
 import com.alexu.cse223.labyrinth.domain.model.Maze;
 import com.alexu.cse223.labyrinth.domain.model.Position;
 import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,11 +19,12 @@ import java.util.Queue;
  * of distance, so the first time it reaches the hero it has found a shortest path; following the
  * recorded steps backwards gives the first step of that path.
  *
- * <p>The enemy only walks through cells it is allowed to enter: never walls, wells or loopholes,
- * because the game engine rejects those moves for enemies. The only exception is the hero's own
- * cell, which is always a valid target (a hero who teleported stands on a loophole). Neighbours
- * are tried in the fixed order of {@link Maze#neighbours(Position)}, so when several shortest
- * paths exist, the same one is chosen every time.
+ * <p>The enemy only walks through cells it is allowed to enter, as defined in one place by
+ * {@link Maze#isEnterableByEnemy(Position, Position)}: never walls, wells or the entrance, and a
+ * loophole only if the hero stands on it (a hero who just teleported). Neighbours are tried in
+ * the fixed order of {@link Maze#enemyNeighbours(Position, Position)}, so when several shortest
+ * paths exist, the same one is chosen every time. A hero standing on the entrance is out of
+ * reach, so the enemy wanders until the hero leaves it.
  *
  * <p>If no such path exists (for example the hero teleported into a part of the maze that only
  * a loophole leads to), the enemy cannot hunt, so it wanders instead: it steps to a uniformly
@@ -74,8 +73,8 @@ public class ShortestPathChaseStrategy implements EnemyMovementStrategy {
 
         while (!queue.isEmpty()) {
             Position current = queue.remove();
-            for (Position next : maze.neighbours(current)) {
-                if (cameFrom.containsKey(next) || !canEnter(next, hero, maze)) {
+            for (Position next : maze.enemyNeighbours(current, hero)) {
+                if (cameFrom.containsKey(next)) {
                     continue;
                 }
                 cameFrom.put(next, current);
@@ -90,25 +89,11 @@ public class ShortestPathChaseStrategy implements EnemyMovementStrategy {
 
     /** A uniformly chosen neighbour the enemy may enter, or {@code start} if it is boxed in. */
     private static Position wander(Position start, Position hero, Maze maze, RandomSource random) {
-        List<Position> options = new ArrayList<>();
-        for (Position next : maze.neighbours(start)) {
-            if (canEnter(next, hero, maze)) {
-                options.add(next);
-            }
-        }
+        List<Position> options = maze.enemyNeighbours(start, hero);
         if (options.isEmpty()) {
             return start;
         }
         return options.get(random.nextInt(options.size()));
-    }
-
-    /** Whether the enemy may step onto {@code p}; the hero's cell is always allowed. */
-    private static boolean canEnter(Position p, Position hero, Maze maze) {
-        if (p.equals(hero)) {
-            return true;
-        }
-        CellType type = maze.cellAt(p).type();
-        return type != CellType.WELL && type != CellType.LOOPHOLE;
     }
 
     /** Walks back from the hero along {@code cameFrom} to the cell right after {@code start}. */

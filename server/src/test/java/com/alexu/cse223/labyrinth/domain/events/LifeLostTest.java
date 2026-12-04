@@ -38,7 +38,7 @@ class LifeLostTest {
 
     @Test
     void rejectsNullCause() {
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(NullPointerException.class,
                 () -> new LifeLost(1, null, 2));
     }
 

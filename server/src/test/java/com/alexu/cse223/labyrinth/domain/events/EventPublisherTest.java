@@ -97,14 +97,14 @@ class EventPublisherTest {
 
     @Test
     void subscribeRejectsNullListener() {
-        assertThrows(IllegalArgumentException.class, () -> publisher.subscribe(null));
+        assertThrows(NullPointerException.class, () -> publisher.subscribe(null));
     }
 
     @Test
     void publishRejectsNullEventAndNotifiesNobody() {
         publisher.subscribe(firstListener);
 
-        assertThrows(IllegalArgumentException.class, () -> publisher.publish(null));
+        assertThrows(NullPointerException.class, () -> publisher.publish(null));
         verifyNoInteractions(firstListener);
     }
 }

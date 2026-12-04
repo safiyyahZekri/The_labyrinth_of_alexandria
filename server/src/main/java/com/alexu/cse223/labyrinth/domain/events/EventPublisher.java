@@ -2,6 +2,7 @@ package com.alexu.cse223.labyrinth.domain.events;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Delivers game events to every subscribed {@link GameEventListener}.
@@ -32,12 +33,10 @@ public class EventPublisher {
      * already subscribed has no effect, so it is never notified twice for one event.
      *
      * @param l the listener to add; must not be {@code null}
-     * @throws IllegalArgumentException if {@code l} is {@code null}
+     * @throws NullPointerException if {@code l} is {@code null}
      */
     public void subscribe(GameEventListener l) {
-        if (l == null) {
-            throw new IllegalArgumentException("listener must not be null");
-        }
+        Objects.requireNonNull(l, "listener");
         if (!listeners.contains(l)) {
             listeners.add(l);
         }
@@ -52,12 +51,10 @@ public class EventPublisher {
      * this event.
      *
      * @param e the event to deliver; must not be {@code null}
-     * @throws IllegalArgumentException if {@code e} is {@code null}; no listener is notified
+     * @throws NullPointerException if {@code e} is {@code null}; no listener is notified
      */
     public void publish(GameEvent e) {
-        if (e == null) {
-            throw new IllegalArgumentException("event must not be null");
-        }
+        Objects.requireNonNull(e, "event");
         for (GameEventListener listener : listeners) {
             listener.onEvent(e);
         }

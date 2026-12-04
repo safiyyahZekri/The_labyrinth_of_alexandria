@@ -45,6 +45,12 @@ public class GameSessionBuilder {
     private static final int DEFAULT_MAX_GEMS = 3;
     private static final int DEFAULT_ENEMY_COUNT = 2;
 
+    /**
+     * How far (Manhattan distance) from the entrance enemies are placed by default. It equals the
+     * MEDIUM sensing radius, so no chasing enemy can sense the hero on turn 0.
+     */
+    public static final int DEFAULT_SAFE_DISTANCE = 5;
+
     private String id;
     private Maze maze;
     private String levelName;
@@ -54,6 +60,7 @@ public class GameSessionBuilder {
     private double gemRate = DEFAULT_GEM_RATE;
     private int maxGems = DEFAULT_MAX_GEMS;
     private int enemyCount = DEFAULT_ENEMY_COUNT;
+    private int safeDistance = DEFAULT_SAFE_DISTANCE;
 
     /**
      * Creates a builder that will use the given factory to create enemies and gems.
@@ -167,6 +174,23 @@ public class GameSessionBuilder {
     }
 
     /**
+     * Sets how far from the entrance enemies are placed, so the hero is not caught right at the
+     * start. Defaults to {@link #DEFAULT_SAFE_DISTANCE}.
+     *
+     * @param d the minimum Manhattan distance between the entrance and every enemy's start cell;
+     *          0 switches the safe zone off
+     * @return this builder, for chaining
+     * @throws IllegalArgumentException if {@code d} is negative
+     */
+    public GameSessionBuilder safeDistance(int d) {
+        if (d < 0) {
+            throw new IllegalArgumentException("safeDistance must not be negative but was " + d);
+        }
+        this.safeDistance = d;
+        return this;
+    }
+
+    /**
      * Assembles the session: an id (random unless set with {@link #id(String)}), the hero
      * standing on the entrance, the requested number of enemies and a random handful of initial
      * gems.
@@ -174,6 +198,10 @@ public class GameSessionBuilder {
      * <p>Enemies and gems are only placed on plain FLOOR cells, so none starts on the entrance,
      * an exit, a well or a loophole, and no two inhabitants share a cell. Enemies are placed
      * first, then gems on the cells that remain. The result is in progress at turn 0.
+     *
+     * <p>Enemies only start on cells at least {@link #safeDistance(int) safeDistance} away from
+     * the entrance. If a small maze has fewer such cells than enemies, the safe zone is dropped
+     * and any free FLOOR cell is used, so a valid maze can always be played.
      *
      * @return a new, playable session
      * @throws IllegalStateException if the factory, the maze, the level name or the strategy
@@ -225,9 +253,21 @@ public class GameSessionBuilder {
     }
 
     private List<Enemy> createEnemies(List<Position> freeCells, RandomSource random) {
+        List<Position> spawnCells = new ArrayList<>();
+        for (Position p : freeCells) {
+            if (p.manhattanDistance(maze.getEntrance()) >= safeDistance) {
+                spawnCells.add(p);
+            }
+        }
+        if (spawnCells.size() < enemyCount) {
+            spawnCells = new ArrayList<>(freeCells); // small maze: no room for a safe zone
+        }
+
         List<Enemy> enemies = new ArrayList<>(enemyCount);
         for (int i = 0; i < enemyCount; i++) {
-            enemies.add(factory.createEnemy(takeRandom(freeCells, random)));
+            Position spot = takeRandom(spawnCells, random);
+            freeCells.remove(spot); // so no gem is placed on an enemy
+            enemies.add(factory.createEnemy(spot));
         }
         return enemies;
     }

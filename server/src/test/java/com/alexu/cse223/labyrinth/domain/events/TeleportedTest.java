@@ -22,13 +22,13 @@ class TeleportedTest {
 
     @Test
     void rejectsNullFrom() {
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(NullPointerException.class,
                 () -> new Teleported(1, null, new Position(7, 5)));
     }
 
     @Test
     void rejectsNullTo() {
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(NullPointerException.class,
                 () -> new Teleported(1, new Position(1, 1), null));
     }
 

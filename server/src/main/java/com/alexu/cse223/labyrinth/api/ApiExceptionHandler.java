@@ -63,16 +63,20 @@ public class ApiExceptionHandler {
     }
 
     /**
-     * Handles a request that is missing a required value, such as a move without
-     * a direction.
+     * Handles a {@code null} that reached the domain. Missing user input (a move without a
+     * direction, a start request without a maze id, ...) is already rejected by the facade with
+     * an {@link IllegalArgumentException} (400). A {@link NullPointerException} from
+     * {@code Objects.requireNonNull} inside the domain therefore means a bug in the server, not a
+     * bad request, so it is answered with 500. The message stays generic, so no internal details
+     * reach the client.
      *
-     * @param e the exception thrown when a required value is null
-     * @return a 400 response in the standard error shape
+     * @param e the exception thrown by a null check inside the server
+     * @return a 500 response in the standard error shape
      */
     @ExceptionHandler(NullPointerException.class)
-    public ResponseEntity<ErrorResponse> missingValue(NullPointerException e) {
-        ErrorResponse body = new ErrorResponse(400, "Bad Request", "A required value is missing");
-        return ResponseEntity.status(400).body(body);
+    public ResponseEntity<ErrorResponse> serverBug(NullPointerException e) {
+        ErrorResponse body = new ErrorResponse(500, "Internal Server Error", "Unexpected server error");
+        return ResponseEntity.status(500).body(body);
     }
 
     /**

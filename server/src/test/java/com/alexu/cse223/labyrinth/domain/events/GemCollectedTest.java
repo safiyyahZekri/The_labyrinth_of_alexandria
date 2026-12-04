@@ -34,7 +34,7 @@ class GemCollectedTest {
 
     @Test
     void rejectsNullPosition() {
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(NullPointerException.class,
                 () -> new GemCollected(1, null, 3));
     }
 

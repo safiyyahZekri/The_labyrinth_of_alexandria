@@ -1,11 +1,18 @@
 package com.alexu.cse223.labyrinth.config;
 
+import com.alexu.cse223.labyrinth.adapter.MazeDirectory;
 import com.alexu.cse223.labyrinth.domain.creation.InhabitantFactory;
+import com.alexu.cse223.labyrinth.domain.creation.MazeSource;
 import com.alexu.cse223.labyrinth.domain.creation.StandardInhabitantFactory;
 import com.alexu.cse223.labyrinth.domain.strategy.StrategyRegistry;
 import com.alexu.cse223.labyrinth.facade.GameFacade;
 import com.alexu.cse223.labyrinth.repository.GameRegistry;
 import com.alexu.cse223.labyrinth.repository.GameRepository;
+import java.nio.file.Path;
+import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -16,23 +23,62 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class GameConfig {
 
-    /** The singleton registry is handed to Spring, so everyone shares the same games. */
+    private static final Logger LOG = LoggerFactory.getLogger(GameConfig.class);
+
+    /**
+     * The singleton registry is handed to Spring, so everyone shares the same games. Before it
+     * is handed over, every maze file in the maze folder is loaded into it through its adapter,
+     * next to the built-in mazes the registry already has.
+     *
+     * @param mazeFolder the folder with the maze files; {@code mazes} (relative to the folder
+     *                   the server is started from, i.e. {@code server/}) unless the property
+     *                   {@code labyrinth.mazes-dir} says otherwise
+     * @return the shared repository
+     * @throws com.alexu.cse223.labyrinth.domain.model.InvalidMazeException if a maze file is
+     *         broken, so a bad file stops the server at start-up instead of during a game
+     */
     @Bean
-    public GameRepository gameRepository() {
-        return GameRegistry.getInstance();
+    public GameRepository gameRepository(@Value("${labyrinth.mazes-dir:mazes}") String mazeFolder) {
+        GameRegistry registry = GameRegistry.getInstance();
+        Path folder = Path.of(mazeFolder);
+        List<MazeSource> sources = MazeDirectory.sourcesIn(folder);
+        if (sources.isEmpty()) {
+            LOG.warn("No maze files found in {}; only the built-in mazes are available. "
+                    + "Start the server from the server/ folder.", folder.toAbsolutePath());
+        }
+        registry.loadMazes(sources);
+        return registry;
     }
 
+    /**
+     * The factory that creates enemies and gems.
+     *
+     * @return a new {@link StandardInhabitantFactory}
+     */
     @Bean
     public InhabitantFactory inhabitantFactory() {
         return new StandardInhabitantFactory();
     }
 
-    /** Assumes a no-argument constructor that registers the built-in levels. */
+    /**
+     * The levels and their enemy strategies (EASY, MEDIUM, HARD are registered by the
+     * no-argument constructor).
+     *
+     * @return a new registry with the built-in levels
+     */
     @Bean
     public StrategyRegistry strategyRegistry() {
         return new StrategyRegistry();
     }
 
+    /**
+     * The single entry point the controllers use.
+     *
+     * @param repository where games and mazes are kept
+     * @param strategies the levels
+     * @param factory    creates enemies and gems
+     * @return the facade
+     */
     @Bean
     public GameFacade gameFacade(GameRepository repository,
                                  StrategyRegistry strategies,

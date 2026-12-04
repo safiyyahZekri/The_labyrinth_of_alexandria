@@ -1,6 +1,7 @@
 package com.alexu.cse223.labyrinth.domain.events;
 
 import com.alexu.cse223.labyrinth.domain.model.Position;
+import java.util.Objects;
 
 /**
  * Event published when the hero enters a loophole and is carried to its paired loophole.
@@ -22,17 +23,13 @@ public class Teleported extends GameEvent {
      * @param turnNumber the turn in which the teleport happened; must not be negative
      * @param from       the loophole the hero entered; must not be {@code null}
      * @param to         the paired loophole where the hero arrives; must not be {@code null}
-     * @throws IllegalArgumentException if {@code turnNumber} is negative, or {@code from} or
-     *                                  {@code to} is {@code null}
+     * @throws IllegalArgumentException if {@code turnNumber} is negative
+     * @throws NullPointerException     if {@code from} or {@code to} is {@code null}
      */
     public Teleported(int turnNumber, Position from, Position to) {
         super(turnNumber);
-        if (from == null) {
-            throw new IllegalArgumentException("from must not be null");
-        }
-        if (to == null) {
-            throw new IllegalArgumentException("to must not be null");
-        }
+        Objects.requireNonNull(from, "from");
+        Objects.requireNonNull(to, "to");
         this.from = from;
         this.to = to;
     }

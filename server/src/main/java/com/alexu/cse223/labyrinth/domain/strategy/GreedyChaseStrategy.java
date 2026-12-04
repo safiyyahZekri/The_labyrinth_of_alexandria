@@ -1,7 +1,6 @@
 package com.alexu.cse223.labyrinth.domain.strategy;
 
 import com.alexu.cse223.labyrinth.domain.engine.RandomSource;
-import com.alexu.cse223.labyrinth.domain.model.CellType;
 import com.alexu.cse223.labyrinth.domain.model.Enemy;
 import com.alexu.cse223.labyrinth.domain.model.Maze;
 import com.alexu.cse223.labyrinth.domain.model.Position;
@@ -22,8 +21,9 @@ import java.util.Objects;
  *       a wall), it falls back to the random walk so it can wiggle free instead of freezing.</li>
  * </ol>
  *
- * <p>Neighbours that are wells or loopholes are never chosen as a chase step, because the
- * engine refuses to let enemies enter them.
+ * <p>Only neighbours the enemy may enter are considered (see
+ * {@link Maze#isEnterableByEnemy(Position, Position)}): never a well or the entrance, and a
+ * loophole only if the hero stands on it.
  *
  * <p><b>Determinism.</b> A chase step uses no randomness at all. Ties are broken by the fixed
  * neighbour order UP, DOWN, LEFT, RIGHT. Only the random-walk fallback consumes values from
@@ -98,10 +98,7 @@ public class GreedyChaseStrategy implements EnemyMovementStrategy {
 
         Position best = null;
         int bestDistance = here.manhattanDistance(hero);
-        for (Position candidate : maze.neighbours(here)) {
-            if (!isEnterableByEnemy(maze, candidate)) {
-                continue;
-            }
+        for (Position candidate : maze.enemyNeighbours(here, hero)) {
             int distance = candidate.manhattanDistance(hero);
             if (distance < bestDistance) { // strict "<": the first of equally good cells wins
                 best = candidate;
@@ -109,11 +106,5 @@ public class GreedyChaseStrategy implements EnemyMovementStrategy {
             }
         }
         return best != null ? best : fallback.nextMove(e, hero, maze, random);
-    }
-
-    /** Enemies never step onto wells or loopholes (the engine would reject the move anyway). */
-    private static boolean isEnterableByEnemy(Maze maze, Position p) {
-        CellType type = maze.cellAt(p).type();
-        return type != CellType.WELL && type != CellType.LOOPHOLE;
     }
 }

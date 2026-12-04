@@ -22,13 +22,13 @@ class HeroMovedTest {
 
     @Test
     void rejectsNullFrom() {
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(NullPointerException.class,
                 () -> new HeroMoved(1, null, new Position(0, 0)));
     }
 
     @Test
     void rejectsNullTo() {
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(NullPointerException.class,
                 () -> new HeroMoved(1, new Position(0, 0), null));
     }
 

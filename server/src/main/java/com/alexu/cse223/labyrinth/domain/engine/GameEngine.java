@@ -178,11 +178,11 @@ public class GameEngine {
             occupied.remove(currentEnemyPos);
 
             Position candidate = session.getStrategy().nextMove(enemy, hero.getPosition(), maze, random);
+            // Same rule as the strategies (Maze.isEnterableByEnemy): this check only guards
+            // against a strategy that proposes something illegal.
             if (candidate != null
-                    && maze.isInside(candidate)
-                    && maze.isWalkable(candidate)
-                    && maze.cellAt(candidate).type() != CellType.WELL
-                    && maze.cellAt(candidate).type() != CellType.LOOPHOLE
+                    && currentEnemyPos.manhattanDistance(candidate) <= 1
+                    && maze.isEnterableByEnemy(candidate, hero.getPosition())
                     && !occupied.contains(candidate)) {
                 enemy.moveTo(candidate);
                 occupied.add(candidate);
