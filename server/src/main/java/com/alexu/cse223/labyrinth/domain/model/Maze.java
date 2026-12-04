@@ -217,8 +217,8 @@ public final class Maze {
      * The walkable orthogonal neighbours of a position, in the fixed order UP, DOWN,
      * LEFT, RIGHT. The fixed order matters: with a seeded random source, a strategy
      * that picks "neighbour number k" must get the same cell on every replay.
-     * Walls and off-grid cells are left out; wells and loopholes are included, and
-     * callers such as enemy strategies filter them further.
+     * Walls and off-grid cells are left out; wells and loopholes are included. These
+     * are the hero's moves; enemies use {@link #enemyNeighbours(Position, Position)}.
      *
      * @param p a position; need not be walkable itself, but must not be {@code null}
      * @return a new list with 0 to 4 positions
@@ -228,6 +228,56 @@ public final class Maze {
         for (Direction d : Direction.values()) {
             Position next = p.move(d);
             if (isWalkable(next)) {
+                result.add(next);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Whether an enemy may step onto {@code p}. This is the one place that holds the enemy rule,
+     * so the strategies and the game engine cannot disagree about it:
+     * <ul>
+     *   <li>walls and off-grid cells: never (as for the hero);</li>
+     *   <li>wells: never;</li>
+     *   <li>the entrance: never, even while the hero stands on it. The hero respawns there
+     *       after losing a life, so this keeps the entrance safe and a hero can lose at most
+     *       one life per turn;</li>
+     *   <li>loopholes: only the one the hero stands on (a hero who just teleported);</li>
+     *   <li>floor and exit cells: always.</li>
+     * </ul>
+     *
+     * @param p    the cell the enemy wants to step onto; must not be {@code null}
+     * @param hero the hero's position, or {@code null} if it is not known
+     * @return {@code true} if an enemy may stand on {@code p}
+     * @throws NullPointerException if {@code p} is {@code null}
+     */
+    public boolean isEnterableByEnemy(Position p, Position hero) {
+        Objects.requireNonNull(p, "p");
+        if (!isWalkable(p)) {
+            return false;
+        }
+        CellType type = cells[p.y()][p.x()].type();
+        if (type == CellType.LOOPHOLE) {
+            return p.equals(hero);
+        }
+        return type != CellType.WELL && type != CellType.ENTRANCE;
+    }
+
+    /**
+     * The neighbours of {@code p} that an enemy may step onto (see
+     * {@link #isEnterableByEnemy(Position, Position)}), in the same fixed order as
+     * {@link #neighbours(Position)}: UP, DOWN, LEFT, RIGHT.
+     *
+     * @param p    the enemy's position; must not be {@code null}
+     * @param hero the hero's position, or {@code null} if it is not known
+     * @return a new list with 0 to 4 positions
+     * @throws NullPointerException if {@code p} is {@code null}
+     */
+    public List<Position> enemyNeighbours(Position p, Position hero) {
+        List<Position> result = new ArrayList<>(4);
+        for (Position next : neighbours(p)) {
+            if (isEnterableByEnemy(next, hero)) {
                 result.add(next);
             }
         }

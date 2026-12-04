@@ -163,6 +163,46 @@ class GameEngineScenarioTest {
         assertEquals(new Position(4, 4), follower.getPosition());
     }
 
+    @Test
+    void enemyStaysWhenProposalIsTheEntrance() {
+        assertEnemyStays(new Position(1, 2), ENTRANCE);
+    }
+
+    @Test
+    void enemyStaysWhenProposalJumpsMoreThanOneCell() {
+        assertEnemyStays(new Position(5, 3), new Position(5, 1));
+    }
+
+    @Test
+    void enemyMayStepOntoTheLoopholeTheHeroJustTeleportedTo() {
+        hero.moveTo(new Position(2, 3));
+        Enemy enemy = enemyAt(5, 4);
+        proposals.put(enemy, LOOPHOLE_B);
+        startEngine();
+
+        engine.playTurn(Direction.RIGHT); // onto LOOPHOLE_A, teleported to LOOPHOLE_B
+
+        assertEquals(LOOPHOLE_B, enemy.getPosition());
+        assertEquals(2, hero.getLives());
+    }
+
+    @Test
+    void anEnemyNextToTheEntranceCannotTakeASecondLifeInTheSameTurn() {
+        // The hero falls into the well and respawns on the entrance; the enemy next to the
+        // entrance tries to step onto the hero there. The entrance is safe, so only one life goes.
+        hero.moveTo(new Position(2, 1));
+        Enemy enemy = enemyAt(1, 2);
+        proposals.put(enemy, ENTRANCE);
+        startEngine();
+
+        List<GameEvent> events = engine.playTurn(Direction.DOWN);
+
+        assertEquals(2, hero.getLives());
+        assertEquals(ENTRANCE, hero.getPosition());
+        assertEquals(new Position(1, 2), enemy.getPosition());
+        assertEquals(LifeLossCause.WELL, onlyEvent(events, LifeLost.class).getCause());
+    }
+
     // ---------------------------------------------------------------- enemy contact
 
     @Test

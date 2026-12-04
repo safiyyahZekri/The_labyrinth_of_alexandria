@@ -1,6 +1,7 @@
 package com.alexu.cse223.labyrinth.domain.events;
 
 import com.alexu.cse223.labyrinth.domain.model.GameStatus;
+import java.util.Objects;
 
 /**
  * Event published when a game finishes, either because the hero reached an exit or because the
@@ -22,14 +23,13 @@ public class GameEnded extends GameEvent {
      * @param turnNumber the turn in which the game ended; must not be negative
      * @param status     how the game ended; must be {@link GameStatus#WON} or
      *                   {@link GameStatus#LOST}
-     * @throws IllegalArgumentException if {@code turnNumber} is negative, {@code status} is
-     *                                  {@code null}, or {@code status} is not a final status
+     * @throws IllegalArgumentException if {@code turnNumber} is negative, or {@code status} is not
+     *                                  a final status
+     * @throws NullPointerException     if {@code status} is {@code null}
      */
     public GameEnded(int turnNumber, GameStatus status) {
         super(turnNumber);
-        if (status == null) {
-            throw new IllegalArgumentException("status must not be null");
-        }
+        Objects.requireNonNull(status, "status");
         if (status != GameStatus.WON && status != GameStatus.LOST) {
             throw new IllegalArgumentException(
                     "status must be WON or LOST, but was " + status);

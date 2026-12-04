@@ -37,7 +37,7 @@ class GameEndedTest {
 
     @Test
     void rejectsNullStatus() {
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(NullPointerException.class,
                 () -> new GameEnded(3, null));
     }
 

@@ -1,5 +1,7 @@
 package com.alexu.cse223.labyrinth.domain.events;
 
+import java.util.Objects;
+
 /**
  * Event published when the hero loses a life, either by stepping into a well or by touching an
  * enemy.
@@ -22,14 +24,12 @@ public class LifeLost extends GameEvent {
      * @param cause      why the life was lost; must not be {@code null}
      * @param livesLeft  the hero's lives after the loss; {@code 0} means no lives remain; must not
      *                   be negative
-     * @throws IllegalArgumentException if {@code turnNumber} or {@code livesLeft} is negative, or
-     *                                  {@code cause} is {@code null}
+     * @throws IllegalArgumentException if {@code turnNumber} or {@code livesLeft} is negative
+     * @throws NullPointerException     if {@code cause} is {@code null}
      */
     public LifeLost(int turnNumber, LifeLossCause cause, int livesLeft) {
         super(turnNumber);
-        if (cause == null) {
-            throw new IllegalArgumentException("cause must not be null");
-        }
+        Objects.requireNonNull(cause, "cause");
         if (livesLeft < 0) {
             throw new IllegalArgumentException(
                     "livesLeft must not be negative, but was " + livesLeft);

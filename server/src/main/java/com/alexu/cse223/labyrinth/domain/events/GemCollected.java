@@ -1,6 +1,7 @@
 package com.alexu.cse223.labyrinth.domain.events;
 
 import com.alexu.cse223.labyrinth.domain.model.Position;
+import java.util.Objects;
 
 /**
  * Event published when the hero picks up a gem.
@@ -23,14 +24,13 @@ public class GemCollected extends GameEvent {
      * @param turnNumber the turn in which the gem was collected; must not be negative
      * @param position   the cell where the gem was; must not be {@code null}
      * @param lives      the hero's lives after collecting the gem; must be at least {@code 1}
-     * @throws IllegalArgumentException if {@code turnNumber} is negative, {@code position} is
-     *                                  {@code null}, or {@code lives} is less than {@code 1}
+     * @throws IllegalArgumentException if {@code turnNumber} is negative, or {@code lives} is less
+     *                                  than {@code 1}
+     * @throws NullPointerException     if {@code position} is {@code null}
      */
     public GemCollected(int turnNumber, Position position, int lives) {
         super(turnNumber);
-        if (position == null) {
-            throw new IllegalArgumentException("position must not be null");
-        }
+        Objects.requireNonNull(position, "position");
         if (lives < 1) {
             throw new IllegalArgumentException("lives must be at least 1, but was " + lives);
         }

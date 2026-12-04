@@ -275,7 +275,7 @@ class GameControllerTest {
     }
 
     @Test
-    void moveReturns400WhenARequiredValueIsMissing() throws Exception {
+    void aNullInsideTheServerIsABugAndReturns500() throws Exception {
         String json = """
             {"direction":"DOWN"}
             """;
@@ -285,10 +285,10 @@ class GameControllerTest {
         mockMvc.perform(post("/api/games/{id}/move", "45")
             .contentType(MediaType.APPLICATION_JSON)
             .content(json))
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.status").value(400))
-            .andExpect(jsonPath("$.error").value("Bad Request"))
-            .andExpect(jsonPath("$.message").value("A required value is missing"));
+            .andExpect(status().isInternalServerError())
+            .andExpect(jsonPath("$.status").value(500))
+            .andExpect(jsonPath("$.error").value("Internal Server Error"))
+            .andExpect(jsonPath("$.message").value("Unexpected server error"));
     }
 
     @Test
