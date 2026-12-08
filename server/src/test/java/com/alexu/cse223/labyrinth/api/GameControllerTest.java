@@ -44,7 +44,7 @@ class GameControllerTest {
     private GameStateDto sampleState(GameStatus status, int turn) {
         return new GameStateDto(
             "45", "usf", "hard", status, turn,
-            new Position(0, 0), 3,
+            new Position(0, 0), 3, 0, 0L,
             List.of(), List.of(), List.of());
     }
 
@@ -60,6 +60,8 @@ class GameControllerTest {
             0,
             new Position(0, 0),
             3,
+            0,
+            0L,
             List.of(), List.of(), List.of()
         );
         
@@ -151,6 +153,8 @@ class GameControllerTest {
             10,
             new Position(0, 0),
             3,
+            0,
+            0L,
             List.of(), List.of(), List.of()
         );
 
@@ -159,6 +163,21 @@ class GameControllerTest {
         mockMvc.perform(get("/api/games/45"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.gameId").value("45"));
+    }
+
+    @Test
+    void gameStateJsonIncludesGemsCollectedAndElapsedMillis() throws Exception {
+        GameStateDto paused = new GameStateDto(
+            "45", "usf", "hard", GameStatus.PAUSED, 4,
+            new Position(1, 1), 2, 3, 12_500L,
+            List.of(), List.of(), List.of());
+        when(facade.getGame("45")).thenReturn(paused);
+
+        mockMvc.perform(get("/api/games/{id}", "45"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("PAUSED"))
+            .andExpect(jsonPath("$.gemsCollected").value(3))
+            .andExpect(jsonPath("$.elapsedMillis").value(12500));
     }
 
     @Test
@@ -187,6 +206,8 @@ class GameControllerTest {
             0,
             new Position(0, 3),
             3,
+            0,
+            0L,
             List.of(), List.of(), List.of()
         );
 

@@ -19,8 +19,11 @@ export interface GameState {
   gems: Position[];
   /** Only the events of the last turn (empty after start, restart, pause and resume). */
   events: GameEvent[];
-  /** PENDING (B): part of the end score; the server does not send it yet. */
-  gemsCollected?: number;
-  /** PENDING (B): playing time in milliseconds, part of the end score; not sent yet. */
-  elapsedMillis?: number;
+  /** Gems the hero has picked up in this game; part of the end score. */
+  gemsCollected: number;
+  /**
+   * Time spent playing, in milliseconds; part of the end score. It stops while the game is
+   * paused and once it is won or lost, and it is 0 for a new or restarted game.
+   */
+  elapsedMillis: number;
 }
