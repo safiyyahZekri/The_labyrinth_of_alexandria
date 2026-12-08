@@ -10,8 +10,10 @@ import com.alexu.cse223.labyrinth.domain.model.Hero;
 import com.alexu.cse223.labyrinth.domain.model.Maze;
 import com.alexu.cse223.labyrinth.domain.model.Position;
 import com.alexu.cse223.labyrinth.domain.strategy.EnemyMovementStrategy;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -61,6 +63,7 @@ public class GameSessionBuilder {
     private int maxGems = DEFAULT_MAX_GEMS;
     private int enemyCount = DEFAULT_ENEMY_COUNT;
     private int safeDistance = DEFAULT_SAFE_DISTANCE;
+    private Clock clock;
 
     /**
      * Creates a builder that will use the given factory to create enemies and gems.
@@ -121,6 +124,20 @@ public class GameSessionBuilder {
      */
     public GameSessionBuilder seed(long s) {
         this.seed = s;
+        return this;
+    }
+
+    /**
+     * Gives the session a time source for its elapsed-time clock. Without it the session gets a
+     * "manual" clock that never moves by itself, which is what the domain tests want; the
+     * facade always passes a real clock.
+     *
+     * @param c the clock to measure elapsed time with; must not be {@code null}
+     * @return this builder, for chaining
+     * @throws NullPointerException if {@code c} is {@code null}
+     */
+    public GameSessionBuilder clock(Clock c) {
+        this.clock = Objects.requireNonNull(c, "clock");
         return this;
     }
 
@@ -223,7 +240,7 @@ public class GameSessionBuilder {
         Hero hero = new Hero(maze.getEntrance());
 
         String sessionId = id != null ? id : UUID.randomUUID().toString();
-        return new GameSession(sessionId, maze, hero, enemies, gems, levelName, strategy);
+        return new GameSession(sessionId, maze, hero, enemies, gems, levelName, strategy, clock);
     }
 
     private void requireConfigured() {

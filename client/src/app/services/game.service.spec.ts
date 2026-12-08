@@ -24,6 +24,8 @@ describe('GameService', () => {
     enemies: [{ x: 6, y: 5 }],
     gems: [],
     events: [],
+    gemsCollected: 0,
+    elapsedMillis: 0,
   };
 
   beforeEach(() => {

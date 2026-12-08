@@ -1,21 +1,387 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { HudComponent } from './hud.component';
+import { GameEvent, GameStatus, Hud } from '../../models';
+import { HudComponent, compassPoint, formatElapsed } from './hud.component';
+
+const BASE_HUD: Hud = {
+  lives: 3,
+  position: { x: 2, y: 5 },
+  turn: 7,
+  bearingDegrees: 90,
+  gemsCollected: 2,
+  level: 'MEDIUM',
+};
+
+function createHud(
+  overrides: Partial<Hud> = {},
+  status: GameStatus = 'IN_PROGRESS',
+  elapsedMillis = 0,
+): ComponentFixture<HudComponent> {
+  const fixture = TestBed.createComponent(HudComponent);
+  fixture.componentRef.setInput('hud', { ...BASE_HUD, ...overrides });
+  fixture.componentRef.setInput('status', status);
+  fixture.componentRef.setInput('elapsedMillis', elapsedMillis);
+  fixture.detectChanges();
+  return fixture;
+}
+
+function update(fixture: ComponentFixture<HudComponent>, inputs: Record<string, unknown>): void {
+  for (const [name, value] of Object.entries(inputs)) {
+    fixture.componentRef.setInput(name, value);
+  }
+  fixture.detectChanges();
+}
+
+const root = (f: ComponentFixture<HudComponent>) => f.nativeElement as HTMLElement;
+const text = (f: ComponentFixture<HudComponent>, selector: string) =>
+  root(f).querySelector(selector)?.textContent?.trim() ?? null;
+const button = (f: ComponentFixture<HudComponent>, name: string) =>
+  root(f).querySelector<HTMLButtonElement>(`button.${name}`);
+const isFlashing = (f: ComponentFixture<HudComponent>) =>
+  root(f).querySelector('.hud')!.classList.contains('flash');
 
 describe('HudComponent', () => {
-  let component: HudComponent;
-  let fixture: ComponentFixture<HudComponent>;
-
   beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [HudComponent],
-    }).compileComponents();
-
-    fixture = TestBed.createComponent(HudComponent);
-    component = fixture.componentInstance;
-    await fixture.whenStable();
+    await TestBed.configureTestingModule({ imports: [HudComponent] }).compileComponents();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  describe('values', () => {
+    it('shows lives, position, turn, gems and level', () => {
+      const fixture = createHud();
+
+      expect(text(fixture, '.lives-count')).toBe('3');
+      expect(text(fixture, '.position .value')).toBe('(2, 5)');
+      expect(text(fixture, '.turn .value')).toBe('7');
+      expect(text(fixture, '.gems .value')).toBe('2');
+      expect(text(fixture, '.level .value')).toBe('MEDIUM');
+    });
+
+    it('draws one heart per life', () => {
+      for (const lives of [0, 1, 3, 5]) {
+        const fixture = createHud({ lives });
+        expect(root(fixture).querySelectorAll('.heart').length).toBe(lives);
+      }
+    });
+
+    it('never draws hearts for a negative number of lives', () => {
+      const fixture = createHud({ lives: -1 });
+      expect(root(fixture).querySelectorAll('.heart').length).toBe(0);
+    });
+
+    it('tells screen readers how many lives are left', () => {
+      const fixture = createHud({ lives: 2 });
+      expect(root(fixture).querySelector('.lives')!.getAttribute('aria-label')).toBe('2 lives left');
+    });
+
+    it('follows new values from the server', () => {
+      const fixture = createHud();
+      update(fixture, {
+        hud: { ...BASE_HUD, turn: 8, position: { x: 3, y: 5 }, gemsCollected: 3, level: 'HARD' },
+      });
+
+      expect(text(fixture, '.turn .value')).toBe('8');
+      expect(text(fixture, '.position .value')).toBe('(3, 5)');
+      expect(text(fixture, '.gems .value')).toBe('3');
+      expect(text(fixture, '.level .value')).toBe('HARD');
+    });
+  });
+
+  describe('compass', () => {
+    it('rotates the arrow by the bearing', () => {
+      const fixture = createHud({ bearingDegrees: 135 });
+      const arrow = root(fixture).querySelector<HTMLElement>('.arrow')!;
+      expect(arrow.style.transform).toBe('rotate(135deg)');
+    });
+
+    it('names the compass point and shows the rounded angle', () => {
+      const fixture = createHud({ bearingDegrees: 90 });
+      expect(text(fixture, '.compass .value')).toBe('E (90°)');
+
+      update(fixture, { hud: { ...BASE_HUD, bearingDegrees: 225.4 } });
+      expect(text(fixture, '.compass .value')).toBe('SW (225°)');
+    });
+
+    it('describes the nearest exit for screen readers', () => {
+      const fixture = createHud({ bearingDegrees: 0 });
+      expect(root(fixture).querySelector('.compass')!.getAttribute('aria-label')).toBe(
+        'Nearest exit: N (0°)',
+      );
+    });
+  });
+
+  describe('elapsed time', () => {
+    it('shows the elapsed time from the server', () => {
+      expect(text(createHud({}, 'IN_PROGRESS', 0), '.time .value')).toBe('0:00');
+      expect(text(createHud({}, 'PAUSED', 65_000), '.time .value')).toBe('1:05');
+      expect(text(createHud({}, 'WON', 3_725_000), '.time .value')).toBe('1:02:05');
+    });
+
+    it('keeps ticking while the game is running', () => {
+      vi.useFakeTimers();
+      const fixture = createHud({}, 'IN_PROGRESS', 1_000);
+      expect(text(fixture, '.time .value')).toBe('0:01');
+
+      vi.advanceTimersByTime(3_000);
+      fixture.detectChanges();
+      expect(text(fixture, '.time .value')).toBe('0:04');
+    });
+
+    it('goes back to the server value when a new one arrives, then ticks on from there', () => {
+      vi.useFakeTimers();
+      const fixture = createHud({}, 'IN_PROGRESS', 1_000);
+      vi.advanceTimersByTime(2_000);
+      fixture.detectChanges();
+
+      update(fixture, { elapsedMillis: 10_000 });
+      expect(text(fixture, '.time .value')).toBe('0:10');
+
+      vi.advanceTimersByTime(1_000);
+      fixture.detectChanges();
+      expect(text(fixture, '.time .value')).toBe('0:11');
+    });
+
+    it('does not tick while the game is paused', () => {
+      vi.useFakeTimers();
+      const fixture = createHud({}, 'PAUSED', 5_000);
+
+      vi.advanceTimersByTime(10_000);
+      fixture.detectChanges();
+      expect(text(fixture, '.time .value')).toBe('0:05');
+    });
+
+    it('stops ticking when the game becomes paused', () => {
+      vi.useFakeTimers();
+      const fixture = createHud({}, 'IN_PROGRESS', 1_000);
+      vi.advanceTimersByTime(2_000);
+      fixture.detectChanges();
+      expect(text(fixture, '.time .value')).toBe('0:03');
+
+      update(fixture, { status: 'PAUSED', elapsedMillis: 3_000 });
+      vi.advanceTimersByTime(10_000);
+      fixture.detectChanges();
+      expect(text(fixture, '.time .value')).toBe('0:03');
+    });
+
+    it('does not tick after the game is won or lost', () => {
+      vi.useFakeTimers();
+      for (const status of ['WON', 'LOST'] as const) {
+        const fixture = createHud({}, status, 42_000);
+        vi.advanceTimersByTime(10_000);
+        fixture.detectChanges();
+        expect(text(fixture, '.time .value')).toBe('0:42');
+      }
+    });
+
+    it('stops its clock when the component is destroyed', () => {
+      vi.useFakeTimers();
+      const fixture = createHud({}, 'IN_PROGRESS', 1_000);
+      const component = fixture.componentInstance as unknown as { displayedMillis: () => number };
+      fixture.destroy();
+      const frozenAt = component.displayedMillis();
+
+      vi.advanceTimersByTime(5_000);
+      expect(component.displayedMillis()).toBe(frozenAt);
+    });
+  });
+
+  describe('buttons and status', () => {
+    it('offers Pause and Restart while the game is running', () => {
+      const fixture = createHud({}, 'IN_PROGRESS');
+      expect(button(fixture, 'pause')).not.toBeNull();
+      expect(button(fixture, 'resume')).toBeNull();
+      expect(button(fixture, 'restart')).not.toBeNull();
+      expect(text(fixture, '.status')).toBe('Playing');
+    });
+
+    it('offers Resume and Restart while the game is paused', () => {
+      const fixture = createHud({}, 'PAUSED');
+      expect(button(fixture, 'pause')).toBeNull();
+      expect(button(fixture, 'resume')).not.toBeNull();
+      expect(button(fixture, 'restart')).not.toBeNull();
+      expect(text(fixture, '.status')).toBe('Paused');
+      expect(root(fixture).querySelector('.status')!.classList.contains('paused')).toBe(true);
+    });
+
+    it('offers only Restart once the game is won or lost', () => {
+      const won = createHud({}, 'WON');
+      expect(button(won, 'pause')).toBeNull();
+      expect(button(won, 'resume')).toBeNull();
+      expect(button(won, 'restart')).not.toBeNull();
+      expect(text(won, '.status')).toBe('You escaped!');
+
+      const lost = createHud({}, 'LOST');
+      expect(button(lost, 'pause')).toBeNull();
+      expect(button(lost, 'resume')).toBeNull();
+      expect(button(lost, 'restart')).not.toBeNull();
+      expect(text(lost, '.status')).toBe('Game over');
+    });
+
+    it('swaps Pause for Resume when the status changes', () => {
+      const fixture = createHud({}, 'IN_PROGRESS');
+      update(fixture, { status: 'PAUSED' });
+      expect(button(fixture, 'pause')).toBeNull();
+      expect(button(fixture, 'resume')).not.toBeNull();
+    });
+
+    it('emits pauseClicked when Pause is clicked', () => {
+      const fixture = createHud({}, 'IN_PROGRESS');
+      const spy = vi.fn();
+      fixture.componentInstance.pauseClicked.subscribe(spy);
+
+      button(fixture, 'pause')!.click();
+      expect(spy).toHaveBeenCalledTimes(1);
+    });
+
+    it('emits resumeClicked when Resume is clicked', () => {
+      const fixture = createHud({}, 'PAUSED');
+      const spy = vi.fn();
+      fixture.componentInstance.resumeClicked.subscribe(spy);
+
+      button(fixture, 'resume')!.click();
+      expect(spy).toHaveBeenCalledTimes(1);
+    });
+
+    it('emits restartClicked when Restart is clicked, in every status', () => {
+      for (const status of ['IN_PROGRESS', 'PAUSED', 'WON', 'LOST'] as const) {
+        const fixture = createHud({}, status);
+        const spy = vi.fn();
+        fixture.componentInstance.restartClicked.subscribe(spy);
+
+        button(fixture, 'restart')!.click();
+        expect(spy).toHaveBeenCalledTimes(1);
+      }
+    });
+
+    it('does not change the status by itself when a button is clicked', () => {
+      const fixture = createHud({}, 'IN_PROGRESS');
+      button(fixture, 'pause')!.click();
+      fixture.detectChanges();
+      expect(text(fixture, '.status')).toBe('Playing');
+    });
+  });
+
+  describe('life lost flash', () => {
+    const lifeLost = (turnNumber: number, livesLeft: number): GameEvent => ({
+      type: 'LifeLost',
+      turnNumber,
+      cause: 'WELL',
+      livesLeft,
+    });
+    const heroMoved = (turnNumber: number): GameEvent => ({
+      type: 'HeroMoved',
+      turnNumber,
+      from: { x: 1, y: 1 },
+      to: { x: 2, y: 1 },
+    });
+    const gemCollected = (turnNumber: number): GameEvent => ({
+      type: 'GemCollected',
+      turnNumber,
+      position: { x: 2, y: 1 },
+      lives: 4,
+    });
+
+    it('flashes when the events of a turn contain LifeLost, and stops after a moment', () => {
+      vi.useFakeTimers();
+      const fixture = createHud();
+      expect(isFlashing(fixture)).toBe(false);
+
+      update(fixture, { events: [heroMoved(8), lifeLost(8, 2)] });
+      expect(isFlashing(fixture)).toBe(true);
+
+      vi.advanceTimersByTime(600);
+      fixture.detectChanges();
+      expect(isFlashing(fixture)).toBe(false);
+    });
+
+    it('does not flash for turns without LifeLost', () => {
+      const fixture = createHud();
+      update(fixture, { events: [heroMoved(8)] });
+      expect(isFlashing(fixture)).toBe(false);
+
+      update(fixture, { events: [heroMoved(9), gemCollected(9)] });
+      expect(isFlashing(fixture)).toBe(false);
+    });
+
+    it('does not flash for an empty event list (start, pause, resume, restart)', () => {
+      const fixture = createHud();
+      update(fixture, { events: [] });
+      expect(isFlashing(fixture)).toBe(false);
+    });
+
+    it('starts the flash again when another life is lost during a flash', () => {
+      vi.useFakeTimers();
+      const fixture = createHud();
+
+      update(fixture, { events: [lifeLost(8, 2)] });
+      vi.advanceTimersByTime(300);
+      update(fixture, { events: [lifeLost(9, 1)] });
+
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      expect(isFlashing(fixture)).toBe(true);
+
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      expect(isFlashing(fixture)).toBe(false);
+    });
+
+    it('cancels a pending flash when the component is destroyed', () => {
+      vi.useFakeTimers();
+      const fixture = createHud();
+      update(fixture, { events: [lifeLost(8, 2)] });
+      const clear = vi.spyOn(globalThis, 'clearTimeout');
+
+      fixture.destroy();
+      expect(clear).toHaveBeenCalled();
+    });
+  });
+});
+
+describe('formatElapsed', () => {
+  it('formats minutes and seconds', () => {
+    expect(formatElapsed(0)).toBe('0:00');
+    expect(formatElapsed(999)).toBe('0:00');
+    expect(formatElapsed(1_000)).toBe('0:01');
+    expect(formatElapsed(59_999)).toBe('0:59');
+    expect(formatElapsed(60_000)).toBe('1:00');
+    expect(formatElapsed(754_000)).toBe('12:34');
+  });
+
+  it('adds hours from one hour on', () => {
+    expect(formatElapsed(3_599_000)).toBe('59:59');
+    expect(formatElapsed(3_600_000)).toBe('1:00:00');
+    expect(formatElapsed(36_000_000 + 61_000)).toBe('10:01:01');
+  });
+
+  it('shows 0:00 for values that make no sense', () => {
+    expect(formatElapsed(-5_000)).toBe('0:00');
+    expect(formatElapsed(Number.NaN)).toBe('0:00');
+    expect(formatElapsed(Number.POSITIVE_INFINITY)).toBe('0:00');
+  });
+});
+
+describe('compassPoint', () => {
+  it.each([
+    [0, 'N'],
+    [22, 'N'],
+    [23, 'NE'],
+    [90, 'E'],
+    [135, 'SE'],
+    [180, 'S'],
+    [270, 'W'],
+    [315, 'NW'],
+    [350, 'N'],
+    [360, 'N'],
+  ])('names %d degrees as %s', (degrees, expected) => {
+    expect(compassPoint(degrees)).toBe(expected);
+  });
+
+  it('wraps bearings outside 0-360', () => {
+    expect(compassPoint(-90)).toBe('W');
+    expect(compassPoint(450)).toBe('E');
   });
 });
