@@ -27,9 +27,9 @@ import java.util.ArrayList;
  * without touching the domain.
  */
 public final class HardCodedMazes {
-    /** Id of the first maze: a long winding corridor with one well on a side route. */
+    /** Id of the first maze: small, with three loops to dodge enemies around and a well at a junction. */
     public static final String CATACOMB_1 = "catacomb-1";
-    /** Id of the second maze: two halves joined only by a loophole, with two exits. */
+    /** Id of the second maze: two halves with loops, joined only by a loophole, with two exits. */
     public static final String CATACOMB_2 = "catacomb-2";
 
     private static final Map<String, String[]> LAYOUTS = new LinkedHashMap<>();
@@ -39,24 +39,24 @@ public final class HardCodedMazes {
             "############",
             "#S...#.....#",
             "#.##.#.###.#",
-            "#.#..#...#.#",
-            "#.#.####.#.#",
-            "#.#......#.#",
-            "#.######.#.#",
-            "#....W...#E#",
-            "#.####.###.#",
+            "#.#....#...#",
+            "#.#.##.#.#.#",
+            "#...#..#.#.#",
+            "###.#.##.#.#",
+            "#...#W#...E#",
+            "#.#.....##.#",
             "############"
         });
         LAYOUTS.put(CATACOMB_2, new String[] {
             "##############",
             "#S....##....E#",
-            "#####.##.#####",
+            "#.###.#..#...#",
             "#.....#1.....#",
-            "#.##########.#",
+            "#.###.##.###.#",
             "#.....##.....#",
-            "#####.##.#W###",
+            "#.###.##.#W#.#",
             "#1....##.....#",
-            "###W########E#",
+            "###W#######.E#",
             "##############"
         });
     }
