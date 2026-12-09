@@ -1,10 +1,13 @@
 import { Component, computed, input, OnDestroy, OnInit, output } from '@angular/core';
 
-/** Where the sound file is served from (the file lives in public/sounds/). */
-const END_SCREEN_SOUND = 'sounds/end-screen.mp3';
-
 /** How the game ended. */
 export type EndOutcome = 'WON' | 'LOST';
+
+/** The sound for each outcome, served from public/sounds/. */
+const OUTCOME_SOUNDS: Readonly<Record<EndOutcome, string>> = {
+  WON: 'sounds/end-screen.mp3',
+  LOST: 'sounds/alphix-game-over-417465.mp3',
+};
 
 /**
  * One blood drip hanging from a letter of "You Lost".
@@ -60,6 +63,7 @@ export class EndScreenComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.stopWaitingForGesture();
     this.audio?.pause();
     this.audio = undefined;
   }
@@ -82,9 +86,34 @@ export class EndScreenComponent implements OnInit, OnDestroy {
   }
 
   private playOutcomeSound(): void {
-    this.audio = new Audio(END_SCREEN_SOUND);
+    this.audio = new Audio(OUTCOME_SOUNDS[this.outcome()]);
     this.audio.volume = 0.6;
     this.audio.muted = this.soundMuted;
-    this.audio.play().catch(() => undefined);
+    this.audio.play().catch(() => this.waitForGesture());
   }
+
+  /**
+   * The browser blocked autoplay because the player has not clicked or pressed a key on the page yet.
+   * Start the sound on their first click or key press anywhere, which the browser allows.
+   */
+  private waitForGesture(): void {
+    if (!this.audio) {
+      return;
+    }
+    this.stopWaitingForGesture();
+    document.addEventListener('pointerdown', this.playAfterGesture, true);
+    document.addEventListener('keydown', this.playAfterGesture, true);
+  }
+
+  private stopWaitingForGesture(): void {
+    document.removeEventListener('pointerdown', this.playAfterGesture, true);
+    document.removeEventListener('keydown', this.playAfterGesture, true);
+  }
+
+  private readonly playAfterGesture = (): void => {
+    this.stopWaitingForGesture();
+    if (this.audio && !this.soundMuted) {
+      this.audio.play().catch(() => undefined);
+    }
+  };
 }
