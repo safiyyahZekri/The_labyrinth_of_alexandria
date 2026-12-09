@@ -9,6 +9,7 @@ import java.util.List;
  * starts, changes or reads a game.
  *
  * @param gameId     the id of the game
+ * @param mazeId     the id of the maze the game is played on, so a client can fetch its layout
  * @param playerName the name of the player who started the game; may be {@code null} if the
  *                   facade has no record of it
  * @param level      the level name, such as {@code "EASY"}
@@ -23,6 +24,7 @@ import java.util.List;
  */
 public record GameStateDto(
         String gameId,
+        String mazeId,
         String playerName,
         String level,
         GameStatus status,

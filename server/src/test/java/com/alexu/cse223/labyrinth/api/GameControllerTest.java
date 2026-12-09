@@ -43,7 +43,7 @@ class GameControllerTest {
 
     private GameStateDto sampleState(GameStatus status, int turn) {
         return new GameStateDto(
-            "45", "usf", "hard", status, turn,
+            "45", "maze-1", "usf", "hard", status, turn,
             new Position(0, 0), 3,
             List.of(), List.of(), List.of());
     }
@@ -54,6 +54,7 @@ class GameControllerTest {
 
         GameStateDto gameStateDto = new GameStateDto(
             "45",
+            "maze-1",
             "usf",
             "hard",
             GameStatus.IN_PROGRESS,
@@ -145,6 +146,7 @@ class GameControllerTest {
     void getGameReturnsTheGameState() throws Exception {
         GameStateDto gameStateDto = new GameStateDto(
             "45",
+            "maze-1",
             "usf",
             "hard",
             GameStatus.IN_PROGRESS,
@@ -158,7 +160,8 @@ class GameControllerTest {
 
         mockMvc.perform(get("/api/games/45"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.gameId").value("45"));
+            .andExpect(jsonPath("$.gameId").value("45"))
+            .andExpect(jsonPath("$.mazeId").value("maze-1"));
     }
 
     @Test
@@ -181,6 +184,7 @@ class GameControllerTest {
 
         GameStateDto gameStateDto = new GameStateDto(
             "45",
+            "maze-1",
             "usf",
             "hard",
             GameStatus.IN_PROGRESS,
