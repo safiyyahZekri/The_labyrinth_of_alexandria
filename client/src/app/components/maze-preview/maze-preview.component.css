@@ -1,0 +1,34 @@
+/*
+ * The same sprite atlas and tile layers as the board (maze-board.component.css), scaled to fit.
+ * The host is a size container: the cells take the largest size that fits both its width and its
+ * height, so a maze of any shape sits whole and centred in the box it is given.
+ */
+:host {
+  display: grid;
+  place-items: center;
+  container-type: size;
+
+  --void: #0f0c14;
+  --atlas: url('/sprites/maze-tiles.png');
+  --atlas-cols: 8;
+  --atlas-rows: 6;
+}
+
+.preview {
+  --cell: min(100cqw / var(--cols), 100cqh / var(--rows));
+
+  display: grid;
+  grid-template-columns: repeat(var(--cols), var(--cell));
+  grid-auto-rows: var(--cell);
+  background: var(--void);
+}
+
+.cell {
+  --atlas-size: calc(var(--atlas-cols) * var(--cell)) calc(var(--atlas-rows) * var(--cell));
+
+  background:
+    var(--atlas) calc(var(--tile-col) * var(--cell) * -1) calc(var(--tile-row) * var(--cell) * -1) /
+      var(--atlas-size) no-repeat,
+    var(--atlas) calc(var(--floor) * var(--cell) * -1) 0 / var(--atlas-size) no-repeat;
+  image-rendering: pixelated;
+}

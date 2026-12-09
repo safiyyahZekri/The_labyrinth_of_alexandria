@@ -1,5 +1,6 @@
 package com.alexu.cse223.labyrinth.facade;
 
+import com.alexu.cse223.labyrinth.facade.dto.MazeLayoutDto;
 import com.alexu.cse223.labyrinth.domain.creation.GameSessionBuilder;
 import com.alexu.cse223.labyrinth.domain.creation.InhabitantFactory;
 import com.alexu.cse223.labyrinth.domain.creation.MazeNotFoundException;
@@ -24,7 +25,9 @@ import com.alexu.cse223.labyrinth.facade.dto.HudDto;
 import com.alexu.cse223.labyrinth.facade.dto.MazeSummaryDto;
 import com.alexu.cse223.labyrinth.repository.GameRepository;
 import com.alexu.cse223.labyrinth.repository.LiveGame;
+import java.time.Clock;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * The single entry point into the domain (Facade pattern). The REST controllers talk only to
@@ -51,6 +54,7 @@ public class GameFacade {
     private final GameRepository repository;
     private final StrategyRegistry strategies;
     private final InhabitantFactory factory;
+    private final Clock clock;
 
     /**
      * Creates a facade over its collaborators, which are injected so tests can mock them.
@@ -60,9 +64,26 @@ public class GameFacade {
      * @param factory    creates the enemies and gems placed in new games
      */
     public GameFacade(GameRepository repository, StrategyRegistry strategies, InhabitantFactory factory) {
+        this(repository, strategies, factory, Clock.systemUTC());
+    }
+
+    /**
+     * Same as the three-argument constructor, but with the clock that measures each game's
+     * elapsed time. Production uses the system clock; tests pass a clock they can move by hand,
+     * so no test ever has to sleep.
+     *
+     * @param repository where live games and the maze catalogue are kept
+     * @param strategies maps a level name to its enemy movement strategy
+     * @param factory    creates the enemies and gems placed in new games
+     * @param clock      the time source for the elapsed-time clock of every game; not null
+     * @throws NullPointerException if {@code clock} is {@code null}
+     */
+    public GameFacade(GameRepository repository, StrategyRegistry strategies, InhabitantFactory factory,
+                      Clock clock) {
         this.repository = repository;
         this.strategies = strategies;
         this.factory = factory;
+        this.clock = Objects.requireNonNull(clock, "clock");
     }
 
     /**
@@ -74,6 +95,21 @@ public class GameFacade {
         return repository.allMazes().stream()
                 .map(m -> new MazeSummaryDto(m.getId(), m.getWidth(), m.getHeight()))
                 .toList();
+    }
+
+    /**
+     * Returns the layout of one maze so a client can draw the board. Only the terrain is
+     * included; the hero, enemies and gems are part of a game's state.
+     *
+     * @param mazeId the id of a maze from {@link #listMazes()}
+     * @return the layout of that maze
+     * @throws IllegalArgumentException if {@code mazeId} is {@code null} or blank
+     * @throws MazeNotFoundException    if {@code mazeId} is not in the catalogue
+     */
+    public MazeLayoutDto getMazeLayout(String mazeId) {
+        requireText(mazeId, "mazeId");
+        Maze maze = repository.findMaze(mazeId).orElseThrow(() -> new MazeNotFoundException(mazeId));
+        return MazeLayoutDto.from(maze);
     }
 
     /**
@@ -111,7 +147,10 @@ public class GameFacade {
      * @throws GameNotFoundException if there is no such game
      */
     public GameStateDto getGame(String gameId) {
-        return toState(requireGame(gameId), List.of());
+        LiveGame live = requireGame(gameId);
+        synchronized (live) {
+            return toState(live, List.of());
+        }
     }
 
     /**
@@ -236,7 +275,8 @@ public class GameFacade {
         GameSessionBuilder builder = new GameSessionBuilder(factory)
                 .maze(maze)
                 .level(level, strategy)
-                .seed(seed);
+                .seed(seed)
+                .clock(clock);
         if (id != null) {
             builder.id(id);
         }
@@ -257,12 +297,15 @@ public class GameFacade {
         GameSession s = live.session();
         return new GameStateDto(
                 s.getId(),
+                s.getMaze().getId(),
                 live.playerName(),
                 s.getLevelName(),
                 s.getStatus(),
                 s.getTurnNumber(),
                 s.getHero().getPosition(),
                 s.getHero().getLives(),
+                s.getHero().getGemsCollected(),
+                s.getElapsedMillis(),
                 s.getEnemies().stream().map(Enemy::getPosition).toList(),
                 s.getGems().stream().map(Gem::getPosition).toList(),
                 List.copyOf(events));

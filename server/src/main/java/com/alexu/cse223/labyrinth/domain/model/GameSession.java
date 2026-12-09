@@ -1,6 +1,9 @@
 package com.alexu.cse223.labyrinth.domain.model;
 
 import com.alexu.cse223.labyrinth.domain.strategy.EnemyMovementStrategy;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -18,6 +21,10 @@ public class GameSession {
     private int turnNumber;
     private GameStatus status;
     private long elapsedMillis;
+    /** Source of time; {@code null} means the clock is "manual" and only {@link #addElapsedMillis} moves it. */
+    private final Clock clock;
+    /** Start of the current running stretch; {@code null} while the clock is stopped (paused, finished or manual). */
+    private Instant runningSince;
 
     /**
      * Creates a new active game session with turn count at zero and elapsed time at zero.
@@ -32,6 +39,20 @@ public class GameSession {
      */
     public GameSession(String id, Maze maze, Hero hero, List<Enemy> enemies, List<Gem> gems,
                        String levelName, EnemyMovementStrategy strategy) {
+        this(id, maze, hero, enemies, gems, levelName, strategy, null);
+    }
+
+    /**
+     * Creates a session whose elapsed time follows a {@link Clock}. The clock starts running
+     * immediately, stops while the game is paused or finished, and restarts on resume.
+     * Passing a clock into the session (instead of reading the system time inside it) keeps the
+     * domain testable: a test supplies a clock it can move by hand.
+     *
+     * @param clock the time source, or {@code null} for a "manual" clock that only moves
+     *              through {@link #addElapsedMillis(long)}
+     */
+    public GameSession(String id, Maze maze, Hero hero, List<Enemy> enemies, List<Gem> gems,
+                       String levelName, EnemyMovementStrategy strategy, Clock clock) {
         this.id = id;
         this.maze = maze;
         this.hero = hero;
@@ -42,6 +63,8 @@ public class GameSession {
         this.turnNumber = 0;
         this.status = GameStatus.IN_PROGRESS;
         this.elapsedMillis = 0L;
+        this.clock = clock;
+        this.runningSince = clock == null ? null : clock.instant();
     }
 
     /** @return session identifier */
@@ -89,9 +112,30 @@ public class GameSession {
         return status;
     }
 
-    /** @return accumulated active elapsed time in milliseconds */
+    /**
+     * Time spent actually playing, in milliseconds: the time already accumulated plus the
+     * stretch that is running right now (if any). Paused time and time after the game has
+     * ended are not counted, so the value stops growing on pause, win and loss and resumes
+     * growing on resume. Reading it never changes the session.
+     *
+     * @return the active elapsed time in milliseconds, never negative
+     */
     public long getElapsedMillis() {
-        return elapsedMillis;
+        return elapsedMillis + runningStretchMillis();
+    }
+
+    /** Length of the running stretch; 0 when the clock is stopped. A clock that jumps backwards counts as 0. */
+    private long runningStretchMillis() {
+        if (runningSince == null) {
+            return 0L;
+        }
+        return Math.max(0L, Duration.between(runningSince, clock.instant()).toMillis());
+    }
+
+    /** Folds the running stretch into the accumulated time and stops the clock. Safe to call twice. */
+    private void stopClock() {
+        elapsedMillis += runningStretchMillis();
+        runningSince = null;
     }
 
     /**
@@ -104,13 +148,15 @@ public class GameSession {
         return turnNumber;
     }
 
-    /** Marks the session as won. */
+    /** Marks the session as won and freezes the elapsed time at this moment. */
     public void markWon() {
+        stopClock();
         status = GameStatus.WON;
     }
 
-    /** Marks the session as lost. */
+    /** Marks the session as lost and freezes the elapsed time at this moment. */
     public void markLost() {
+        stopClock();
         status = GameStatus.LOST;
     }
 
@@ -135,9 +181,12 @@ public class GameSession {
     }
 
     /**
-     * Adds positive elapsed time while the match is in progress.
+     * Adds positive elapsed time by hand while the match is in progress. A session built with a
+     * {@link Clock} measures time itself and does not need this; it exists for sessions with a
+     * manual clock (no {@code Clock} given) and for tests.
      *
-     * @param deltaMillis elapsed time to add in milliseconds
+     * @param deltaMillis elapsed time to add in milliseconds; zero, negative values and calls
+     *                    while paused or finished are ignored
      */
     public void addElapsedMillis(long deltaMillis) {
         if (deltaMillis > 0 && status == GameStatus.IN_PROGRESS) {
@@ -150,17 +199,19 @@ public class GameSession {
         return status == GameStatus.WON || status == GameStatus.LOST;
     }
 
-    /** Pauses the match if it is currently in progress. */
+    /** Pauses the match if it is currently in progress and stops the elapsed-time clock. */
     public void pause() {
         if (status == GameStatus.IN_PROGRESS) {
+            stopClock();
             status = GameStatus.PAUSED;
         }
     }
 
-    /** Resumes the match if it is currently paused. */
+    /** Resumes the match if it is currently paused and restarts the elapsed-time clock. */
     public void resume() {
         if (status == GameStatus.PAUSED) {
             status = GameStatus.IN_PROGRESS;
+            runningSince = clock == null ? null : clock.instant();
         }
     }
 }

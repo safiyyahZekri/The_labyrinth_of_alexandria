@@ -1,6 +1,117 @@
-/* You can add global styles to this file, and also import other style files */
+/*
+ * App-wide styles. Most styling lives in each component; only what several pages share is here.
+ */
+
+/* The menu pages' display face: New Rocker (SIL Open Font License, public/fonts/NewRocker-OFL.txt). */
+@font-face {
+  font-family: 'New Rocker';
+  src: url('/fonts/NewRocker-Regular.ttf') format('truetype');
+  font-display: swap;
+}
+
+/* The end screen's display face: Dungeon. */
 @font-face {
   font-family: 'Dungeon';
   src: url('/fonts/DungeonFont.ttf') format('truetype');
   font-display: swap;
+}
+
+/*
+ * The game's palette ("Torchlit Catacomb"), shared by the start screen and the maze browser.
+ * A component may still set its own colours on :host, which win over these.
+ */
+:root {
+  --void: #0f0c14;
+  --plum: #1a1522;
+  --stone-light: #6e6585;
+  --linen: #f1e6c8;
+  --gold: #ffd86b;
+  --crimson: #d9433b;
+  --ember: #ff9f40;
+  --ember-light: #ffc27a;
+  --ink: #2a1408;
+  --wall-ink: #13121c;
+  --enemy-red: #e5332e;
+  --enemy-red-dark: #5a0f0d;
+  --enemy-red-light: #ff5a45;
+  --slate: #5c697f;
+  --slate-light: #687f96;
+}
+
+/*
+ * The enemies wandering the maze behind the start screen and the maze browser. wanderers.ts places
+ * them in the page's .stage, which is exactly the background picture's size, scaled over it.
+ */
+.stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+
+/* Placeholder enemies until they get their art: a red block with two white eyes that look the way it walks. */
+.wanderer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+}
+
+.wanderer::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  background: #e5332e;
+  box-shadow:
+    inset 0 -3px 0 #a8201c,
+    0 0 0 2px #5a0f0d,
+    0 3px 0 2px rgba(0, 0, 0, 0.35);
+  animation: wanderer-bob 0.45s steps(2) infinite;
+}
+
+.wanderer .eye {
+  position: absolute;
+  top: 11px;
+  width: 4px;
+  height: 4px;
+  background: #fff;
+  z-index: 1;
+  animation: wanderer-bob 0.45s steps(2) infinite;
+}
+
+.wanderer .eye:first-child {
+  left: 10px;
+}
+
+.wanderer .eye:last-child {
+  left: 18px;
+}
+
+.wanderer[data-dir='left'] .eye {
+  translate: -2px 0;
+}
+
+.wanderer[data-dir='right'] .eye {
+  translate: 2px 0;
+}
+
+.wanderer[data-dir='up'] .eye {
+  translate: 0 -2px;
+}
+
+.wanderer[data-dir='down'] .eye {
+  translate: 0 2px;
+}
+
+@keyframes wanderer-bob {
+  50% {
+    transform: translateY(-1px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wanderer::before,
+  .wanderer .eye {
+    animation: none;
+  }
 }

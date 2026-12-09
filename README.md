@@ -42,6 +42,8 @@ Tests: `cd server && ./mvnw test` (JUnit 5) and `cd client && npx ng test --watc
 | `POST /api/games/{id}/restart` · `/pause` · `/resume` | Control the game |
 | `DELETE /api/games/{id}` | Quit the game |
 
+A game state is `{gameId, playerName, level, status, turn, hero, lives, gemsCollected,
+elapsedMillis, enemies, gems, events}`; `events` holds only the events of the turn just played.
 Every error has the same JSON shape: `{status, error, message}`.
 
 ## Maze files
@@ -85,6 +87,10 @@ The specification leaves the following points open; this is what we decided and 
    cornered in a dead end. Loopholes also help, because enemies cannot follow through them.
    *Status:* `sunken-library` has 2 loops; `catacomb-1`, `catacomb-2` and `catacomb-3` have none
    yet and still need one.
+10. **Elapsed time counts only real playing time.** The server measures it (the client only
+    shows it, ticking between responses). It stops while the game is paused and once it is won
+    or lost, and a restart sets it back to 0. The session gets its time from a `java.time.Clock`
+    that is passed in, so tests use a clock they move by hand instead of sleeping.
 
 ## Patterns used
 
