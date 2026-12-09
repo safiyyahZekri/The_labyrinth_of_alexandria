@@ -1,113 +1,266 @@
+/*
+ * The HUD in the board's "Torchlit Catacomb" palette and panel style (plum panel, stone border,
+ * void outline). Sprites: public/sprites/hud-*.png, drawn on a 16 px grid by
+ * tools/sprites/hud_sprites.py and shown at 2x (hearts, compass, icons), always pixelated.
+ */
 :host {
   display: block;
+
+  --void: #0f0c14;
+  --plum: #1a1522;
+  --stone-light: #6e6585;
+  --linen: #f1e6c8;
+  --gold: #ffd86b;
+  --crimson: #d9433b;
+  --turquoise: #3fd0c9;
+  --lapis: #4f7cff;
 }
 
 .hud {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem 1.5rem;
-  padding: 0.75rem 1rem;
-  border-radius: 0.5rem;
-  background: #1f2430;
-  color: #f2f4f8;
-  font-family: system-ui, sans-serif;
-}
-
-.stat {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 4rem;
-}
-
-.label {
-  font-size: 0.7rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #9aa4b8;
-}
-
-.value {
-  font-size: 1.1rem;
+  display: grid;
+  gap: 0.9rem;
+  padding: 0.9rem;
+  color: var(--linen);
+  background: var(--plum);
+  border: 4px solid var(--stone-light);
+  box-shadow: 0 0 0 4px var(--void);
   font-variant-numeric: tabular-nums;
 }
 
-.hearts {
-  color: #ff4d5e;
-  font-size: 1.2rem;
-  letter-spacing: 0.1em;
+/* ---------- Lives: a row of 5 hearts ---------- */
+
+.lives {
+  display: flex;
+  gap: 4px;
+}
+
+/* 16 px sprite shown at 2x. Frame 0 = a life, frame 1 = a lost life. */
+.heart {
+  width: 32px;
+  height: 32px;
+  background: url('/sprites/hud-heart.png') -32px 0 / 64px 32px no-repeat;
+  image-rendering: pixelated;
+}
+
+.heart.full {
+  background-position: 0 0;
+}
+
+/* The last red heart is the next one to lose: it beats, faster the fewer lives are left. */
+.heart.current {
+  animation: beat 1.2s ease-in-out infinite;
+}
+
+.lives[data-danger='uneasy'] .heart.current {
+  animation-duration: 0.8s;
+}
+
+.lives[data-danger='critical'] .heart.current {
+  animation-duration: 0.45s;
+  filter: drop-shadow(0 0 5px var(--crimson));
+}
+
+/* Lost a life: the heart that just went dark shakes and flashes. Gained one: the new heart pops. */
+.hud.flash .heart.lost {
+  animation: hurt 0.6s linear;
+}
+
+.hud.pop .heart.gained {
+  animation: pop 0.6s ease-out;
+}
+
+/* ---------- Compass + stats ---------- */
+
+.middle {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.9rem;
+  align-items: start;
+}
+
+.compass {
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+}
+
+.dial {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  background: url('/sprites/hud-compass-dial.png') 0 0 / 64px 64px;
+  image-rendering: pixelated;
 }
 
 .arrow {
-  display: inline-block;
-  font-size: 1.4rem;
-  color: #ffd166;
-  transition: transform 0.2s ease;
+  position: absolute;
+  inset: 0;
+  background: url('/sprites/hud-compass-needle.png') 0 0 / 64px 64px;
+  image-rendering: pixelated;
+  transition: transform 0.25s ease-out;
+}
+
+.compass .value {
+  font-size: 0.8rem;
+}
+
+.stats {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.stat:not(.compass) {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--stone-light);
+}
+
+.value {
+  font-size: 0.95rem;
+}
+
+/* The same lapis diamond as the gems on the board. */
+.gem-icon {
+  width: 0.6rem;
+  height: 0.6rem;
+  background: var(--lapis);
+  transform: rotate(45deg);
+  box-shadow: inset 2px 2px 0 rgb(255 255 255 / 40%);
+}
+
+.badge {
+  padding: 0 0.4rem;
+  font-size: 0.75rem;
+  color: var(--void);
+  background: var(--stone-light);
+}
+
+.badge[data-level='EASY'] {
+  background: var(--turquoise);
+}
+
+.badge[data-level='MEDIUM'] {
+  background: var(--gold);
+}
+
+.badge[data-level='HARD'] {
+  color: var(--linen);
+  background: var(--crimson);
+}
+
+/* ---------- Status + buttons ---------- */
+
+.footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  padding-top: 0.6rem;
+  border-top: 2px solid var(--void);
 }
 
 .status {
-  margin-left: auto;
-  padding: 0.2rem 0.7rem;
-  border-radius: 999px;
-  background: #2f3a52;
-  font-size: 0.85rem;
+  color: var(--gold);
+  font-weight: bold;
 }
 
-.status.paused {
-  background: #8a6d1d;
+.status[data-status='PAUSED'] {
+  animation: blink 1.2s steps(2, jump-none) infinite;
+}
+
+.status[data-status='LOST'] {
+  color: var(--crimson);
 }
 
 .actions {
   display: flex;
-  gap: 0.5rem;
+  gap: 0.4rem;
 }
 
 .btn {
-  padding: 0.4rem 0.9rem;
-  border: 0;
-  border-radius: 0.4rem;
-  background: #3b82f6;
-  color: #fff;
-  font: inherit;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: var(--void);
+  border: 2px solid var(--stone-light);
   cursor: pointer;
 }
 
 .btn:hover {
-  background: #2563eb;
+  border-color: var(--gold);
+}
+
+.btn:active {
+  transform: translateY(1px);
 }
 
 .btn:focus-visible {
-  outline: 2px solid #ffd166;
+  outline: 2px solid var(--gold);
   outline-offset: 2px;
 }
 
-.btn.restart {
-  background: #475569;
+.icon {
+  width: 32px;
+  height: 32px;
+  background: url('/sprites/hud-icons.png') 0 0 / 96px 32px no-repeat;
+  image-rendering: pixelated;
 }
 
-.btn.restart:hover {
-  background: #334155;
+.resume .icon {
+  background-position: -32px 0;
 }
 
-/* A short red flash when a life is lost. */
-.hud.flash {
-  animation: life-lost 0.6s ease-out;
+.restart .icon {
+  background-position: -64px 0;
 }
 
-@keyframes life-lost {
-  0% {
-    background: #b3202f;
-  }
-  100% {
-    background: #1f2430;
-  }
+/* ---------- Animations ---------- */
+
+@keyframes beat {
+  0%, 40%, 100% { transform: scale(1); }
+  10% { transform: scale(1.15); }
+  20% { transform: scale(1); }
+  30% { transform: scale(1.08); }
+}
+
+@keyframes hurt {
+  0% { transform: translateX(0); filter: brightness(3); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); filter: brightness(1.5); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+  100% { transform: translateX(0); filter: none; }
+}
+
+@keyframes pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.45); filter: brightness(1.4); }
+  100% { transform: scale(1); }
+}
+
+@keyframes blink {
+  50% { opacity: 0.45; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hud.flash {
+  .heart.current,
+  .hud.flash .heart.lost,
+  .hud.pop .heart.gained,
+  .status[data-status='PAUSED'] {
     animation: none;
-    outline: 2px solid #ff4d5e;
   }
 
   .arrow {

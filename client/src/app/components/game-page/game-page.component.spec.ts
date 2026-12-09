@@ -7,6 +7,7 @@ import {
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { GameState } from '../../models/game-state';
+import { Hud } from '../../models/hud';
 import { MazeLayout } from '../../models/maze';
 import { GamePageComponent } from './game-page.component';
 
@@ -35,6 +36,15 @@ const START: GameState = {
   events: [],
   gemsCollected: 0,
   elapsedMillis: 0,
+};
+
+const HUD: Hud = {
+  lives: 3,
+  position: { x: 1, y: 1 },
+  turn: 0,
+  bearingDegrees: 90,
+  gemsCollected: 0,
+  level: 'EASY',
 };
 
 describe('GamePageComponent', () => {
@@ -68,12 +78,19 @@ describe('GamePageComponent', () => {
     await fixture.whenStable();
   }
 
-  /** Creates the page and answers its two requests, like a server that is up. */
+  /** Answers the GET /hud the page sends after every state it receives. */
+  async function answerHud(hud: Hud = HUD): Promise<void> {
+    http.expectOne('/api/games/game-7/hud').flush(hud);
+    await settle();
+  }
+
+  /** Creates the page and answers its three requests, like a server that is up. */
   async function open(state: GameState = START): Promise<void> {
     await settle();
     http.expectOne('/api/games/game-7').flush(state);
     http.expectOne('/api/mazes/test-maze').flush(LAYOUT);
     await settle();
+    await answerHud();
   }
 
   function pressKey(key: string): void {
@@ -98,6 +115,7 @@ describe('GamePageComponent', () => {
     http.expectOne('/api/games/game-7').flush(START);
     http.expectOne('/api/mazes/test-maze').flush(LAYOUT);
     await settle();
+    await answerHud();
 
     expect(host.querySelector('app-maze-board')).not.toBeNull();
   });
@@ -120,6 +138,7 @@ describe('GamePageComponent', () => {
     expect(request.request.body).toEqual({ direction: 'RIGHT' });
     request.flush({ ...START, turn: 1, hero: { x: 2, y: 1 } });
     await settle();
+    await answerHud();
 
     expect(heroAt()).toBe('2,1');
   });
@@ -132,10 +151,12 @@ describe('GamePageComponent', () => {
     const request = moveRequest();
     request.flush({ ...START, turn: 1, hero: { x: 2, y: 1 } });
     await settle();
+    await answerHud();
 
     pressKey('ArrowDown');
     http.expectOne('/api/games/game-7/move').flush({ ...START, turn: 2, hero: { x: 2, y: 2 } });
     await settle();
+    await answerHud();
 
     expect(heroAt()).toBe('2,2');
   });
@@ -163,6 +184,7 @@ describe('GamePageComponent', () => {
     pressKey('ArrowRight');
     moveRequest().flush({ ...START, turn: 1, hero: { x: 2, y: 1 } });
     await settle();
+    await answerHud();
 
     expect(host.querySelector('.notice')).toBeNull();
     expect(heroAt()).toBe('2,1');
@@ -173,11 +195,12 @@ describe('GamePageComponent', () => {
     pressKey('ArrowRight');
     moveRequest().flush({ ...START, status: 'WON', turn: 1, hero: { x: 2, y: 1 } });
     await settle();
+    await answerHud();
 
     pressKey('ArrowRight');
 
     http.expectNone('/api/games/game-7/move');
-    expect(host.querySelector('.status')?.textContent).toContain('WON');
+    expect(host.querySelector('.play .status')?.textContent).toContain('WON');
   });
 
   it('does not offer moves in a game that is already over when the page opens', async () => {
@@ -186,7 +209,7 @@ describe('GamePageComponent', () => {
     pressKey('ArrowRight');
 
     http.expectNone('/api/games/game-7/move');
-    expect(host.querySelector('.status')?.textContent).toContain('LOST');
+    expect(host.querySelector('.play .status')?.textContent).toContain('LOST');
   });
 
   it('explains when the game does not exist and offers the way back', async () => {
@@ -202,5 +225,164 @@ describe('GamePageComponent', () => {
     expect(host.querySelector('.error')?.textContent).toContain("No game with id 'game-7'");
     expect(host.querySelector('a')?.getAttribute('href')).toBe('/');
     expect(host.querySelector('app-maze-board')).toBeNull();
+  });
+  describe('HUD', () => {
+    function hudButton(name: string): HTMLButtonElement | null {
+      return host.querySelector<HTMLButtonElement>(`app-hud button.${name}`);
+    }
+
+    it('shows the HUD with the values from GET /hud once they arrive', async () => {
+      await settle();
+      http.expectOne('/api/games/game-7').flush(START);
+      http.expectOne('/api/mazes/test-maze').flush(LAYOUT);
+      await settle();
+      expect(host.querySelector('app-hud')).toBeNull();
+
+      await answerHud({ ...HUD, lives: 2, gemsCollected: 1, level: 'HARD' });
+
+      expect(host.querySelectorAll('app-hud .heart.full').length).toBe(2);
+      expect(host.querySelector('app-hud .gems .value')?.textContent?.trim()).toBe('1');
+      expect(host.querySelector('app-hud .level .value')?.textContent?.trim()).toBe('HARD');
+    });
+
+    it('asks for fresh HUD values after every move', async () => {
+      await open();
+      pressKey('ArrowRight');
+      moveRequest().flush({ ...START, turn: 1, hero: { x: 2, y: 1 } });
+      await settle();
+
+      await answerHud({ ...HUD, turn: 1, position: { x: 2, y: 1 } });
+
+      expect(host.querySelector('app-hud .turn .value')?.textContent?.trim()).toBe('1');
+    });
+
+    it('does not ask for the HUD again after a move the server refused', async () => {
+      await open();
+      pressKey('ArrowUp');
+      moveRequest().flush({ status: 400 }, { status: 400, statusText: 'Bad Request' });
+      await settle();
+
+      http.expectNone('/api/games/game-7/hud');
+    });
+
+    it('pauses the game with the Pause button and then blocks moves', async () => {
+      await open();
+
+      hudButton('pause')!.click();
+      const request = http.expectOne('/api/games/game-7/pause');
+      expect(request.request.method).toBe('POST');
+      request.flush({ ...START, status: 'PAUSED', elapsedMillis: 4_000 });
+      await settle();
+      await answerHud();
+
+      expect(hudButton('resume')).not.toBeNull();
+      expect(host.querySelector('app-hud .time .value')?.textContent?.trim()).toBe('0:04');
+      pressKey('ArrowRight');
+      http.expectNone('/api/games/game-7/move');
+    });
+
+    it('resumes a paused game with the Resume button', async () => {
+      await open({ ...START, status: 'PAUSED' });
+
+      hudButton('resume')!.click();
+      http.expectOne('/api/games/game-7/resume').flush(START);
+      await settle();
+      await answerHud();
+
+      expect(hudButton('pause')).not.toBeNull();
+    });
+
+    it('restarts the game with the Restart button, even after it is lost', async () => {
+      await open({ ...START, status: 'LOST', turn: 9, lives: 0 });
+
+      hudButton('restart')!.click();
+      http.expectOne('/api/games/game-7/restart').flush(START);
+      await settle();
+      await answerHud();
+
+      expect(host.querySelector('.play .status')).toBeNull();
+      expect(host.querySelector('.hint')?.textContent).toContain('arrow keys');
+    });
+
+    it('passes the events of the turn to the HUD, so a lost life makes it flash', async () => {
+      await open();
+      pressKey('ArrowRight');
+      moveRequest().flush({
+        ...START,
+        turn: 1,
+        lives: 2,
+        events: [{ type: 'LifeLost', turnNumber: 1, cause: 'ENEMY', livesLeft: 2 }],
+      });
+      await settle();
+      await answerHud({ ...HUD, lives: 2, turn: 1 });
+
+      expect(host.querySelector('app-hud .hud')?.classList.contains('flash')).toBe(true);
+    });
+
+    it('toggles pause and resume with the P key', async () => {
+      await open();
+
+      pressKey('p');
+      http.expectOne('/api/games/game-7/pause').flush({ ...START, status: 'PAUSED' });
+      await settle();
+      await answerHud();
+
+      pressKey('P');
+      http.expectOne('/api/games/game-7/resume').flush(START);
+      await settle();
+      await answerHud();
+    });
+
+    it('ignores P once the game is over, and has no key for Restart', async () => {
+      await open({ ...START, status: 'WON' });
+
+      pressKey('p');
+      pressKey('r');
+
+      http.expectNone('/api/games/game-7/pause');
+      http.expectNone('/api/games/game-7/resume');
+      http.expectNone('/api/games/game-7/restart');
+    });
+
+    it('sends only one request when Pause is clicked twice quickly', async () => {
+      await open();
+
+      hudButton('pause')!.click();
+      hudButton('pause')!.click();
+
+      http.expectOne('/api/games/game-7/pause').flush({ ...START, status: 'PAUSED' });
+      await settle();
+      await answerHud();
+    });
+
+    it('tells the player when pausing fails and keeps the game as it was', async () => {
+      await open();
+
+      hudButton('pause')!.click();
+      http
+        .expectOne('/api/games/game-7/pause')
+        .flush(
+          { status: 409, error: 'Conflict', message: 'Game is already over' },
+          { status: 409, statusText: 'Conflict' },
+        );
+      await settle();
+
+      expect(host.querySelector('.notice')?.textContent).toContain('Game is already over');
+      expect(hudButton('pause')).not.toBeNull();
+    });
+
+    it('keeps the board playable when the HUD cannot be loaded', async () => {
+      await settle();
+      http.expectOne('/api/games/game-7').flush(START);
+      http.expectOne('/api/mazes/test-maze').flush(LAYOUT);
+      await settle();
+      http
+        .expectOne('/api/games/game-7/hud')
+        .flush({ status: 500 }, { status: 500, statusText: 'Server Error' });
+      await settle();
+
+      expect(host.querySelector('app-hud')).toBeNull();
+      expect(host.querySelector('app-maze-board')).not.toBeNull();
+    });
   });
 });

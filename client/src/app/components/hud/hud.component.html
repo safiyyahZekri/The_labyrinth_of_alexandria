@@ -1,53 +1,81 @@
-<section class="hud" [class.flash]="lifeLostFlash()" aria-label="Game status">
-  <div class="stat lives" [attr.aria-label]="hud().lives + ' lives left'">
-    <span class="label">Lives</span>
-    <span class="hearts" aria-hidden="true">
-      @for (heart of hearts(); track $index) {
-        <span class="heart">♥</span>
-      }
-    </span>
-    <span class="value lives-count">{{ hud().lives }}</span>
-  </div>
-
-  <div class="stat position">
-    <span class="label">Position</span>
-    <span class="value">({{ hud().position.x }}, {{ hud().position.y }})</span>
-  </div>
-
-  <div class="stat turn">
-    <span class="label">Turn</span>
-    <span class="value">{{ hud().turn }}</span>
-  </div>
-
-  <div class="stat gems">
-    <span class="label">Gems</span>
-    <span class="value">{{ hud().gemsCollected }}</span>
-  </div>
-
-  <div class="stat level">
-    <span class="label">Level</span>
-    <span class="value">{{ hud().level }}</span>
-  </div>
-
-  <div class="stat time">
-    <span class="label">Time</span>
-    <span class="value">{{ timeText() }}</span>
-  </div>
-
-  <div class="stat compass" role="img" [attr.aria-label]="'Nearest exit: ' + compassText()">
-    <span class="label">Exit</span>
-    <span class="arrow" [style.transform]="compassTransform()" aria-hidden="true">▲</span>
-    <span class="value">{{ compassText() }}</span>
-  </div>
-
-  <div class="status" [class.paused]="isPaused()">{{ statusLabel() }}</div>
-
-  <div class="actions">
-    @if (isRunning()) {
-      <button type="button" class="btn pause" (click)="pauseClicked.emit()">Pause</button>
-    } @else if (isPaused()) {
-      <button type="button" class="btn resume" (click)="resumeClicked.emit()">Resume</button>
+<section
+  class="hud"
+  [class.flash]="lifeLostFlash()"
+  [class.pop]="gemPop()"
+  aria-label="Game status"
+>
+  <!-- Lives: 5 hearts, red for each life left, dark for each life lost. The last red heart
+       (the next one to lose) beats faster the fewer lives are left. -->
+  <div
+    class="lives"
+    role="img"
+    [attr.aria-label]="hud().lives + ' lives left'"
+    [attr.data-danger]="danger()"
+  >
+    @for (full of hearts(); track $index) {
+      <span
+        class="heart"
+        aria-hidden="true"
+        [class.full]="full"
+        [class.current]="$index === hud().lives - 1"
+        [class.lost]="lifeLostFlash() && $index === hud().lives"
+        [class.gained]="gemPop() && $index === hud().lives - 1"
+      ></span>
     }
-    <button type="button" class="btn restart" (click)="restartClicked.emit()">Restart</button>
+  </div>
+
+  <div class="middle">
+    <!-- Compass: the needle turns to the server's bearing; the red mark on the dial is north. -->
+    <div class="stat compass" role="img" [attr.aria-label]="'Nearest exit: ' + compassText()">
+      <span class="dial" aria-hidden="true">
+        <span class="arrow" [style.transform]="compassTransform()"></span>
+      </span>
+      <span class="label">Exit</span>
+      <span class="value">{{ compassText() }}</span>
+    </div>
+
+    <div class="stats">
+      <div class="stat time">
+        <span class="label">Time</span>
+        <span class="value">{{ timeText() }}</span>
+      </div>
+      <div class="stat turn">
+        <span class="label">Turn</span>
+        <span class="value">{{ hud().turn }}</span>
+      </div>
+      <div class="stat gems">
+        <span class="label"><span class="gem-icon" aria-hidden="true"></span>Gems</span>
+        <span class="value">{{ hud().gemsCollected }}</span>
+      </div>
+      <div class="stat position">
+        <span class="label">Position</span>
+        <span class="value">({{ hud().position.x }}, {{ hud().position.y }})</span>
+      </div>
+      <div class="stat level">
+        <span class="label">Level</span>
+        <span class="value badge" [attr.data-level]="hud().level">{{ hud().level }}</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div class="status" [class.paused]="isPaused()" [attr.data-status]="status()">
+      {{ statusLabel() }}
+    </div>
+
+    <div class="actions">
+      @if (isRunning()) {
+        <button type="button" class="btn pause" aria-label="Pause" title="Pause (P)" (click)="pauseClicked.emit()">
+          <span class="icon" aria-hidden="true"></span>
+        </button>
+      } @else if (isPaused()) {
+        <button type="button" class="btn resume" aria-label="Resume" title="Resume (P)" (click)="resumeClicked.emit()">
+          <span class="icon" aria-hidden="true"></span>
+        </button>
+      }
+      <button type="button" class="btn restart" aria-label="Restart" title="Restart" (click)="restartClicked.emit()">
+        <span class="icon" aria-hidden="true"></span>
+      </button>
+    </div>
   </div>
 </section>

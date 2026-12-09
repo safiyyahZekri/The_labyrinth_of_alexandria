@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { GameEvent, GameStatus, Hud } from '../../models';
-import { HudComponent, compassPoint, formatElapsed } from './hud.component';
+import { HudComponent, compassPoint, dangerFor, formatElapsed } from './hud.component';
 
 const BASE_HUD: Hud = {
   lives: 3,
@@ -53,23 +53,51 @@ describe('HudComponent', () => {
     it('shows lives, position, turn, gems and level', () => {
       const fixture = createHud();
 
-      expect(text(fixture, '.lives-count')).toBe('3');
+      expect(root(fixture).querySelectorAll('.heart.full').length).toBe(3);
       expect(text(fixture, '.position .value')).toBe('(2, 5)');
       expect(text(fixture, '.turn .value')).toBe('7');
       expect(text(fixture, '.gems .value')).toBe('2');
       expect(text(fixture, '.level .value')).toBe('MEDIUM');
     });
 
-    it('draws one heart per life', () => {
+    it('always draws 5 hearts: red for each life left, dark for each one lost', () => {
       for (const lives of [0, 1, 3, 5]) {
         const fixture = createHud({ lives });
-        expect(root(fixture).querySelectorAll('.heart').length).toBe(lives);
+        expect(root(fixture).querySelectorAll('.heart').length).toBe(5);
+        expect(root(fixture).querySelectorAll('.heart.full').length).toBe(lives);
       }
     });
 
-    it('never draws hearts for a negative number of lives', () => {
-      const fixture = createHud({ lives: -1 });
-      expect(root(fixture).querySelectorAll('.heart').length).toBe(0);
+    it('never lights hearts for a negative number of lives, nor more than 5', () => {
+      expect(root(createHud({ lives: -1 })).querySelectorAll('.heart.full').length).toBe(0);
+      expect(root(createHud({ lives: 7 })).querySelectorAll('.heart.full').length).toBe(5);
+    });
+
+    it('does not write the number of lives, only draws it', () => {
+      expect(root(createHud()).querySelector('.lives')!.textContent!.trim()).toBe('');
+    });
+
+    it('makes the last red heart the one that beats, and none at 0 lives', () => {
+      const hearts = root(createHud({ lives: 3 })).querySelectorAll('.heart');
+      expect(hearts[2].classList.contains('current')).toBe(true);
+      expect(root(createHud({ lives: 3 })).querySelectorAll('.heart.current').length).toBe(1);
+      expect(root(createHud({ lives: 0 })).querySelectorAll('.heart.current').length).toBe(0);
+    });
+
+    it('lets the heart beat faster the fewer lives are left, and stop at none', () => {
+      const danger = (lives: number) =>
+        root(createHud({ lives })).querySelector('.lives')!.getAttribute('data-danger');
+      expect(danger(5)).toBe('calm');
+      expect(danger(4)).toBe('calm');
+      expect(danger(3)).toBe('uneasy');
+      expect(danger(2)).toBe('uneasy');
+      expect(danger(1)).toBe('critical');
+      expect(danger(0)).toBe('dead');
+    });
+
+    it('shows the level as a badge the CSS can colour', () => {
+      const badge = root(createHud({ level: 'HARD' })).querySelector('.level .badge')!;
+      expect(badge.getAttribute('data-level')).toBe('HARD');
     });
 
     it('tells screen readers how many lives are left', () => {
@@ -383,5 +411,83 @@ describe('compassPoint', () => {
   it('wraps bearings outside 0-360', () => {
     expect(compassPoint(-90)).toBe('W');
     expect(compassPoint(450)).toBe('E');
+  });
+});
+
+describe('HudComponent animations and icons', () => {
+  const lifeLost: GameEvent = { type: 'LifeLost', turnNumber: 4, cause: 'ENEMY', livesLeft: 2 };
+  const gem: GameEvent = { type: 'GemCollected', turnNumber: 4, position: { x: 1, y: 1 }, lives: 4 };
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [HudComponent] }).compileComponents();
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  function make(lives: number, events: GameEvent[] = [], status: GameStatus = 'IN_PROGRESS') {
+    const fixture = TestBed.createComponent(HudComponent);
+    fixture.componentRef.setInput('hud', { ...BASE_HUD, lives });
+    fixture.componentRef.setInput('events', events);
+    fixture.componentRef.setInput('status', status);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  const el = (f: ComponentFixture<HudComponent>) => f.nativeElement as HTMLElement;
+
+  it('shakes the heart that just went dark while a life-lost flash runs', () => {
+    vi.useFakeTimers();
+    const fixture = make(2, [lifeLost]);
+    const hearts = el(fixture).querySelectorAll('.heart');
+
+    expect(hearts[2].classList.contains('lost')).toBe(true);
+    expect(hearts[2].classList.contains('full')).toBe(false);
+    expect(el(fixture).querySelectorAll('.heart.lost').length).toBe(1);
+
+    vi.advanceTimersByTime(600);
+    fixture.detectChanges();
+    expect(el(fixture).querySelectorAll('.heart.lost').length).toBe(0);
+  });
+
+  it('pops the heart that just lit up when a gem is collected', () => {
+    vi.useFakeTimers();
+    const fixture = make(4, [gem]);
+
+    expect(el(fixture).querySelector('.hud')!.classList.contains('pop')).toBe(true);
+    expect(el(fixture).querySelectorAll('.heart')[3].classList.contains('gained')).toBe(true);
+
+    vi.advanceTimersByTime(600);
+    fixture.detectChanges();
+    expect(el(fixture).querySelector('.hud')!.classList.contains('pop')).toBe(false);
+  });
+
+  it('does not pop for a turn without a gem', () => {
+    const fixture = make(3, [lifeLost]);
+    expect(el(fixture).querySelector('.hud')!.classList.contains('pop')).toBe(false);
+  });
+
+  it('gives every icon button a name for screen readers and a tooltip', () => {
+    for (const status of ['IN_PROGRESS', 'PAUSED'] as const) {
+      const buttons = el(make(3, [], status)).querySelectorAll('button');
+      for (const b of Array.from(buttons)) {
+        expect(b.getAttribute('aria-label')).toBeTruthy();
+        expect(b.getAttribute('title')).toBeTruthy();
+      }
+    }
+  });
+});
+
+describe('dangerFor', () => {
+  it.each([
+    [7, 'calm'],
+    [5, 'calm'],
+    [4, 'calm'],
+    [3, 'uneasy'],
+    [2, 'uneasy'],
+    [1, 'critical'],
+    [0, 'dead'],
+    [-2, 'dead'],
+  ])('gives %d lives a %s heart', (lives, expected) => {
+    expect(dangerFor(lives)).toBe(expected);
   });
 });
