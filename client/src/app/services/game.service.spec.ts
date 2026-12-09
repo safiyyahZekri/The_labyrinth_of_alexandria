@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { GameState } from '../models';
 import { GameService } from './game.service';
 
 describe('GameService', () => {
@@ -9,6 +10,7 @@ describe('GameService', () => {
 
   const state: GameState = {
     gameId: 'g-1',
+    mazeId: 'catacomb-1',
     playerName: 'sal',
     level: 'EASY',
     status: 'IN_PROGRESS',
