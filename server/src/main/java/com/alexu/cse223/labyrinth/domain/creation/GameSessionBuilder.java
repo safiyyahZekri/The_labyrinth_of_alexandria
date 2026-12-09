@@ -8,12 +8,15 @@ import com.alexu.cse223.labyrinth.domain.model.GameSession;
 import com.alexu.cse223.labyrinth.domain.model.Gem;
 import com.alexu.cse223.labyrinth.domain.model.Hero;
 import com.alexu.cse223.labyrinth.domain.model.Maze;
+import com.alexu.cse223.labyrinth.domain.model.MazeValidator;
 import com.alexu.cse223.labyrinth.domain.model.Position;
 import com.alexu.cse223.labyrinth.domain.strategy.EnemyMovementStrategy;
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -220,6 +223,12 @@ public class GameSessionBuilder {
      * the entrance. If a small maze has fewer such cells than enemies, the safe zone is dropped
      * and any free FLOOR cell is used, so a valid maze can always be played.
      *
+     * <p>Enemies never start where they would cut the hero off from every exit: the hero cannot
+     * walk past an enemy, so an enemy cell is like a wall at the start. A drawn cell that, together
+     * with the enemies already placed, would block every route is skipped and another one is drawn.
+     * Only if every remaining cell would block (a maze with a single route) is such a cell used,
+     * so the game can still start. The same seed still gives the same placement.
+     *
      * @return a new, playable session
      * @throws IllegalStateException if the factory, the maze, the level name or the strategy
      *                               has not been set, or if the maze has fewer free FLOOR
@@ -281,12 +290,33 @@ public class GameSessionBuilder {
         }
 
         List<Enemy> enemies = new ArrayList<>(enemyCount);
+        Set<Position> taken = new HashSet<>();
+        List<Position> blocking = new ArrayList<>(); // drawn cells that would cut off every exit
         for (int i = 0; i < enemyCount; i++) {
-            Position spot = takeRandom(spawnCells, random);
+            Position spot = null;
+            while (spot == null && !spawnCells.isEmpty()) {
+                Position candidate = takeRandom(spawnCells, random);
+                if (leavesAnExitReachable(taken, candidate)) {
+                    spot = candidate;
+                } else {
+                    blocking.add(candidate);
+                }
+            }
+            if (spot == null) {
+                spot = blocking.remove(0); // every cell left would block: start the game anyway
+            }
+            taken.add(spot);
             freeCells.remove(spot); // so no gem is placed on an enemy
             enemies.add(factory.createEnemy(spot));
         }
         return enemies;
+    }
+
+    /** True if, with enemies on the taken cells and on the candidate, the hero can still reach an exit. */
+    private boolean leavesAnExitReachable(Set<Position> taken, Position candidate) {
+        Set<Position> blocked = new HashSet<>(taken);
+        blocked.add(candidate);
+        return MazeValidator.anyExitReachableAvoiding(maze, blocked);
     }
 
     private List<Gem> createInitialGems(List<Position> freeCells, RandomSource random) {

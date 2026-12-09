@@ -84,7 +84,11 @@ The specification leaves the following points open; this is what we decided and 
    Because no enemy can stand on or step onto it, the hero loses at most one life per turn.
 5. **Spawn safe zone.** Enemies start at least 5 steps (Manhattan distance) from the entrance,
    the MEDIUM sensing radius, so nobody is caught on turn 0. If a small maze has no room for
-   that, any free floor cell is used, so a valid maze can always be played.
+   that, any free floor cell is used, so a valid maze can always be played. Enemies also never
+   start where, together, they would block every route to the exits (the hero cannot walk past
+   an enemy): such a cell is skipped and another one drawn, with the same seeded randomness, so
+   the same seed still gives the same game. Only a maze with a single route, where every cell
+   would block, gets enemies on it anyway, so the game can still start.
 6. **Errors.** Bad user input is rejected by the facade with `IllegalArgumentException` → 400;
    unknown game or maze → 404; moving in a finished or paused game → 409; wrong HTTP method → 405.
    A `NullPointerException` (from `Objects.requireNonNull` inside the domain) means a bug in the

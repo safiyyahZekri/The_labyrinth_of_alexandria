@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -36,28 +37,65 @@ public final class MazeValidator {
      * @throws NullPointerException if {@code maze} is {@code null}
      */
     public static Set<Position> reachableFromEntrance(Maze maze){
+        return reachableFromEntrance(maze, Set.of());
+    }
+
+    /**
+     * Same search as {@link #reachableFromEntrance(Maze)}, but the hero may not enter the
+     * blocked cells, for example the cells enemies stand on (walking onto an enemy costs a
+     * life, so the hero cannot get past one).
+     *
+     * @param maze    the maze to explore; must not be {@code null}
+     * @param blocked cells the hero may not enter; must not be {@code null}. The entrance is
+     *                always the start, even if it is listed
+     * @return the reachable positions, including the entrance itself; never empty
+     * @throws NullPointerException if {@code maze} or {@code blocked} is {@code null}
+     */
+    public static Set<Position> reachableFromEntrance(Maze maze, Set<Position> blocked){
+        Objects.requireNonNull(blocked, "blocked");
         Set<Position> visited = new HashSet<>();
         Deque<Position> queue = new ArrayDeque<>();
 
-        enqueueIfNew(maze.getEntrance(), visited, queue);
+        visited.add(maze.getEntrance());
+        queue.add(maze.getEntrance());
         while (!queue.isEmpty()){
             Position current = queue.poll();
             CellType type = maze.cellAt(current).type();
 
             if (type== CellType.LOOPHOLE){
-                enqueueIfNew(maze.partnerOf(current), visited, queue);
+                enqueueIfNew(maze.partnerOf(current), blocked, visited, queue);
             }
             for (Position next: maze.neighbours(current)){
                 if (maze.cellAt(next).type() != CellType.WELL){
-                    enqueueIfNew(next, visited, queue);
+                    enqueueIfNew(next, blocked, visited, queue);
                 }
             }
         }
         return visited;
     }
 
-    private static void enqueueIfNew(Position p, Set<Position> visited, Deque<Position> queue){
-        if (visited.add(p)){
+    /**
+     * Tells whether the hero can still reach at least one exit when the given cells are
+     * blocked. Used to place enemies so that they never cut the hero off from every exit
+     * at the start of a game.
+     *
+     * @param maze    the maze to test; must not be {@code null}
+     * @param blocked cells the hero may not enter; must not be {@code null}
+     * @return {@code true} if some exit is still reachable from the entrance
+     * @throws NullPointerException if {@code maze} or {@code blocked} is {@code null}
+     */
+    public static boolean anyExitReachableAvoiding(Maze maze, Set<Position> blocked){
+        Set<Position> reachable = reachableFromEntrance(maze, blocked);
+        for (Position exit : maze.getExits()) {
+            if (reachable.contains(exit)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void enqueueIfNew(Position p, Set<Position> blocked, Set<Position> visited, Deque<Position> queue){
+        if (!blocked.contains(p) && visited.add(p)){
             queue.add(p);
         }
     }
