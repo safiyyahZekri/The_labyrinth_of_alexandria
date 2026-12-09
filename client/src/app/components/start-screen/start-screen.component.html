@@ -1,61 +1,159 @@
 <section class="start">
-  <form class="panel" (submit)="start($event)">
-    <h2>Begin your descent</h2>
+  <!--
+    A glimpse of a maze behind everything, drawn by tools/sprites/start-background.py, with enemies
+    wandering its corridors (placed in .stage by wanderers.ts).
+  -->
+  <div class="backdrop" aria-hidden="true"><div class="stage"></div></div>
 
-    <label class="field">
-      <span>Explorer's name</span>
-      <input
-        type="text"
-        name="playerName"
-        maxlength="30"
-        autocomplete="off"
-        [value]="playerName()"
-        (input)="onNameInput($event)"
-      />
-    </label>
+  <button
+    type="button"
+    class="sound-toggle"
+    [attr.aria-pressed]="soundOn()"
+    [attr.aria-label]="soundOn() ? 'Music on' : 'Music off'"
+    [title]="soundOn() ? 'Turn the music off' : 'Turn the music on'"
+    (click)="toggleSound()"
+  >
+    ♪
+  </button>
 
-    <label class="field">
-      <span>Maze</span>
-      <select
-        name="maze"
-        [disabled]="loading() || mazes().length === 0"
-        (change)="onMazeChange($event)"
+  <!-- The app frame's <h1> already names the game for screen readers; this is its painted logo. -->
+  <p class="logo" aria-hidden="true">
+    <!-- The cloud behind the letters, drawn to fit them by title-cloud.ts. -->
+    <svg class="logo-cloud" aria-hidden="true" focusable="false"></svg>
+    <span class="logo-lines logo-text">
+      <span class="logo-the">The</span>
+      <span class="logo-main">Labyrinth</span>
+      <span class="logo-of">of Alexandria</span>
+    </span>
+  </p>
+
+  @if (askingName()) {
+    <!--
+      The name popup: on the very first visit it comes before the menu, and "change" opens it again.
+      The menu is not drawn behind it, so keyboard focus cannot wander there.
+    -->
+    <div class="name-scrim">
+      <form
+        class="panel name-popup"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="name-title"
+        (submit)="saveName($event)"
+        (keydown.escape)="cancelName()"
       >
-        @for (maze of mazes(); track maze.id) {
-          <option [value]="maze.id" [selected]="maze.id === mazeId()">
-            {{ maze.id }} ({{ maze.width }} × {{ maze.height }})
-          </option>
-        }
-      </select>
-    </label>
-
-    <fieldset class="field levels">
-      <legend>Level</legend>
-      @for (option of levels; track option) {
-        <label class="level">
+        <h2 id="name-title">Who enters the labyrinth?</h2>
+        <label class="field">
+          <span>Your name</span>
           <input
-            type="radio"
-            name="level"
-            [value]="option"
-            [checked]="level() === option"
-            (change)="level.set(option)"
+            type="text"
+            name="savedName"
+            autocomplete="off"
+            [attr.maxlength]="nameMaxLength"
+            [value]="nameDraft()"
+            (input)="onNameDraftInput($event)"
           />
-          {{ option }}
         </label>
-      }
-    </fieldset>
-
-    @if (error(); as message) {
-      <p class="error" role="alert">{{ message }}</p>
-    }
-
-    <div class="actions">
-      <button type="submit" class="primary" [disabled]="!canStart()">
-        {{ starting() ? 'Entering…' : 'Enter the labyrinth' }}
-      </button>
-      @if (!loading() && mazes().length === 0) {
-        <button type="button" (click)="loadMazes()">Try again</button>
-      }
+        <div class="actions">
+          <button type="submit" class="primary" [disabled]="nameDraft().trim() === ''">Continue</button>
+          @if (savedName() !== '') {
+            <button type="button" class="cancel-name" (click)="cancelName()">Cancel</button>
+          }
+        </div>
+      </form>
     </div>
-  </form>
+  } @else {
+    @switch (view()) {
+      @case ('menu') {
+        <nav class="menu" aria-label="Main menu">
+          <button type="button" class="menu-btn start-game" (click)="show('form')">Start Game</button>
+          <button type="button" class="menu-btn show-credits" (click)="show('credits')">Credits</button>
+          <p class="playing-as">
+            Playing as <strong>{{ savedName() }}</strong> ·
+            <button type="button" class="change-name" (click)="changeName()">change</button>
+          </p>
+        </nav>
+      }
+
+      @case ('form') {
+        <form class="panel" (submit)="start($event)" (keydown.escape)="show('menu', '.start-game')">
+          <h2>Begin your descent</h2>
+
+          <label class="field">
+            <span>Explorer's name</span>
+            <input
+              type="text"
+              name="playerName"
+              [attr.maxlength]="nameMaxLength"
+              autocomplete="off"
+              [value]="playerName()"
+              (input)="onNameInput($event)"
+            />
+          </label>
+
+          <label class="field">
+            <span>Maze</span>
+            <select
+              name="maze"
+              [disabled]="loading() || mazes().length === 0"
+              (change)="onMazeChange($event)"
+            >
+              @for (maze of mazes(); track maze.id) {
+                <option [value]="maze.id" [selected]="maze.id === mazeId()">
+                  {{ maze.id }} ({{ maze.width }} × {{ maze.height }})
+                </option>
+              }
+            </select>
+          </label>
+
+          <fieldset class="field levels">
+            <legend>Level</legend>
+            @for (option of levels; track option) {
+              <label class="level">
+                <input
+                  type="radio"
+                  name="level"
+                  [value]="option"
+                  [checked]="level() === option"
+                  (change)="level.set(option)"
+                />
+                {{ option }}
+              </label>
+            }
+          </fieldset>
+
+          @if (error(); as message) {
+            <p class="error" role="alert">{{ message }}</p>
+          }
+
+          <div class="actions">
+            <button type="submit" class="primary" [disabled]="!canStart()">
+              {{ starting() ? 'Entering…' : 'Enter the labyrinth' }}
+            </button>
+            @if (!loading() && mazes().length === 0) {
+              <button type="button" class="retry" (click)="loadMazes()">Try again</button>
+            }
+          </div>
+          <button type="button" class="back" (click)="show('menu', '.start-game')">Back</button>
+        </form>
+      }
+
+      @case ('credits') {
+        <section
+          class="panel credits"
+          aria-labelledby="credits-title"
+          (keydown.escape)="show('menu', '.show-credits')"
+        >
+          <h2 id="credits-title">Credits</h2>
+          <p class="credits-note">Made by</p>
+          <ul class="credits-list">
+            @for (name of credits; track name) {
+              <li>{{ name }}</li>
+            }
+          </ul>
+          <p class="credits-note">CSE 223 · Programming 2</p>
+          <button type="button" class="back" (click)="show('menu', '.show-credits')">Back</button>
+        </section>
+      }
+    }
+  }
 </section>

@@ -1,3 +1,10 @@
+/* The title's display face: New Rocker (SIL Open Font License, public/fonts/NewRocker-OFL.txt). */
+@font-face {
+  font-family: 'New Rocker';
+  src: url('/fonts/NewRocker-Regular.ttf') format('truetype');
+  font-display: swap;
+}
+
 :host {
   display: block;
 
@@ -7,23 +14,277 @@
   --linen: #f1e6c8;
   --gold: #ffd86b;
   --crimson: #d9433b;
+  --ember: #ff9f40;
+  --ember-light: #ffc27a;
+  --ink: #2a1408;
+  --wall-ink: #13121c;
+  --enemy-red: #e5332e;
+  --enemy-red-dark: #5a0f0d;
+  --enemy-red-light: #ff5a45;
+  --slate: #5c697f;
+  --slate-light: #687f96;
 }
 
+/* The start screen owns the whole window, over the app frame's plain header. Everything on it
+   is lettered in the title's face; buttons and boxes take it with font: inherit. */
 .start {
+  font-family: 'New Rocker', serif;
+  position: fixed;
+  inset: 0;
+  z-index: 10;
   display: flex;
-  justify-content: center;
-  padding: 1.5rem 1rem;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(1.5rem, 5vh, 3.5rem);
+  padding: clamp(2rem, 7vh, 4rem) 1rem clamp(2rem, 8vh, 5rem);
+  overflow-y: auto;
+}
+
+/*
+ * Part of a maze fills the window (public/backgrounds/start-maze.png, made from the board's own
+ * tiles by tools/sprites/start-background.py). Only the very edges darken, like torchlight.
+ */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background:
+    url('/backgrounds/start-maze.png') center / cover no-repeat,
+    var(--void);
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+/* The torchlight edges go over the wandering enemies too. */
+.backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(15, 12, 20, 0.55) 100%);
+}
+
+/* Exactly the background picture's size, scaled and centred over it by wanderers.ts. */
+.stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+
+/*
+ * Placeholder enemies until they get their art: a red block with two white eyes that look the way
+ * it walks. Made in wanderers.ts, so styled through ::ng-deep's plain-DOM escape hatch.
+ */
+.stage ::ng-deep .wanderer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+}
+
+.stage ::ng-deep .wanderer::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  background: #e5332e;
+  box-shadow:
+    inset 0 -3px 0 #a8201c,
+    0 0 0 2px #5a0f0d,
+    0 3px 0 2px rgba(0, 0, 0, 0.35);
+  animation: wanderer-bob 0.45s steps(2) infinite;
+}
+
+.stage ::ng-deep .wanderer .eye {
+  position: absolute;
+  top: 11px;
+  width: 4px;
+  height: 4px;
+  background: #fff;
+  z-index: 1;
+  animation: wanderer-bob 0.45s steps(2) infinite;
+}
+
+.stage ::ng-deep .wanderer .eye:first-child {
+  left: 10px;
+}
+
+.stage ::ng-deep .wanderer .eye:last-child {
+  left: 18px;
+}
+
+.stage ::ng-deep .wanderer[data-dir='left'] .eye {
+  translate: -2px 0;
+}
+
+.stage ::ng-deep .wanderer[data-dir='right'] .eye {
+  translate: 2px 0;
+}
+
+.stage ::ng-deep .wanderer[data-dir='up'] .eye {
+  translate: 0 -2px;
+}
+
+.stage ::ng-deep .wanderer[data-dir='down'] .eye {
+  translate: 0 2px;
+}
+
+@keyframes wanderer-bob {
+  50% {
+    transform: translateY(-1px);
+  }
+}
+
+/* Music on or off, in the top corner. */
+.sound-toggle {
+  font-family: inherit;
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  /* Above the name popup's scrim, so the music can be turned off there too. */
+  z-index: 2;
+  width: 2.75rem;
+  height: 2.75rem;
+  font-size: 1.4rem;
+  line-height: 1;
+  color: var(--ink);
+  background: var(--enemy-red);
+  border: 3px solid var(--ink);
+  border-radius: 0;
+  box-shadow: 0 4px 0 var(--ink);
+  cursor: pointer;
+}
+
+.sound-toggle[aria-pressed='false'] {
+  text-decoration: line-through 3px;
+  color: var(--linen);
+  background: var(--plum);
+  border-color: var(--stone-light);
+}
+
+.sound-toggle:hover {
+  background: var(--enemy-red-light);
+}
+
+.sound-toggle[aria-pressed='false']:hover {
+  background: var(--void);
+}
+
+/*
+ * The painted title: three staggered lines, tilted, in the enemies' red, outlined in the walls' ink,
+ * with a deep red block shadow and a soft dark shadow under that.
+ */
+.logo {
+  position: relative;
+  display: grid;
+  /* Room for the cloud, whose puffs reach past the title's own box. */
+  margin: clamp(0.5rem, 2vh, 1.5rem) 0 clamp(1.75rem, 5vh, 3rem);
+  line-height: 1;
+  /* Room for each letter's outline, so it does not cut into its neighbour. */
+  letter-spacing: 0.06em;
+  transform: rotate(-7deg) skewX(-6deg);
+  user-select: none;
+}
+
+.logo-lines {
+  display: grid;
+  justify-items: start;
+}
+
+/* The cloud lies over the title's box, behind the letters, and tilts with them. */
+.logo-cloud {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  filter: drop-shadow(0 0.35rem 0.6rem rgba(0, 0, 0, 0.55));
+}
+
+.logo-cloud ::ng-deep .cloud-rim {
+  fill: var(--wall-ink);
+  stroke: var(--wall-ink);
+}
+
+.logo-cloud ::ng-deep .cloud-fill {
+  fill: #2b2a40;
+}
+
+.logo-text {
+  /* Over the cloud, which its filter lifts into a layer of its own. */
+  position: relative;
+  color: var(--enemy-red);
+  -webkit-text-stroke: 0.06em var(--wall-ink);
+  paint-order: stroke fill;
+  text-shadow:
+    0.04em 0.05em 0 var(--enemy-red-dark),
+    0.08em 0.1em 0 var(--enemy-red-dark),
+    0.12em 0.15em 0 var(--wall-ink),
+    0.14em 0.22em 0.35em rgba(0, 0, 0, 0.75);
+}
+
+.logo-the {
+  font-size: clamp(1.5rem, 3.8vw, 2.6rem);
+}
+
+.logo-main {
+  margin-left: 0.4em;
+  font-size: clamp(2.3rem, 6.2vw, 4.4rem);
+}
+
+.logo-of {
+  margin-left: 1.6em;
+  font-size: clamp(1.7rem, 4.7vw, 3.3rem);
+}
+
+/* The two bars of the menu, in the maze's blue slate with light lettering. */
+.menu {
+  display: grid;
+  gap: clamp(1rem, 3vh, 1.75rem);
+  width: min(100%, 18rem);
+  margin-top: auto;
+  margin-bottom: auto;
+}
+
+.menu-btn {
+  padding: 0.65rem 1rem;
+  font-family: inherit;
+  font-size: clamp(1.4rem, 3.1vw, 1.8rem);
+  color: var(--linen);
+  background: var(--slate);
+  border: 3px solid var(--ink);
+  border-radius: 0;
+  box-shadow: 0 6px 0 var(--ink), 0 10px 18px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s,
+    background 0.15s;
+}
+
+.menu-btn:hover,
+.menu-btn:focus-visible {
+  background: var(--slate-light);
+  transform: translateY(-3px);
+  box-shadow: 0 9px 0 var(--ink), 0 14px 22px rgba(0, 0, 0, 0.5);
+}
+
+.menu-btn:active {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 var(--ink), 0 4px 8px rgba(0, 0, 0, 0.45);
 }
 
 .panel {
   display: grid;
   gap: 1rem;
   width: min(100%, 26rem);
+  margin-bottom: auto;
   padding: 1.5rem;
   color: var(--linen);
   background: var(--plum);
   border: 4px solid var(--stone-light);
-  box-shadow: 0 0 0 4px var(--void);
+  box-shadow:
+    0 0 0 4px var(--void),
+    0 12px 30px rgba(0, 0, 0, 0.6);
 }
 
 h2 {
@@ -43,7 +304,7 @@ h2 {
 .field > span,
 legend {
   padding: 0;
-  font-size: 0.85rem;
+  font-size: 0.95rem;
 }
 
 input[type='text'],
@@ -92,7 +353,7 @@ button:focus-visible {
   gap: 0.75rem;
 }
 
-button {
+.panel button {
   padding: 0.6rem 1rem;
   font: inherit;
   color: var(--linen);
@@ -102,15 +363,91 @@ button {
   cursor: pointer;
 }
 
-button.primary {
+.panel button.primary {
   flex: 1;
   color: var(--void);
-  font-weight: bold;
+  /* New Rocker has no bold; the gold fill marks the main button instead. */
   background: var(--gold);
   border-color: var(--gold);
 }
 
-button:disabled {
+.panel button:disabled {
   cursor: not-allowed;
   opacity: 0.5;
+}
+
+.panel .back {
+  justify-self: start;
+}
+
+.credits {
+  text-align: center;
+}
+
+.credits .back {
+  justify-self: center;
+}
+
+.credits-note {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--stone-light);
+}
+
+.credits-list {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 1.5rem;
+  color: var(--ember);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-btn {
+    transition: none;
+  }
+
+  .stage ::ng-deep .wanderer::before,
+  .stage ::ng-deep .wanderer .eye {
+    animation: none;
+  }
+}
+
+/* The name popup, over the dimmed maze. */
+.name-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(15, 12, 20, 0.6);
+}
+
+.name-popup {
+  margin: 0;
+}
+
+/* "Playing as X · change", under the menu bars. */
+.playing-as {
+  margin: 0;
+  text-align: center;
+  color: var(--linen);
+  text-shadow: 0 2px 0 var(--ink);
+}
+
+.playing-as strong {
+  color: var(--gold);
+}
+
+.change-name {
+  padding: 0;
+  font: inherit;
+  color: var(--ember-light);
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  cursor: pointer;
 }
