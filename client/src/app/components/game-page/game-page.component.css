@@ -1,0 +1,23 @@
+.game {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+
+.error {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  color: #f1e6c8;
+  background: #d9433b;
+}
+
+.hint,
+.notice,
+.status {
+  margin: 0;
+}
+
+.notice {
+  font-weight: bold;
+}
