@@ -1,0 +1,17 @@
+<div
+  class="preview"
+  role="img"
+  [attr.aria-label]="description()"
+  [style.--cols]="layout().width"
+  [style.--rows]="layout().height"
+>
+  @for (tile of cells(); track $index) {
+    <div
+      class="cell"
+      [attr.data-type]="tile.type"
+      [style.--floor]="tile.floor"
+      [style.--tile-col]="tile.overlay.col"
+      [style.--tile-row]="tile.overlay.row"
+    ></div>
+  }
+</div>
