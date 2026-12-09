@@ -2,6 +2,9 @@
   <!-- The start screen's maze with its enemies wandering it (wanderers.ts), under the glass. -->
   <div class="backdrop" aria-hidden="true"><div class="stage"></div></div>
 
+  <a class="back" routerLink="/">← Menu</a>
+  <app-sound-toggle />
+
   <h2 id="browser-title">Choose your labyrinth</h2>
 
   @if (loading()) {
@@ -58,14 +61,25 @@
       >
         <button type="button" class="close" aria-label="Close" (click)="close()">×</button>
         <h3 id="difficulty-title">{{ title(mazeId) }}</h3>
-        <p class="hint">Choose your difficulty</p>
+        <p class="hint" [attr.role]="starting() ? 'status' : null">
+          {{ starting() ? 'Entering the labyrinth…' : 'Choose your difficulty' }}
+        </p>
         <div class="levels">
           @for (level of levels; track level) {
-            <button type="button" class="level" [attr.data-level]="level" (click)="pick(level)">
+            <button
+              type="button"
+              class="level"
+              [attr.data-level]="level"
+              [disabled]="starting()"
+              (click)="pick(level)"
+            >
               {{ levelName(level) }}
             </button>
           }
         </div>
+        @if (startError(); as message) {
+          <p class="error" role="alert">{{ message }}</p>
+        }
       </div>
     </div>
   }

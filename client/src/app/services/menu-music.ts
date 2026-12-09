@@ -1,15 +1,15 @@
 /** Where the player's sound choice is kept between visits. */
 export const SOUND_KEY = 'labyrinth.sound';
 
-/** The start screen's music, looped. */
+/** The menu music, looped. */
 export const MUSIC_URL = '/sounds/startmenumusic.mp3';
 
 /** How loud the music plays, from 0 to 1. */
 const VOLUME = 0.5;
 
 /**
- * The start screen's music (public/sounds/startmenumusic.mp3, looped and faded in and out), and a
- * short click for the menu buttons made with the Web Audio API.
+ * The menu music (public/sounds/startmenumusic.mp3, looped and faded in and out), and a short
+ * click for the menu buttons made with the Web Audio API. MenuMusicService owns the one player.
  *
  * Browsers only let sound start after the player has interacted with the page, so start() must be
  * called from a click or key press. Where there is no audio (as in tests) it does nothing.

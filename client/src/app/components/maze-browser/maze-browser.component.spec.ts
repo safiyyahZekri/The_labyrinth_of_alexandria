@@ -1,9 +1,13 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { vi } from 'vitest';
+import { GameState } from '../../models/game-state';
 import { MazeLayout } from '../../models/maze';
+import { NAME_KEY } from '../../services/player-name.service';
 import { WANDERER_COUNT } from '../start-screen/wanderers';
-import { levelName, MazeBrowserComponent, MazeChoice, mazeTitle } from './maze-browser.component';
+import { levelName, MazeBrowserComponent, mazeTitle } from './maze-browser.component';
 
 const MAZES = [
   { id: 'catacomb-1', width: 3, height: 2 },
@@ -31,23 +35,46 @@ const LAYOUTS: Record<string, MazeLayout> = {
   },
 };
 
+const STARTED: GameState = {
+  gameId: 'game-42',
+  mazeId: 'catacomb-1',
+  playerName: 'Adham',
+  level: 'MEDIUM',
+  status: 'IN_PROGRESS',
+  turn: 0,
+  hero: { x: 1, y: 0 },
+  lives: 3,
+  enemies: [],
+  gems: [],
+  events: [],
+  gemsCollected: 0,
+  elapsedMillis: 0,
+};
+
 describe('MazeBrowserComponent', () => {
   let fixture: ComponentFixture<MazeBrowserComponent>;
   let http: HttpTestingController;
+  let navigate: ReturnType<typeof vi.spyOn>;
   let host: HTMLElement;
 
   beforeEach(async () => {
+    // The start screen has asked for the name already (see 'without a saved name' for the other case).
+    localStorage.setItem(NAME_KEY, 'Adham');
     await TestBed.configureTestingModule({
       imports: [MazeBrowserComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     }).compileComponents();
 
     http = TestBed.inject(HttpTestingController);
+    navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fixture = TestBed.createComponent(MazeBrowserComponent);
     host = fixture.nativeElement;
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    localStorage.removeItem(NAME_KEY);
+  });
 
   async function settle(): Promise<void> {
     fixture.detectChanges();
@@ -141,6 +168,11 @@ describe('MazeBrowserComponent', () => {
     expect(host.querySelector('.status')?.textContent).toContain('no mazes');
   });
 
+  it('has a link back to the start screen', async () => {
+    await loadAll();
+    expect(host.querySelector('a.back')?.getAttribute('href')).toBe('/');
+  });
+
   it('has the start screen enemies wandering the maze behind the glass, until the page goes', async () => {
     await loadAll();
     const stage = host.querySelector('.backdrop .stage')!;
@@ -172,22 +204,53 @@ describe('MazeBrowserComponent', () => {
       expect((host.querySelector('.cards') as HTMLElement).inert).toBe(true);
     });
 
-    it('reports the maze and the difficulty picked, and closes', async () => {
-      const chosen: MazeChoice[] = [];
-      fixture.componentInstance.chosen.subscribe((c) => chosen.push(c));
-      await pressPlay('catacomb-1');
+    async function pickLevel(level: string): Promise<void> {
+      (popup()!.querySelector(`[data-level="${level}"]`) as HTMLButtonElement).click();
+      await settle();
+    }
 
-      (popup()!.querySelector('[data-level="MEDIUM"]') as HTMLButtonElement).click();
+    it('starts the maze at the difficulty picked with the saved name, then opens the game page', async () => {
+      await pressPlay('catacomb-1');
+      await pickLevel('MEDIUM');
+
+      const request = http.expectOne('/api/games');
+      expect(request.request.method).toBe('POST');
+      expect(request.request.body).toEqual({ playerName: 'Adham', mazeId: 'catacomb-1', level: 'MEDIUM' });
+      request.flush(STARTED, { status: 201, statusText: 'Created' });
       await settle();
 
-      expect(chosen).toEqual([{ mazeId: 'catacomb-1', level: 'MEDIUM' }]);
-      expect(popup()).toBeNull();
+      expect(navigate).toHaveBeenCalledWith(['/game', 'game-42']);
     });
 
-    it('closes without choosing on ×, Escape or a click outside, giving the focus back to Play', async () => {
-      const chosen: MazeChoice[] = [];
-      fixture.componentInstance.chosen.subscribe((c) => chosen.push(c));
+    it('shows that it is starting, and blocks another pick or closing while the server answers', async () => {
+      await pressPlay('catacomb-1');
+      await pickLevel('EASY');
 
+      expect(popup()?.querySelector('.hint')?.textContent).toContain('Entering');
+      const levels = Array.from(popup()!.querySelectorAll<HTMLButtonElement>('.level'));
+      expect(levels.every((b) => b.disabled)).toBe(true);
+      (popup()!.querySelector('.close') as HTMLButtonElement).click();
+      await settle();
+      expect(popup()).not.toBeNull();
+
+      http.expectOne('/api/games').flush(STARTED, { status: 201, statusText: 'Created' });
+    });
+
+    it('shows the server message in the popup and lets the player pick again when the start fails', async () => {
+      await pressPlay('catacomb-1');
+      await pickLevel('HARD');
+
+      http
+        .expectOne('/api/games')
+        .flush({ message: 'Maze not found: catacomb-1' }, { status: 404, statusText: 'Not Found' });
+      await settle();
+
+      expect(popup()?.querySelector('.error')?.textContent).toContain('Maze not found: catacomb-1');
+      expect((popup()!.querySelector('.level') as HTMLButtonElement).disabled).toBe(false);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('closes without starting on ×, Escape or a click outside, giving the focus back to Play', async () => {
       await pressPlay('catacomb-1');
       (popup()!.querySelector('.close') as HTMLButtonElement).click();
       await settle();
@@ -207,8 +270,26 @@ describe('MazeBrowserComponent', () => {
       await settle();
       expect(popup()).toBeNull();
 
-      expect(chosen).toEqual([]);
+      http.expectNone('/api/games');
     });
+  });
+});
+
+describe('MazeBrowserComponent without a saved name', () => {
+  it('sends the player to the start screen, which asks for one, without loading anything', async () => {
+    localStorage.removeItem(NAME_KEY);
+    await TestBed.configureTestingModule({
+      imports: [MazeBrowserComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    }).compileComponents();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    const fixture = TestBed.createComponent(MazeBrowserComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(navigate).toHaveBeenCalledWith(['/']);
+    TestBed.inject(HttpTestingController).expectNone('/api/mazes');
   });
 });
 

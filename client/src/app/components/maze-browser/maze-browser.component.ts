@@ -7,22 +7,18 @@ import {
   ElementRef,
   inject,
   Injector,
-  output,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Router, RouterLink } from '@angular/router';
 import { Level, LEVELS } from '../../models/game';
 import { MazeLayout, MazeSummary } from '../../models/maze';
 import { GameService } from '../../services/game.service';
+import { PlayerNameService } from '../../services/player-name.service';
 import { MazePreviewComponent } from '../maze-preview/maze-preview.component';
+import { SoundToggleComponent } from '../sound-toggle/sound-toggle.component';
 import { Wanderers } from '../start-screen/wanderers';
 import { followPointer } from './pointer-effects';
-
-/** What the player picked: a maze, and the difficulty to play it at. */
-export interface MazeChoice {
-  readonly mazeId: string;
-  readonly level: Level;
-}
 
 /** One card of the browser: a maze from the list, and its layout once that has arrived. */
 export interface MazeCard {
@@ -40,12 +36,13 @@ export interface MazeCard {
  * It asks the server for the list of mazes, then for every maze's layout at once, and fills each
  * card in as its layout arrives; a layout that fails shows an error and a retry on its own card.
  * Pressing Play opens a popup over the page where the player picks the difficulty; picking one
- * reports the maze and the level through `chosen`. What happens next (asking for a name, starting
- * the game) is up to the page that uses the browser.
+ * asks the server to start that maze at that level for the player named on the start screen
+ * (PlayerNameService), then opens the game page. Without a saved name (someone opened /mazes
+ * directly) it sends the player back to the start screen, which asks for one.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MazePreviewComponent],
+  imports: [MazePreviewComponent, RouterLink, SoundToggleComponent],
   selector: 'app-maze-browser',
   styleUrl: './maze-browser.component.css',
   templateUrl: './maze-browser.component.html',
@@ -55,9 +52,8 @@ export class MazeBrowserComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
-
-  /** Emits the maze and the difficulty once the player has picked both. */
-  readonly chosen = output<MazeChoice>();
+  private readonly router = inject(Router);
+  private readonly playerNames = inject(PlayerNameService);
 
   protected readonly levels = LEVELS;
 
@@ -76,9 +72,24 @@ export class MazeBrowserComponent {
   /** What went wrong loading the maze list, if anything. */
   protected readonly error = signal<string | null>(null);
 
-  constructor() {
-    this.loadMazes();
+  /** True from picking a difficulty until the server has answered. */
+  protected readonly starting = signal(false);
 
+  /** What went wrong starting the game, shown in the difficulty popup. */
+  protected readonly startError = signal<string | null>(null);
+
+  constructor() {
+    if (!this.playerNames.hasName()) {
+      // Opened directly, before the start screen asked for a name: go there first.
+      void this.router.navigate(['/']);
+      return;
+    }
+    this.loadMazes();
+    this.startBackdrop();
+  }
+
+  /** Starts the enemies behind the glass and the effects that follow the mouse. */
+  private startBackdrop(): void {
     // The same enemies as on the start screen wander the maze behind the glass.
     afterNextRender(() => {
       const root = this.host.nativeElement;
@@ -131,22 +142,44 @@ export class MazeBrowserComponent {
 
   /** Opens the difficulty popup for a maze, with the keyboard focus on its first choice. */
   protected play(mazeId: string): void {
+    this.startError.set(null);
     this.picking.set(mazeId);
     this.focusAfterRender('.difficulty .level');
   }
 
-  /** Reports the maze and the level, and closes the popup. */
+  /**
+   * Asks the server to start the maze at the level picked, with the saved name, and once it has,
+   * opens the game page. If the server refuses, the popup stays open and shows why.
+   */
   protected pick(level: Level): void {
     const mazeId = this.picking();
-    if (mazeId === null) {
+    if (mazeId === null || this.starting()) {
       return;
     }
-    this.close();
-    this.chosen.emit({ mazeId, level });
+    const playerName = this.playerNames.name();
+    if (playerName === '') {
+      void this.router.navigate(['/']);
+      return;
+    }
+    this.starting.set(true);
+    this.startError.set(null);
+    this.gameService
+      .startGame({ playerName, mazeId, level })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (state) => void this.router.navigate(['/game', state.gameId]),
+        error: (e: unknown) => {
+          this.startError.set(describe(e, 'The game could not be started.'));
+          this.starting.set(false);
+        },
+      });
   }
 
   /** Closes the popup and puts the focus back on the Play button that opened it. */
   protected close(): void {
+    if (this.starting()) {
+      return;
+    }
     const mazeId = this.picking();
     this.picking.set(null);
     if (mazeId !== null) {

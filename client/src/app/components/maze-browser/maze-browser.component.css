@@ -1,21 +1,7 @@
-/* The start screen's display face: New Rocker (SIL Open Font License, public/fonts/NewRocker-OFL.txt). */
-@font-face {
-  font-family: 'New Rocker';
-  src: url('/fonts/NewRocker-Regular.ttf') format('truetype');
-  font-display: swap;
-}
-
-/* The same palette as the start screen and the board ("Torchlit Catacomb"). */
+/* The game's palette comes from styles.css; these colours are the maze browser's own. */
 :host {
   display: block;
 
-  --void: #0f0c14;
-  --plum: #1a1522;
-  --stone-light: #6e6585;
-  --linen: #f1e6c8;
-  --gold: #ffd86b;
-  --crimson: #d9433b;
-  --wall-ink: #13121c;
   --level-red: #e8472a;
   --level-red-light: #ff6a45;
 }
@@ -53,75 +39,6 @@
   pointer-events: none;
 }
 
-.stage {
-  position: absolute;
-  top: 0;
-  left: 0;
-  transform-origin: 0 0;
-}
-
-/*
- * Placeholder enemies until they get their art: a red block with two white eyes that look the way
- * it walks. Made in wanderers.ts, so styled through ::ng-deep's plain-DOM escape hatch.
- */
-.stage ::ng-deep .wanderer {
-  position: absolute;
-  top: 0;
-  left: 0;
-  will-change: transform;
-}
-
-.stage ::ng-deep .wanderer::before {
-  content: '';
-  position: absolute;
-  inset: 5px;
-  background: #e5332e;
-  box-shadow:
-    inset 0 -3px 0 #a8201c,
-    0 0 0 2px #5a0f0d,
-    0 3px 0 2px rgba(0, 0, 0, 0.35);
-  animation: wanderer-bob 0.45s steps(2) infinite;
-}
-
-.stage ::ng-deep .wanderer .eye {
-  position: absolute;
-  top: 11px;
-  width: 4px;
-  height: 4px;
-  background: #fff;
-  z-index: 1;
-  animation: wanderer-bob 0.45s steps(2) infinite;
-}
-
-.stage ::ng-deep .wanderer .eye:first-child {
-  left: 10px;
-}
-
-.stage ::ng-deep .wanderer .eye:last-child {
-  left: 18px;
-}
-
-.stage ::ng-deep .wanderer[data-dir='left'] .eye {
-  translate: -2px 0;
-}
-
-.stage ::ng-deep .wanderer[data-dir='right'] .eye {
-  translate: 2px 0;
-}
-
-.stage ::ng-deep .wanderer[data-dir='up'] .eye {
-  translate: 0 -2px;
-}
-
-.stage ::ng-deep .wanderer[data-dir='down'] .eye {
-  translate: 0 2px;
-}
-
-@keyframes wanderer-bob {
-  50% {
-    transform: translateY(-1px);
-  }
-}
 /* A pane of frosted glass between the maze and the cards: it blurs and darkens what is behind it. */
 .browser::after {
   content: '';
@@ -307,6 +224,33 @@ button:focus-visible {
   outline-offset: 2px;
 }
 
+/* Back to the start screen, in the top corner. */
+.back {
+  position: fixed;
+  top: 1rem;
+  left: 1rem;
+  z-index: 1;
+  padding: 0.4rem 0.9rem;
+  color: var(--linen);
+  text-decoration: none;
+  background: var(--void);
+  border: 2px solid var(--stone-light);
+}
+
+.back:hover {
+  border-color: var(--gold);
+}
+
+.back:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
+button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
 /* The difficulty popup, over everything, with the page dimmed behind it. */
 .overlay {
   position: fixed;
@@ -411,10 +355,5 @@ button.close {
   .card {
     transform: none;
     transition: none;
-  }
-
-  .stage ::ng-deep .wanderer::before,
-  .stage ::ng-deep .wanderer .eye {
-    animation: none;
   }
 }
