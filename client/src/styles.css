@@ -9,6 +9,13 @@
   font-display: swap;
 }
 
+/* The end screen's face: Dungeon (public/fonts/DungeonFont.ttf). */
+@font-face {
+  font-family: 'Dungeon';
+  src: url('/fonts/DungeonFont.ttf') format('truetype');
+  font-display: swap;
+}
+
 /*
  * The game's palette ("Torchlit Catacomb"), shared by the start screen and the maze browser.
  * A component may still set its own colours on :host, which win over these.
