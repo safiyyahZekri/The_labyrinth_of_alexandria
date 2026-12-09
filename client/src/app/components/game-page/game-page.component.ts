@@ -1,11 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map, switchMap } from 'rxjs';
 import { Direction } from '../../models/direction';
 import { GameState } from '../../models/game-state';
 import { MazeLayout } from '../../models/maze';
 import { GameService } from '../../services/game.service';
+import { EndOutcome, EndScreenComponent } from '../end-screen/end-screen.component';
 import { MazeBoardComponent } from '../maze-board/maze-board.component';
 
 /**
@@ -13,18 +14,20 @@ import { MazeBoardComponent } from '../maze-board/maze-board.component';
  * every move the player asks for to the server. The server alone decides what a move does; the page
  * only shows the state it gets back.
  *
- * The HUD, the pause/resume/restart buttons and the end screen are added to this page by their own
- * components.
+ * When the game is won or lost, the end screen covers the page: Restart plays the same maze again,
+ * Quit goes back to the start screen. The HUD and the pause/resume/restart buttons are added to this
+ * page by their own components.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MazeBoardComponent, RouterLink],
+  imports: [EndScreenComponent, MazeBoardComponent, RouterLink],
   selector: 'app-game-page',
   styleUrl: './game-page.component.css',
   templateUrl: './game-page.component.html',
 })
 export class GamePageComponent {
   private readonly gameService = inject(GameService);
+  private readonly router = inject(Router);
   private readonly gameId = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
 
   protected readonly state = signal<GameState | null>(null);
@@ -43,6 +46,12 @@ export class GamePageComponent {
   protected readonly canMove = computed(
     () => this.state()?.status === 'IN_PROGRESS' && !this.moving(),
   );
+
+  /** How the game ended, once it has; the end screen is shown while this is set. */
+  protected readonly outcome = computed<EndOutcome | null>(() => {
+    const status = this.state()?.status;
+    return status === 'WON' || status === 'LOST' ? status : null;
+  });
 
   constructor() {
     this.gameService
@@ -78,6 +87,22 @@ export class GamePageComponent {
         this.moving.set(false);
       },
     });
+  }
+
+  /** Starts the same maze over from the end screen; the end screen goes away with the new state. */
+  protected onRestart(): void {
+    this.gameService.restart(this.gameId).subscribe({
+      next: (state) => {
+        this.state.set(state);
+        this.notice.set(null);
+      },
+      error: (e: unknown) => this.notice.set(describe(e, 'The game could not be restarted.')),
+    });
+  }
+
+  /** Leaves the game from the end screen, back to the start screen. */
+  protected onQuit(): void {
+    void this.router.navigate(['/']);
   }
 }
 

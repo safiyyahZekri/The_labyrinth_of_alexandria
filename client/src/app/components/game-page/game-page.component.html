@@ -16,9 +16,10 @@
 
       @if (game.status === 'IN_PROGRESS') {
         <p class="hint">Use the arrow keys to move.</p>
-      } @else {
-        <p class="status" role="status">Game over: {{ game.status }}.</p>
       }
+    }
+    @if (outcome(); as result) {
+      <app-end-screen [outcome]="result" (restart)="onRestart()" (quit)="onQuit()" />
     }
     @if (notice(); as text) {
       <p class="notice" role="status">{{ text }}</p>
