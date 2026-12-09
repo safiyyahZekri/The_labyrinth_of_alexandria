@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map, switchMap } from 'rxjs';
 import { Observable } from 'rxjs';
 import { Direction } from '../../models/direction';
@@ -8,6 +8,7 @@ import { GameState } from '../../models/game-state';
 import { Hud } from '../../models/hud';
 import { MazeLayout } from '../../models/maze';
 import { GameService } from '../../services/game.service';
+import { EndOutcome, EndScreenComponent } from '../end-screen/end-screen.component';
 import { HudComponent } from '../hud/hud.component';
 import { MazeBoardComponent } from '../maze-board/maze-board.component';
 
@@ -18,11 +19,15 @@ import { MazeBoardComponent } from '../maze-board/maze-board.component';
  *
  * It also hosts the HUD: after every answer it fetches the HUD values (GET /hud, which carries the
  * compass bearing only the server can work out), and it turns the HUD's Pause / Resume / Restart
- * clicks, and the P key, into calls to the server. The end screen is added by its own component.
+ * clicks, and the P key, into calls to the server.
+ *
+ * When the server says the game is WON or LOST, the end screen opens over everything. Its Restart
+ * plays the same maze again (like the HUD's Restart); its Quit deletes the game on the server and
+ * goes back to the start screen.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HudComponent, MazeBoardComponent, RouterLink],
+  imports: [EndScreenComponent, HudComponent, MazeBoardComponent, RouterLink],
   selector: 'app-game-page',
   styleUrl: './game-page.component.css',
   templateUrl: './game-page.component.html',
@@ -30,6 +35,7 @@ import { MazeBoardComponent } from '../maze-board/maze-board.component';
 })
 export class GamePageComponent {
   private readonly gameService = inject(GameService);
+  private readonly router = inject(Router);
   private readonly gameId = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
 
   protected readonly state = signal<GameState | null>(null);
@@ -45,6 +51,15 @@ export class GamePageComponent {
 
   /** A note about the last move, such as a wall in the way; cleared by the next move that works. */
   protected readonly notice = signal<string | null>(null);
+
+  /** How the game ended, which opens the end screen; null while it is still being played. */
+  protected readonly outcome = computed<EndOutcome | null>(() => {
+    const status = this.state()?.status;
+    return status === 'WON' || status === 'LOST' ? status : null;
+  });
+
+  /** True once Quit was clicked, so a second click does not send a second DELETE. */
+  private leaving = false;
 
   /** Moves are accepted while the game runs and no earlier move is still being answered. */
   protected readonly canMove = computed(
@@ -94,6 +109,20 @@ export class GamePageComponent {
   /** The HUD's Restart button: the same maze, level and seed from turn 0, in any status. */
   protected onRestart(): void {
     this.send(this.gameService.restart(this.gameId), (e) => describe(e, 'The game could not be restarted.'));
+  }
+
+  /**
+   * The end screen's Quit: the server forgets the game, and the player goes back to the start
+   * screen. If the delete fails (for example the server is down), the player still leaves: they
+   * asked to quit, and a game left on the server does no harm.
+   */
+  protected onQuit(): void {
+    if (this.leaving) {
+      return;
+    }
+    this.leaving = true;
+    const leave = () => void this.router.navigateByUrl('/');
+    this.gameService.deleteGame(this.gameId).subscribe({ next: leave, error: leave });
   }
 
   /**

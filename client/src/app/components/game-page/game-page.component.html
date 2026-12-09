@@ -43,6 +43,11 @@
         <p class="notice" role="status">{{ text }}</p>
       }
     </div>
+
+    <!-- The game is over: the end screen opens over the whole page. -->
+    @if (outcome(); as result) {
+      <app-end-screen [outcome]="result" (restart)="onRestart()" (quit)="onQuit()" />
+    }
   } @else {
     <div class="play">
       <p role="status">Loading the labyrinth…</p>

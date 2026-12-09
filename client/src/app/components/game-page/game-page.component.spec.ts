@@ -5,7 +5,7 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { GameState } from '../../models/game-state';
 import { Hud } from '../../models/hud';
 import { MazeLayout } from '../../models/maze';
@@ -53,6 +53,19 @@ describe('GamePageComponent', () => {
   let host: HTMLElement;
 
   beforeEach(async () => {
+    // The end screen plays a sound when it opens; tests use a silent stand-in for Audio.
+    vi.stubGlobal(
+      'Audio',
+      class {
+        volume = 1;
+        muted = false;
+        play(): Promise<void> {
+          return Promise.resolve();
+        }
+        pause(): void {}
+      },
+    );
+
     await TestBed.configureTestingModule({
       imports: [GamePageComponent],
       providers: [
@@ -71,7 +84,10 @@ describe('GamePageComponent', () => {
     host = fixture.nativeElement;
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    vi.unstubAllGlobals();
+  });
 
   async function settle(): Promise<void> {
     fixture.detectChanges();
@@ -383,6 +399,81 @@ describe('GamePageComponent', () => {
 
       expect(host.querySelector('app-hud')).toBeNull();
       expect(host.querySelector('app-maze-board')).not.toBeNull();
+    });
+  });
+  describe('end screen', () => {
+    const endScreen = () => host.querySelector('app-end-screen');
+    const endButton = (label: string) =>
+      Array.from(host.querySelectorAll<HTMLButtonElement>('app-end-screen .actions button')).find(
+        (b) => b.textContent?.trim() === label,
+      );
+
+    it('is not shown while the game is being played or is paused', async () => {
+      await open();
+      expect(endScreen()).toBeNull();
+
+      await settle();
+      host.querySelector<HTMLButtonElement>('app-hud button.pause')!.click();
+      http.expectOne('/api/games/game-7/pause').flush({ ...START, status: 'PAUSED' });
+      await settle();
+      await answerHud();
+      expect(endScreen()).toBeNull();
+    });
+
+    it('opens with "You Won" when a move wins the game', async () => {
+      await open();
+      pressKey('ArrowRight');
+      moveRequest().flush({ ...START, status: 'WON', turn: 1, hero: { x: 2, y: 1 } });
+      await settle();
+      await answerHud();
+
+      expect(endScreen()).not.toBeNull();
+      expect(host.querySelector('app-end-screen .message')?.textContent?.replace(/\s/g, '')).toBe('YouWon');
+    });
+
+    it('opens with "You Lost" when the page opens on a lost game', async () => {
+      await open({ ...START, status: 'LOST', lives: 0 });
+
+      expect(host.querySelector('app-end-screen .message')?.textContent?.replace(/\s/g, '')).toBe('YouLost');
+      expect(endButton('Try again')).toBeDefined();
+    });
+
+    it('restarts the game from the end screen and closes it', async () => {
+      await open({ ...START, status: 'LOST', lives: 0 });
+
+      endButton('Try again')!.click();
+      http.expectOne('/api/games/game-7/restart').flush(START);
+      await settle();
+      await answerHud();
+
+      expect(endScreen()).toBeNull();
+      expect(host.querySelector('.hint')?.textContent).toContain('arrow keys');
+    });
+
+    it('quits: deletes the game on the server, then goes back to the start screen', async () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      await open({ ...START, status: 'WON' });
+
+      endButton('Quit')!.click();
+      const request = http.expectOne('/api/games/game-7');
+      expect(request.request.method).toBe('DELETE');
+      expect(navigate).not.toHaveBeenCalled();
+
+      request.flush(null, { status: 204, statusText: 'No Content' });
+      expect(navigate).toHaveBeenCalledWith('/');
+    });
+
+    it('still goes back to the start screen when the delete fails, and sends it only once', async () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      await open({ ...START, status: 'LOST', lives: 0 });
+
+      endButton('Quit')!.click();
+      endButton('Quit')!.click();
+      http
+        .expectOne('/api/games/game-7')
+        .flush({ status: 500 }, { status: 500, statusText: 'Server Error' });
+
+      expect(navigate).toHaveBeenCalledWith('/');
     });
   });
 });
