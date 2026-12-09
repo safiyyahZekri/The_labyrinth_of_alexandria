@@ -1,5 +1,6 @@
 package com.alexu.cse223.labyrinth.facade;
 
+import com.alexu.cse223.labyrinth.facade.dto.MazeLayoutDto;
 import com.alexu.cse223.labyrinth.domain.creation.GameSessionBuilder;
 import com.alexu.cse223.labyrinth.domain.creation.InhabitantFactory;
 import com.alexu.cse223.labyrinth.domain.creation.MazeNotFoundException;
@@ -94,6 +95,21 @@ public class GameFacade {
         return repository.allMazes().stream()
                 .map(m -> new MazeSummaryDto(m.getId(), m.getWidth(), m.getHeight()))
                 .toList();
+    }
+
+    /**
+     * Returns the layout of one maze so a client can draw the board. Only the terrain is
+     * included; the hero, enemies and gems are part of a game's state.
+     *
+     * @param mazeId the id of a maze from {@link #listMazes()}
+     * @return the layout of that maze
+     * @throws IllegalArgumentException if {@code mazeId} is {@code null} or blank
+     * @throws MazeNotFoundException    if {@code mazeId} is not in the catalogue
+     */
+    public MazeLayoutDto getMazeLayout(String mazeId) {
+        requireText(mazeId, "mazeId");
+        Maze maze = repository.findMaze(mazeId).orElseThrow(() -> new MazeNotFoundException(mazeId));
+        return MazeLayoutDto.from(maze);
     }
 
     /**
@@ -281,6 +297,7 @@ public class GameFacade {
         GameSession s = live.session();
         return new GameStateDto(
                 s.getId(),
+                s.getMaze().getId(),
                 live.playerName(),
                 s.getLevelName(),
                 s.getStatus(),

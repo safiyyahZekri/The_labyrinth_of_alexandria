@@ -10,12 +10,6 @@ export interface Position {
   y: number;
 }
 
-/** The four moves. y grows downwards, so UP is y - 1. */
-export type Direction = 'UP' | 'DOWN' | 'LEFT' | 'RIGHT';
-
-/** Every direction, in the server's order (handy for buttons and tests). */
-export const DIRECTIONS: readonly Direction[] = ['UP', 'DOWN', 'LEFT', 'RIGHT'];
-
 /** IN_PROGRESS accepts moves; PAUSED does not until resumed; WON and LOST are final. */
 export type GameStatus = 'IN_PROGRESS' | 'PAUSED' | 'WON' | 'LOST';
 

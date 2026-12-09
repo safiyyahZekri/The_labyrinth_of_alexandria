@@ -1,1 +1,29 @@
-<p>game-page works!</p>
+<section class="game">
+  @if (loadError(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
+    <a routerLink="/">Back to the start</a>
+  } @else if (state(); as game) {
+    @if (layout(); as maze) {
+      <app-maze-board
+        [layout]="maze"
+        [hero]="game.hero"
+        [enemies]="game.enemies"
+        [gems]="game.gems"
+        [disabled]="!canMove()"
+        [fog]="game.status === 'IN_PROGRESS' || game.status === 'PAUSED'"
+        (moveRequested)="onMove($event)"
+      />
+
+      @if (game.status === 'IN_PROGRESS') {
+        <p class="hint">Use the arrow keys to move.</p>
+      } @else {
+        <p class="status" role="status">Game over: {{ game.status }}.</p>
+      }
+    }
+    @if (notice(); as text) {
+      <p class="notice" role="status">{{ text }}</p>
+    }
+  } @else {
+    <p role="status">Loading the labyrinth…</p>
+  }
+</section>

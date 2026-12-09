@@ -1,1 +1,61 @@
-<p>start-screen works!</p>
+<section class="start">
+  <form class="panel" (submit)="start($event)">
+    <h2>Begin your descent</h2>
+
+    <label class="field">
+      <span>Explorer's name</span>
+      <input
+        type="text"
+        name="playerName"
+        maxlength="30"
+        autocomplete="off"
+        [value]="playerName()"
+        (input)="onNameInput($event)"
+      />
+    </label>
+
+    <label class="field">
+      <span>Maze</span>
+      <select
+        name="maze"
+        [disabled]="loading() || mazes().length === 0"
+        (change)="onMazeChange($event)"
+      >
+        @for (maze of mazes(); track maze.id) {
+          <option [value]="maze.id" [selected]="maze.id === mazeId()">
+            {{ maze.id }} ({{ maze.width }} × {{ maze.height }})
+          </option>
+        }
+      </select>
+    </label>
+
+    <fieldset class="field levels">
+      <legend>Level</legend>
+      @for (option of levels; track option) {
+        <label class="level">
+          <input
+            type="radio"
+            name="level"
+            [value]="option"
+            [checked]="level() === option"
+            (change)="level.set(option)"
+          />
+          {{ option }}
+        </label>
+      }
+    </fieldset>
+
+    @if (error(); as message) {
+      <p class="error" role="alert">{{ message }}</p>
+    }
+
+    <div class="actions">
+      <button type="submit" class="primary" [disabled]="!canStart()">
+        {{ starting() ? 'Entering…' : 'Enter the labyrinth' }}
+      </button>
+      @if (!loading() && mazes().length === 0) {
+        <button type="button" (click)="loadMazes()">Try again</button>
+      }
+    </div>
+  </form>
+</section>

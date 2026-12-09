@@ -13,7 +13,10 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.alexu.cse223.labyrinth.domain.creation.MazeNotFoundException;
+import com.alexu.cse223.labyrinth.domain.model.CellType;
 import com.alexu.cse223.labyrinth.facade.GameFacade;
+import com.alexu.cse223.labyrinth.facade.dto.MazeLayoutDto;
 import com.alexu.cse223.labyrinth.facade.dto.MazeSummaryDto;
 
 @WebMvcTest(MazeController.class)
@@ -50,4 +53,33 @@ class MazeControllerTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.length()").value(0));
     }
-}
+
+    @Test
+    void getMazeReturnsTheSizeAndTheTerrainOfEveryCell() throws Exception {
+        when(facade.getMazeLayout("m1")).thenReturn(new MazeLayoutDto("m1", 2, 2, List.of(
+            List.of(CellType.WALL, CellType.FLOOR),
+            List.of(CellType.ENTRANCE, CellType.EXIT))));
+
+        mockMvc.perform(get("/api/mazes/m1"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value("m1"))
+            .andExpect(jsonPath("$.width").value(2))
+            .andExpect(jsonPath("$.height").value(2))
+            .andExpect(jsonPath("$.cells.length()").value(2))
+            .andExpect(jsonPath("$.cells[0][0]").value("WALL"))
+            .andExpect(jsonPath("$.cells[0][1]").value("FLOOR"))
+            .andExpect(jsonPath("$.cells[1][0]").value("ENTRANCE"))
+            .andExpect(jsonPath("$.cells[1][1]").value("EXIT"));
+    }
+
+    @Test
+    void getMazeReturns404WhenTheMazeDoesNotExist() throws Exception {
+        when(facade.getMazeLayout("nope")).thenThrow(new MazeNotFoundException("nope"));
+
+        mockMvc.perform(get("/api/mazes/nope"))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.status").value(404))
+            .andExpect(jsonPath("$.error").value("Not Found"))
+            .andExpect(jsonPath("$.message").value("No maze with id 'nope'"));
+    }
+}

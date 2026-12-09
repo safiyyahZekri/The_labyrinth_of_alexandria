@@ -1,4 +1,4 @@
-import { Direction } from './position';
+import { Direction } from './direction';
 
 /** Body of POST /api/games. Mirrors the server's StartGameRequest. */
 export interface StartGameRequest {

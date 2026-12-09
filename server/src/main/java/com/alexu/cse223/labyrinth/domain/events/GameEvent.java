@@ -38,4 +38,20 @@ public abstract class GameEvent {
     public int getTurnNumber() {
         return turnNumber;
     }
+
+    /**
+     * Returns the name that identifies what kind of event this is, such as {@code "HeroMoved"} or
+     * {@code "LifeLost"}.
+     *
+     * <p>The API sends events to the client as JSON, and this name becomes the {@code type}
+     * property, so the client can tell the kinds apart and read the right fields of each. The
+     * name is the simple class name. Because it is taken from the class, a new kind of event
+     * needs no change here, but renaming an event class changes what the client receives, so
+     * {@code GameEventTypeTest} pins the names.
+     *
+     * @return the simple name of this event's class, never {@code null}
+     */
+    public String getType() {
+        return getClass().getSimpleName();
+    }
 }
