@@ -1,111 +1,146 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
-import { LEVELS, Level } from '../../models/game';
-import { MazeSummary } from '../../models/maze';
-import { GameService } from '../../services/game.service';
+import { NAME_MAX_LENGTH, PlayerNameService } from '../../services/player-name.service';
+import { MenuMusicService } from '../../services/menu-music.service';
+import { SoundToggleComponent } from '../sound-toggle/sound-toggle.component';
+import { drawTitleCloud } from './title-cloud';
+import { Wanderers } from './wanderers';
+
+/** What the start screen shows under the title. */
+export type StartView = 'menu' | 'credits';
+
+/** The people shown on the credits panel. */
+export const CREDITS: readonly string[] = ['Adham Hamada', 'Jana Bialy', 'Safiyyah Zekri', 'Youssef Mohamed'];
 
 /**
- * The first page: the player enters a name, picks a maze and a level, and starts a game. Once the
- * server has created the game, the page moves on to the game page for it.
- *
- * It keeps no game rules: the list of mazes comes from the server, and the server decides whether
- * the request is valid.
+ * The first page: the game's title over a glimpse of a maze, with a menu. On the very first visit a
+ * popup asks the player's name (saved by PlayerNameService for every page). "Start Game" opens the
+ * maze browser (/mazes), where the player picks a maze and a difficulty; "Credits" shows the team.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [SoundToggleComponent],
   selector: 'app-start-screen',
   styleUrl: './start-screen.component.css',
   templateUrl: './start-screen.component.html',
 })
 export class StartScreenComponent {
-  private readonly gameService = inject(GameService);
+  private readonly playerNames = inject(PlayerNameService);
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly levels = LEVELS;
+  private readonly music = inject(MenuMusicService);
 
-  protected readonly mazes = signal<readonly MazeSummary[]>([]);
-  protected readonly playerName = signal('');
-  protected readonly mazeId = signal('');
-  protected readonly level = signal<Level>('EASY');
+  protected readonly credits = CREDITS;
+  protected readonly nameMaxLength = NAME_MAX_LENGTH;
 
-  /** True while the maze list is being loaded. */
-  protected readonly loading = signal(true);
+  /** The name saved in the browser (shared with other pages); '' until the player has given one. */
+  protected readonly savedName = this.playerNames.name;
 
-  /** True from pressing the start button until the server has answered. */
-  protected readonly starting = signal(false);
+  /** True while the name popup is open: on the very first visit, and when the player changes it. */
+  protected readonly askingName = signal(this.savedName() === '');
 
-  /** What went wrong with the last attempt to load the mazes or start a game, if anything. */
-  protected readonly error = signal<string | null>(null);
+  /** What is typed in the name popup. */
+  protected readonly nameDraft = signal(this.savedName());
 
-  /** The game can be started once there is a name and a maze, and no start is already running. */
-  protected readonly canStart = computed(
-    () => this.playerName().trim() !== '' && this.mazeId() !== '' && !this.starting(),
-  );
+  /** The menu first; the credits replace it until the player goes back. */
+  protected readonly view = signal<StartView>('menu');
 
   constructor() {
-    this.loadMazes();
-  }
+    if (this.askingName()) {
+      this.focusLater('input[name="savedName"]');
+    }
 
-  /** Loads the maze list from the server; the first maze is selected so the form is ready to use. */
-  protected loadMazes(): void {
-    this.loading.set(true);
-    this.error.set(null);
-    this.gameService.listMazes().subscribe({
-      next: (mazes) => {
-        this.mazes.set(mazes);
-        this.mazeId.set(mazes.length > 0 ? mazes[0].id : '');
-        this.loading.set(false);
-      },
-      error: (e: unknown) => {
-        this.error.set(describe(e, 'The mazes could not be loaded.'));
-        this.loading.set(false);
-      },
+    afterNextRender(() => {
+      const root = this.host.nativeElement;
+      const backdrop = root.querySelector<HTMLElement>('.backdrop');
+      const stage = root.querySelector<HTMLElement>('.stage');
+      const cloud = root.querySelector<SVGSVGElement>('.logo-cloud');
+      const title = root.querySelector<HTMLElement>('.logo');
+      if (cloud && title) {
+        const lines = Array.from(root.querySelectorAll<HTMLElement>('.logo-text > span'));
+        const redraw = () => drawTitleCloud(cloud, title, lines);
+        redraw();
+        // The title's size follows the window, and its font may arrive after the first draw.
+        void document.fonts?.ready.then(redraw);
+        window.addEventListener('resize', redraw);
+        this.destroyRef.onDestroy(() => window.removeEventListener('resize', redraw));
+      }
+      if (backdrop && stage) {
+        const wanderers = new Wanderers(backdrop, stage);
+        wanderers.start();
+        this.destroyRef.onDestroy(() => wanderers.stop());
+      }
     });
   }
 
-  protected onNameInput(event: Event): void {
-    this.playerName.set((event.target as HTMLInputElement).value);
+  /** Opens the maze browser, where the player picks a maze and a difficulty. */
+  protected startGame(): void {
+    this.music.click();
+    void this.router.navigate(['/mazes']);
   }
 
-  protected onMazeChange(event: Event): void {
-    this.mazeId.set((event.target as HTMLSelectElement).value);
+  /**
+   * Switches what is shown under the title, and moves keyboard focus into it (the credits' back
+   * button, or the menu button the player came from) so keyboard players are not lost.
+   */
+  protected show(view: StartView, focus?: string): void {
+    this.music.click();
+    this.view.set(view);
+    const target = focus ?? (view === 'credits' ? '.back' : '.menu-btn');
+    this.focusLater(target);
   }
 
-  /** Asks the server to start the game and, once it has, opens the game page. */
-  protected start(event: Event): void {
+  /** Moves keyboard focus to the element matching the selector once the page has been redrawn. */
+  private focusLater(selector: string): void {
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
+      injector: this.injector,
+    });
+  }
+
+  /** Opens the name popup again, so the player can change the saved name. */
+  protected changeName(): void {
+    this.music.click();
+    this.nameDraft.set(this.savedName());
+    this.askingName.set(true);
+    this.focusLater('input[name="savedName"]');
+  }
+
+  protected onNameDraftInput(event: Event): void {
+    this.nameDraft.set((event.target as HTMLInputElement).value);
+  }
+
+  /** Saves the typed name and shows the menu. Pressing Enter here also starts the music
+   * (MenuMusicService.wake). */
+  protected saveName(event: Event): void {
     event.preventDefault();
-    if (!this.canStart()) {
+    const name = this.nameDraft().trim();
+    if (name === '') {
       return;
     }
-    this.starting.set(true);
-    this.error.set(null);
-    this.gameService
-      .startGame({
-        playerName: this.playerName().trim(),
-        mazeId: this.mazeId(),
-        level: this.level(),
-      })
-      .subscribe({
-        next: (state) => void this.router.navigate(['/game', state.gameId]),
-        error: (e: unknown) => {
-          this.error.set(describe(e, 'The game could not be started.'));
-          this.starting.set(false);
-        },
-      });
+    this.music.click();
+    this.playerNames.set(name);
+    this.askingName.set(false);
+    this.focusLater('.menu-btn');
   }
-}
 
-/** The server's own message when it sent one, otherwise the given fallback. */
-function describe(error: unknown, fallback: string): string {
-  if (error instanceof HttpErrorResponse) {
-    if (error.status === 0) {
-      return 'The server could not be reached. Is it running?';
+  /** Closes the name popup without saving; only possible once there is a saved name to keep. */
+  protected cancelName(): void {
+    if (this.savedName() === '') {
+      return;
     }
-    const message: unknown = error.error?.message;
-    if (typeof message === 'string' && message !== '') {
-      return message;
-    }
+    this.askingName.set(false);
+    this.focusLater('.change-name');
   }
-  return fallback;
 }

@@ -1,0 +1,39 @@
+/* Music on or off, in the top corner, in the enemies' red (struck through and dark when off). */
+.sound-toggle {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  /* Above the pages' popups, so the music can be turned off there too. */
+  z-index: 2;
+  width: 2.75rem;
+  height: 2.75rem;
+  font-family: inherit;
+  font-size: 1.4rem;
+  line-height: 1;
+  color: #2a1408;
+  background: #e5332e;
+  border: 3px solid #2a1408;
+  border-radius: 0;
+  box-shadow: 0 4px 0 #2a1408;
+  cursor: pointer;
+}
+
+.sound-toggle[aria-pressed='false'] {
+  text-decoration: line-through 3px;
+  color: #f1e6c8;
+  background: #1a1522;
+  border-color: #6e6585;
+}
+
+.sound-toggle:hover {
+  background: #ff5a45;
+}
+
+.sound-toggle[aria-pressed='false']:hover {
+  background: #0f0c14;
+}
+
+.sound-toggle:focus-visible {
+  outline: 3px solid #ffd86b;
+  outline-offset: 2px;
+}
