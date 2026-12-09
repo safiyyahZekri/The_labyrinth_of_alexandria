@@ -204,11 +204,21 @@ describe('EndScreenComponent', () => {
   });
 
   describe('sound', () => {
-    it('plays the end sound once when it appears, at 60% volume and unmuted', async () => {
+    it('plays the win sound once when it appears, at 60% volume and unmuted', async () => {
       await render('WON');
 
       const sound = audio();
       expect(sound.src).toBe('sounds/end-screen.mp3');
+      expect(sound.playCalls).toBe(1);
+      expect(sound.volume).toBe(0.6);
+      expect(sound.muted).toBe(false);
+    });
+
+    it('plays the game-over sound on a loss, at 60% volume and unmuted', async () => {
+      await render('LOST');
+
+      const sound = audio();
+      expect(sound.src).toBe('sounds/alphix-game-over-417465.mp3');
       expect(sound.playCalls).toBe(1);
       expect(sound.volume).toBe(0.6);
       expect(sound.muted).toBe(false);
@@ -219,6 +229,48 @@ describe('EndScreenComponent', () => {
 
       await expect(render('LOST')).resolves.toBeTruthy();
       expect(audio().playCalls).toBe(1);
+    });
+
+    describe('when the browser blocks autoplay', () => {
+      /** Let the rejected play() promise settle so the component starts waiting for a gesture. */
+      const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+      beforeEach(() => {
+        FakeAudio.nextPlayResult = () => Promise.reject(new DOMException('blocked', 'NotAllowedError'));
+      });
+
+      it('plays on the first key press or click anywhere on the page, once', async () => {
+        await render('LOST');
+        await settle();
+        FakeAudio.nextPlayResult = () => Promise.resolve();
+
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+        document.dispatchEvent(new PointerEvent('pointerdown'));
+
+        expect(audio().playCalls).toBe(2);
+      });
+
+      it('stays silent on a gesture when the player has muted the sound', async () => {
+        const el = await render('LOST');
+        await settle();
+        soundToggle(el).click(); // a click() fires no pointerdown, so this only mutes
+        await fixture.whenStable();
+
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+
+        expect(audio().playCalls).toBe(1);
+      });
+
+      it('stops waiting for a gesture once the end screen is removed', async () => {
+        await render('LOST');
+        await settle();
+        const sound = audio();
+
+        fixture.destroy();
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+
+        expect(sound.playCalls).toBe(1);
+      });
     });
 
     it('mutes the sound and updates the toggle when clicked', async () => {
