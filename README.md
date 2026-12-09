@@ -28,13 +28,14 @@ The server must be started from the `server/` folder, because that is where it l
 (`client/proxy.conf.json`), so no CORS setup is needed.
 *(The final "build and run in at most 3 commands" setup is still to come in week 3.)*
 
-Tests: `cd server && ./mvnw test` (JUnit 5) and `cd client && npx ng test --watch=false` (Vitest).
+Tests: `cd server && ./mvnw test` (JUnit 6, the version Spring Boot manages) and `cd client && npx ng test --watch=false` (Vitest).
 
 ## REST API
 
 | Method and path | Does |
 |---|---|
 | `GET /api/mazes` | List the mazes (id, width, height) |
+| `GET /api/mazes/{id}` | A maze's layout: `{id, width, height, cells}`, where `cells[y][x]` is `WALL`, `FLOOR`, `ENTRANCE`, `EXIT`, `WELL` or `LOOPHOLE` |
 | `POST /api/games` | Start a game: `{playerName, mazeId, level, seed?}` → 201 + game state |
 | `GET /api/games/{id}` | Current game state |
 | `POST /api/games/{id}/move` | `{direction: "UP"\|"DOWN"\|"LEFT"\|"RIGHT"}` → game state with this turn's events |
@@ -42,9 +43,18 @@ Tests: `cd server && ./mvnw test` (JUnit 5) and `cd client && npx ng test --watc
 | `POST /api/games/{id}/restart` · `/pause` · `/resume` | Control the game |
 | `DELETE /api/games/{id}` | Quit the game |
 
-A game state is `{gameId, playerName, level, status, turn, hero, lives, gemsCollected,
+A game state is `{gameId, mazeId, playerName, level, status, turn, hero, lives, gemsCollected,
 elapsedMillis, enemies, gems, events}`; `events` holds only the events of the turn just played.
 Every error has the same JSON shape: `{status, error, message}`.
+
+## Playing (client pages)
+
+| Page | What happens |
+|---|---|
+| `/` start screen | Asks your name on the first visit (kept in the browser), then Play |
+| `/mazes` maze browser | A picture of every maze; pick one and a difficulty to start a game |
+| `/game/{id}` game page | The board in the middle and the HUD on the left: hearts, compass to the nearest exit, time, turn, gems, position, level, and Pause / Resume / Restart. Arrow keys move, `P` pauses and resumes |
+| end screen | Opens over the game page when you win or lose. Restart plays the same maze again; Quit deletes the game and goes back to `/` |
 
 ## Maze files
 
@@ -91,6 +101,10 @@ The specification leaves the following points open; this is what we decided and 
     shows it, ticking between responses). It stops while the game is paused and once it is won
     or lost, and a restart sets it back to 0. The session gets its time from a `java.time.Clock`
     that is passed in, so tests use a clock they move by hand instead of sleeping.
+11. **Keys and leaving a game.** `P` pauses and resumes; Restart has no key on purpose, so one
+    wrong key press cannot throw a game away. Quit on the end screen deletes the game on the
+    server; if that delete fails (for example the server is down) the player still goes back to
+    the start screen, because they asked to leave and a game left on the server does no harm.
 
 ## Patterns used
 
