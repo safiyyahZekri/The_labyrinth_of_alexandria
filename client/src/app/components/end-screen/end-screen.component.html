@@ -1,1 +1,41 @@
-<p>end-screen works!</p>
+<div class="backdrop" [class.won]="outcome() === 'WON'">
+  <section class="panel" role="dialog" aria-modal="true" aria-labelledby="end-title">
+    <header class="heading">
+      <h1 id="end-title" class="title">Game Over</h1>
+      <p class="message">
+        @for (char of message().split(''); track $index) {
+          <span
+            class="letter"
+            [class.blood-source]="outcome() === 'LOST' && [1, 4, 5, 6].includes($index)"
+          >{{ char === ' ' ? '\u00a0' : char }}</span>
+        }
+      </p>
+    </header>
+
+    <div class="actions">
+      <button type="button" class="btn" (click)="restart.emit()">{{ restartLabel() }}</button>
+      <button type="button" class="btn" (click)="quit.emit()">Quit</button>
+    </div>
+  </section>
+
+  <button
+    type="button"
+    class="sound-toggle"
+    (click)="toggleSound()"
+    [attr.aria-label]="soundMuted ? 'Unmute sound' : 'Mute sound'"
+    [attr.title]="soundMuted ? 'Unmute sound' : 'Mute sound'"
+    [attr.aria-pressed]="soundMuted"
+  >
+    @if (soundMuted) {
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M11 5 6 9H3v6h3l5 4V5Z" />
+        <path d="m16 9 5 6m0-6-5 6" />
+      </svg>
+    } @else {
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M11 5 6 9H3v6h3l5 4V5Z" />
+        <path d="M15.5 8.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13" />
+      </svg>
+    }
+  </button>
+</div>
