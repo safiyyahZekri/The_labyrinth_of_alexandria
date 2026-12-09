@@ -1,1 +1,20 @@
-/* You can add global styles to this file, and also import other style files */
+/*
+ * Global styles. STUB background in the "Torchlit Catacomb" palette (the same colours as the board
+ * and the start screen) until the team decides on a final one.
+ */
+html,
+body {
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  color: #f1e6c8; /* linen */
+  background:
+    radial-gradient(ellipse at center, #1a1522 0%, #0f0c14 70%) fixed; /* plum centre, void edges */
+  font-family: system-ui, sans-serif;
+}
+
+a {
+  color: #ffd86b; /* gold */
+}

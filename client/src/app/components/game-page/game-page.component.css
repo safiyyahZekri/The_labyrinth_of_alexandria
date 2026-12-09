@@ -1,8 +1,73 @@
+/*
+ * Layout: three columns. The HUD sits at the top of the left one, the board is centred in the middle
+ * one, and the right one is as wide as the left, so the board stays in the middle of the window.
+ * The page is at least as tall as the window under the title, and the board is centred in it
+ * vertically too. On narrow windows there is no room for a side column, so the HUD moves above
+ * the board.
+ */
 .game {
+  --hud-width: 18rem;
+  /* Space above the page: the title bar of the app. */
+  --header-height: 7rem;
+
+  /*
+   * Board size, read by the maze board: cells up to 3rem (the board's own default is 2rem), but
+   * never wider than the space between the side columns, nor taller than the window allows.
+   */
+  --board-max-cell: 3rem;
+  --board-max-width: calc(100vw - 2 * (var(--hud-width) + 2rem) - 2rem);
+  --board-max-height: calc(100dvh - var(--header-height) - 6rem);
+
+  display: grid;
+  grid-template-columns: minmax(var(--hud-width), 1fr) auto minmax(var(--hud-width), 1fr);
+  gap: 1rem;
+  min-height: calc(100dvh - var(--header-height));
+  padding: 1rem;
+  box-sizing: border-box;
+}
+
+.hud-slot {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: start;
+  align-self: start;
+  width: var(--hud-width);
+}
+
+.play {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: center;
   display: grid;
   justify-items: center;
   gap: 0.75rem;
-  padding: 1rem;
+}
+
+@media (max-width: 80rem) {
+  .game {
+    --board-max-width: 92vw;
+
+    grid-template-columns: 1fr;
+    justify-items: center;
+    align-content: start;
+    min-height: 0;
+  }
+
+  .play {
+    grid-row: auto;
+    align-self: start;
+  }
+
+  .hud-slot,
+  .play {
+    grid-column: 1;
+  }
+
+  .hud-slot {
+    grid-row: auto;
+    justify-self: center;
+    width: min(100%, 40rem);
+  }
 }
 
 .error {

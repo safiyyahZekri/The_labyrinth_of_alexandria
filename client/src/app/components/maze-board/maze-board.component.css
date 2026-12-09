@@ -21,8 +21,16 @@
 }
 
 .board {
-  /* --cols and --rows are set from the layout; the cell shrinks so wide mazes still fit the screen. */
-  --cell: min(2rem, calc(min(92vw, 55rem) / var(--cols)));
+  /*
+   * --cols and --rows are set from the layout; the cell shrinks so wide mazes still fit the screen.
+   * The page around the board may set --board-max-cell, --board-max-width and --board-max-height
+   * (they inherit into the board); without them the defaults below apply.
+   */
+  --cell: min(
+    var(--board-max-cell, 2rem),
+    calc(var(--board-max-width, min(92vw, 55rem)) / var(--cols)),
+    calc(var(--board-max-height, 100vh) / var(--rows))
+  );
 
   position: relative;
   display: grid;

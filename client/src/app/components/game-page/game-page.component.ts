@@ -2,10 +2,13 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map, switchMap } from 'rxjs';
+import { Observable } from 'rxjs';
 import { Direction } from '../../models/direction';
 import { GameState } from '../../models/game-state';
+import { Hud } from '../../models/hud';
 import { MazeLayout } from '../../models/maze';
 import { GameService } from '../../services/game.service';
+import { HudComponent } from '../hud/hud.component';
 import { MazeBoardComponent } from '../maze-board/maze-board.component';
 
 /**
@@ -13,15 +16,17 @@ import { MazeBoardComponent } from '../maze-board/maze-board.component';
  * every move the player asks for to the server. The server alone decides what a move does; the page
  * only shows the state it gets back.
  *
- * The HUD, the pause/resume/restart buttons and the end screen are added to this page by their own
- * components.
+ * It also hosts the HUD: after every answer it fetches the HUD values (GET /hud, which carries the
+ * compass bearing only the server can work out), and it turns the HUD's Pause / Resume / Restart
+ * clicks, and the P key, into calls to the server. The end screen is added by its own component.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MazeBoardComponent, RouterLink],
+  imports: [HudComponent, MazeBoardComponent, RouterLink],
   selector: 'app-game-page',
   styleUrl: './game-page.component.css',
   templateUrl: './game-page.component.html',
+  host: { '(window:keydown)': 'onKeyDown($event)' },
 })
 export class GamePageComponent {
   private readonly gameService = inject(GameService);
@@ -29,8 +34,10 @@ export class GamePageComponent {
 
   protected readonly state = signal<GameState | null>(null);
   protected readonly layout = signal<MazeLayout | null>(null);
+  /** What the HUD shows; null until the first GET /hud has been answered. */
+  protected readonly hud = signal<Hud | null>(null);
 
-  /** True while a move is on its way to the server and back. */
+  /** True while a request that changes the game (move, pause, resume, restart) is on its way. */
   protected readonly moving = signal(false);
 
   /** Why the game could not be loaded; the page cannot continue then. */
@@ -56,6 +63,7 @@ export class GamePageComponent {
         next: ({ state, layout }) => {
           this.state.set(state);
           this.layout.set(layout);
+          this.refreshHud();
         },
         error: (e: unknown) => this.loadError.set(describe(e, 'The game could not be loaded.')),
       });
@@ -66,16 +74,75 @@ export class GamePageComponent {
     if (!this.canMove()) {
       return;
     }
+    this.send(this.gameService.move(this.gameId, direction), moveNotice);
+  }
+
+  /** The HUD's Pause button: the server stops the game and its clock. */
+  protected onPause(): void {
+    if (this.state()?.status === 'IN_PROGRESS') {
+      this.send(this.gameService.pause(this.gameId), (e) => describe(e, 'The game could not be paused.'));
+    }
+  }
+
+  /** The HUD's Resume button: the server lets the game and its clock run again. */
+  protected onResume(): void {
+    if (this.state()?.status === 'PAUSED') {
+      this.send(this.gameService.resume(this.gameId), (e) => describe(e, 'The game could not be resumed.'));
+    }
+  }
+
+  /** The HUD's Restart button: the same maze, level and seed from turn 0, in any status. */
+  protected onRestart(): void {
+    this.send(this.gameService.restart(this.gameId), (e) => describe(e, 'The game could not be restarted.'));
+  }
+
+  /**
+   * P pauses a running game and resumes a paused one. Restart has no key on purpose: one wrong
+   * key press must not throw a game away. Arrow keys are left to the board.
+   */
+  protected onKeyDown(event: KeyboardEvent): void {
+    if (event.key.toLowerCase() !== 'p' || event.repeat || event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
+    const status = this.state()?.status;
+    if (status === 'IN_PROGRESS') {
+      event.preventDefault();
+      this.onPause();
+    } else if (status === 'PAUSED') {
+      event.preventDefault();
+      this.onResume();
+    }
+  }
+
+  /**
+   * Sends one request that changes the game, at most one at a time. On success the new state is
+   * shown and the HUD is refreshed; on failure the state stays and the player gets a notice.
+   */
+  private send(request: Observable<GameState>, explain: (error: unknown) => string): void {
+    if (this.moving()) {
+      return;
+    }
     this.moving.set(true);
-    this.gameService.move(this.gameId, direction).subscribe({
+    request.subscribe({
       next: (state) => {
         this.state.set(state);
         this.notice.set(null);
         this.moving.set(false);
+        this.refreshHud();
       },
       error: (e: unknown) => {
-        this.notice.set(moveNotice(e));
+        this.notice.set(explain(e));
         this.moving.set(false);
+      },
+    });
+  }
+
+  /** Asks the server for the HUD values. If that fails, the HUD keeps its last values. */
+  private refreshHud(): void {
+    this.gameService.getHud(this.gameId).subscribe({
+      next: (hud) => this.hud.set(hud),
+      error: () => {
+        // The board and the state are still right; the HUD catches up with the next answer.
       },
     });
   }
