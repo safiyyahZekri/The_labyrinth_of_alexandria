@@ -2,14 +2,13 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
-  Direction,
   GameState,
   Hud,
-  MazeLayout,
-  MazeSummary,
   MoveRequest,
   StartGameRequest,
 } from '../models';
+import { MazeLayout , MazeSummary } from '../models/maze';
+import { Direction } from '../models/direction';
 
 /**
  * The only class in the client that talks to the server, just as GameFacade is the only entry
@@ -38,12 +37,11 @@ export class GameService {
 
   /**
    * The full layout of one maze, to draw the board. Fetch it once per game.
-   * PENDING (A): the server endpoint is added in week 3.
    *
    * @param mazeId the maze's id, as listMazes returns it
    * @returns GET /api/mazes/{mazeId}; fails with 404 for an unknown maze
    */
-  getMaze(mazeId: string): Observable<MazeLayout> {
+  getMazeLayout(mazeId: string): Observable<MazeLayout> {
     return this.http.get<MazeLayout>(`${this.baseUrl}/mazes/${encodeURIComponent(mazeId)}`);
   }
 

@@ -1,4 +1,4 @@
-import { GameStatus, LifeLossCause, Position } from './position';
+import { GameStatus, LifeLossCause, Position } from '../models/position';
 
 /**
  * The events of one turn, as the server sends them in GameState.events. They mirror the Java
@@ -16,6 +16,7 @@ export type GameEvent = HeroMoved | LifeLost | GemCollected | Teleported | GameE
 
 /** What every event has. */
 interface BaseEvent {
+  type: string;
   /** The turn the event happened in, counted from 1. */
   turnNumber: number;
 }

@@ -8,7 +8,10 @@ import { GameStatus, Position } from './position';
  */
 export interface GameState {
   gameId: string;
-  playerName: string;
+  /** The maze the game is played on, so its layout can be fetched with GET /api/mazes/{id}. */
+  mazeId: string;
+  /** May be null if the server has no record of it. */
+  playerName: string | null;
   level: string;
   status: GameStatus;
   /** Turns played so far (0 before the first move). */
