@@ -92,11 +92,15 @@ The specification leaves the following points open; this is what we decided and 
 7. **Repeatable games.** All randomness comes from a seeded `RandomSource`; `Math.random()` is
    never used. The same seed and the same moves always give the same game.
 8. **API path.** Moves are sent to `POST /api/games/{id}/move` (one move per request).
-9. **Maze-design rule.** Every shipped maze should have at least one loop in its floor
-   corridors, so a hero chased by a HARD enemy can run around the loop instead of being
-   cornered in a dead end. Loopholes also help, because enemies cannot follow through them.
-   *Status:* `sunken-library` has 2 loops; `catacomb-1`, `catacomb-2` and `catacomb-3` have none
-   yet and still need one.
+9. **Maze-design rule.** The hero cannot walk past an enemy (stepping onto it costs a life), so
+   a corridor that is the only way to the exit is blocked for good once an enemy stands in it.
+   So in every shipped maze, every cell where an enemy may start (a floor cell outside the spawn
+   safe zone) can be walked around: block that one cell and an exit can still be reached.
+   That means loops in the corridors, which also let a hero chased by a HARD enemy run around
+   instead of being cornered. Wells sit at the side of a route, never as the only way through;
+   loopholes help too, because enemies cannot follow through them. `ShippedMazesTest` checks
+   this rule for the built-in mazes and every file in `server/mazes/`, so a new maze that
+   breaks it fails the build.
 10. **Elapsed time counts only real playing time.** The server measures it (the client only
     shows it, ticking between responses). It stops while the game is paused and once it is won
     or lost, and a restart sets it back to 0. The session gets its time from a `java.time.Clock`
