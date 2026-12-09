@@ -1,0 +1,72 @@
+<section class="browser" aria-labelledby="browser-title">
+  <!-- The start screen's maze with its enemies wandering it (wanderers.ts), under the glass. -->
+  <div class="backdrop" aria-hidden="true"><div class="stage"></div></div>
+
+  <h2 id="browser-title">Choose your labyrinth</h2>
+
+  @if (loading()) {
+    <p class="status" role="status">Loading the mazes…</p>
+  } @else if (error(); as message) {
+    <div class="status">
+      <p class="error" role="alert">{{ message }}</p>
+      <button type="button" class="retry" (click)="loadMazes()">Try again</button>
+    </div>
+  } @else if (cards().length === 0) {
+    <p class="status">There are no mazes to play yet.</p>
+  } @else {
+    <!-- While the difficulty popup is open, the cards behind it cannot be clicked or tabbed to. -->
+    <ul class="cards" [inert]="picking() !== null">
+      @for (card of cards(); track card.summary.id) {
+        <li class="card" [attr.data-maze]="card.summary.id">
+          <div class="picture">
+            @if (card.layout; as layout) {
+              <app-maze-preview [layout]="layout" />
+            } @else if (card.error; as message) {
+              <div class="picture-status">
+                <p class="error" role="alert">{{ message }}</p>
+                <button type="button" class="retry" (click)="loadLayout(card.summary.id)">Try again</button>
+              </div>
+            } @else {
+              <p class="picture-status" role="status">Loading…</p>
+            }
+          </div>
+          <h3 class="name">{{ title(card.summary.id) }}</h3>
+          <p class="size">{{ card.summary.width }} × {{ card.summary.height }}</p>
+          <button
+            type="button"
+            class="play"
+            [attr.aria-label]="'Play ' + title(card.summary.id)"
+            (click)="play(card.summary.id)"
+          >
+            Play
+          </button>
+        </li>
+      }
+    </ul>
+  }
+
+  @if (picking(); as mazeId) {
+    <!-- The difficulty popup: a click outside it, Escape or × closes it. -->
+    <div class="overlay" (click)="close()">
+      <div
+        class="difficulty"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="difficulty-title"
+        (click)="$event.stopPropagation()"
+        (keydown.escape)="close()"
+      >
+        <button type="button" class="close" aria-label="Close" (click)="close()">×</button>
+        <h3 id="difficulty-title">{{ title(mazeId) }}</h3>
+        <p class="hint">Choose your difficulty</p>
+        <div class="levels">
+          @for (level of levels; track level) {
+            <button type="button" class="level" [attr.data-level]="level" (click)="pick(level)">
+              {{ levelName(level) }}
+            </button>
+          }
+        </div>
+      </div>
+    </div>
+  }
+</section>
