@@ -4,10 +4,48 @@
       <h1 id="end-title" class="title">Game Over</h1>
       <p class="message">
         @for (char of message().split(''); track $index) {
-          <span
-            class="letter"
-            [class.blood-source]="outcome() === 'LOST' && [1, 4, 5, 6].includes($index)"
-          >{{ char === ' ' ? '\u00a0' : char }}</span>
+          <span class="letter" [class.blood-source]="!!dripAt($index)"
+            >{{ char === ' ' ? '\u00a0' : char }}@if (dripAt($index); as drip) {
+              <!-- Timeline per cycle: pool forms (0-15%), stream creeps down its curve (10-70%), hangs, fades (80-95%). -->
+              <svg
+                class="drip"
+                aria-hidden="true"
+                [attr.viewBox]="'0 0 30 ' + drip.length"
+                [style.left.em]="drip.x - 0.375"
+                [style.margin-top.em]="drip.y"
+                [style.height.em]="drip.length / 40"
+              >
+                <g opacity="0">
+                  <animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;0.04;0.8;0.95;1"
+                    [attr.dur]="drip.duration + 's'" [attr.begin]="drip.delay + 's'" repeatCount="indefinite" />
+
+                  <ellipse class="drip-pool" cx="15" cy="-0.4" rx="0" ry="0">
+                    <animate attributeName="rx" values="0;4;4" keyTimes="0;0.15;1"
+                      [attr.dur]="drip.duration + 's'" [attr.begin]="drip.delay + 's'" repeatCount="indefinite" />
+                    <animate attributeName="ry" values="0;1.8;1.8" keyTimes="0;0.15;1"
+                      [attr.dur]="drip.duration + 's'" [attr.begin]="drip.delay + 's'" repeatCount="indefinite" />
+                  </ellipse>
+
+                  <!-- Dash gap (2) is longer than the path (1): with "1 1" an empty dash sits on the path's
+                       end, and its round cap shows as a stray dot before the stream reaches it. -->
+                  <path class="drip-stream" [attr.d]="drip.path" pathLength="1" stroke-dasharray="1 2" stroke-dashoffset="1">
+                    <animate attributeName="stroke-dashoffset" values="1;1;0;0" keyTimes="0;0.1;0.7;1"
+                      calcMode="spline" keySplines="0 0 1 1; 0.55 0 0.85 0.6; 0 0 1 1"
+                      [attr.dur]="drip.duration + 's'" [attr.begin]="drip.delay + 's'" repeatCount="indefinite" />
+                  </path>
+
+                  <circle class="drip-bead" r="1.6">
+                    <animateMotion keyPoints="0;0;1;1" keyTimes="0;0.1;0.7;1"
+                      calcMode="spline" keySplines="0 0 1 1; 0.55 0 0.85 0.6; 0 0 1 1"
+                      [attr.path]="drip.path"
+                      [attr.dur]="drip.duration + 's'" [attr.begin]="drip.delay + 's'" repeatCount="indefinite" />
+                    <animate attributeName="r" values="1.6;2.2;3.1;3.1" keyTimes="0;0.1;0.7;1"
+                      [attr.dur]="drip.duration + 's'" [attr.begin]="drip.delay + 's'" repeatCount="indefinite" />
+                  </circle>
+                </g>
+              </svg>
+            }</span
+          >
         }
       </p>
     </header>

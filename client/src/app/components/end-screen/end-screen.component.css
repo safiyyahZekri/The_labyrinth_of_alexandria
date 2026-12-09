@@ -69,7 +69,8 @@
   padding: 0 1rem 3rem;
   font-family: 'Dungeon', serif;
   font-size: clamp(2.5rem, 6vw, 4.5rem);
-  line-height: 1.4;
+  --line-height: 1.4;
+  line-height: var(--line-height);
   letter-spacing: 0.12em;
   color: var(--message-color);
   animation: message-glow 2.5s ease-in-out infinite alternate;
@@ -97,68 +98,47 @@
   display: inline-block;
 }
 
-.blood-source::after {
-  content: '';
+/*
+ * A drip hangs from the bottom of its letter, so it must start on the font's baseline, not the bottom
+ * of the letter box (line-height adds empty space below the glyphs).
+ * Dungeon font metrics: ascent 540, descent 240 of 1024 units per em, so the glyphs fill 0.762em,
+ * 0.527em of it above the baseline. The leftover line height is split evenly above and below.
+ */
+.drip {
   position: absolute;
-  left: 48%;
-  top: calc(100% - 0.12em);
-  width: 0.105em;
-  height: var(--drip-length, 1.1em);
-  opacity: 0;
-  transform: scaleY(0);
-  transform-origin: top center;
-  border-radius: 0 0 55% 55%;
-  background: linear-gradient(to bottom, #a91515 0%, #850707 72%, #650000 100%);
-  filter: drop-shadow(0 1px 1px rgba(80, 0, 0, 0.5));
-  animation: letter-drip var(--drip-duration, 3.8s) ease-in var(--drip-delay, 0.8s) infinite;
+  top: calc((var(--line-height) * 1em - 0.762em) / 2 + 0.527em - 0.02em);
+  width: 0.75em;
+  overflow: visible;
   pointer-events: none;
+  /* Pulses in step with the letters' message-glow so the blood glows like the word it comes from. */
+  animation: drip-glow 2.5s ease-in-out infinite alternate;
 }
 
-.blood-source:nth-child(2) {
-  --drip-length: 0.8em;
-  --drip-duration: 3.4s;
-  --drip-delay: 0.4s;
-}
-
-.blood-source:nth-child(5) {
-  --drip-length: 1.35em;
-  --drip-duration: 4.2s;
-  --drip-delay: 1.5s;
-  --drip-width: 0.13em;
-}
-
-.blood-source:nth-child(6) {
-  --drip-length: 0.65em;
-  --drip-duration: 3.1s;
-  --drip-delay: 1s;
-}
-
-.blood-source:nth-child(7) {
-  --drip-length: 1.05em;
-  --drip-duration: 4.5s;
-  --drip-delay: 2s;
-}
-
-@keyframes letter-drip {
-  0%, 12% {
-    opacity: 0;
-    transform: scaleY(0);
+@keyframes drip-glow {
+  from {
+    filter:
+      drop-shadow(0 0 5px #b3261e)
+      drop-shadow(0 0 15px rgba(179, 38, 30, 0.5));
   }
 
-  18% {
-    opacity: 1;
-    transform: scaleY(0.08);
+  to {
+    filter:
+      drop-shadow(0 0 10px #b3261e)
+      drop-shadow(0 0 25px rgba(179, 38, 30, 0.65));
   }
+}
 
-  62% {
-    opacity: 1;
-    transform: scaleY(1);
-  }
+/* The same red as the letters, so the blood reads as part of the word, not something laid over it. */
+.drip-stream {
+  fill: none;
+  stroke: var(--message-color);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
 
-  82%, 100% {
-    opacity: 0;
-    transform: scaleY(1);
-  }
+.drip-pool,
+.drip-bead {
+  fill: var(--message-color);
 }
 
 .backdrop.won .message {
@@ -182,10 +162,6 @@
       0 0 50px rgba(111, 174, 63, 0.7),
       0 0 75px rgba(111, 174, 63, 0.4);
   }
-}
-
-.backdrop.won .blood-source::after {
-  display: none;
 }
 
 .actions {
@@ -286,9 +262,13 @@
 @media (prefers-reduced-motion: reduce) {
   .backdrop,
   .panel,
-  .blood-source::after,
   .message {
     animation: none;
+  }
+
+  /* The drips are SMIL animations, which CSS cannot pause, so hide them. */
+  .drip {
+    display: none;
   }
 
   .btn,
