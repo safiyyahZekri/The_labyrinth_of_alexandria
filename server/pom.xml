@@ -51,13 +51,8 @@
 			<artifactId>spring-boot-starter-webmvc-test</artifactId>
 			<scope>test</scope>
 		</dependency>
-	
-		<dependency>
-			<groupId>org.junit.jupiter</groupId>
-			<artifactId>junit-jupiter</artifactId>
-			<version>5.11.4</version>
-			<scope>test</scope>
-		</dependency>
+		<!-- JUnit comes with the test starters above, at the version Spring Boot manages (JUnit 6).
+		     Do not add junit-jupiter with its own version: it mixes two JUnit versions on the test path. -->
 	</dependencies>
 
 
