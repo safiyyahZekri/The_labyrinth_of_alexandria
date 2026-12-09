@@ -1,0 +1,298 @@
+
+:host {
+  display: contents;
+}
+
+.backdrop {
+  --message-color: #b3261e;
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #000;
+  animation: fade-in 1.5s ease-out both;
+}
+
+.backdrop.won {
+  --message-color: #6fae3f;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.panel {
+  box-sizing: border-box;
+  width: min(96vw, 75rem);
+  min-height: 85vh;
+  padding: 3rem 2rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  align-items: center;
+  gap: 3rem;
+  text-align: center;
+  position: relative;
+  z-index: 1;
+  animation: pop-in 0.7s ease-out 0.4s both;
+}
+
+@keyframes pop-in {
+  from { opacity: 0; transform: scale(0.9); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.heading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2rem;
+  width: 100%;
+}
+
+.title {
+  margin: 0;
+  font-family: 'Dungeon', serif;
+  font-size: clamp(4rem, 9vw, 7rem);
+  font-weight: 400;
+  color: #fff;
+  letter-spacing: 0.08em;
+  text-shadow:
+    0 0 10px rgba(255,255,255,0.3),
+    0 0 30px rgba(255,255,255,0.15);
+}
+
+.message {
+  position: relative;
+  margin: 0;
+  padding: 0 1rem 3rem;
+  font-family: 'Dungeon', serif;
+  font-size: clamp(2.5rem, 6vw, 4.5rem);
+  line-height: 1.4;
+  letter-spacing: 0.12em;
+  color: var(--message-color);
+  animation: message-glow 2.5s ease-in-out infinite alternate;
+}
+
+@keyframes message-glow {
+  from {
+    text-shadow:
+      0 0 5px #b3261e,
+      0 0 15px #b3261e,
+      0 0 30px rgba(179, 38, 30, 0.5);
+  }
+
+  to {
+    text-shadow:
+      0 0 10px #b3261e,
+      0 0 25px #b3261e,
+      0 0 45px #b3261e,
+      0 0 70px rgba(179, 38, 30, 0.65);
+  }
+}
+
+.letter {
+  position: relative;
+  display: inline-block;
+}
+
+.blood-source::after {
+  content: '';
+  position: absolute;
+  left: 48%;
+  top: calc(100% - 0.12em);
+  width: 0.105em;
+  height: var(--drip-length, 1.1em);
+  opacity: 0;
+  transform: scaleY(0);
+  transform-origin: top center;
+  border-radius: 0 0 55% 55%;
+  background: linear-gradient(to bottom, #a91515 0%, #850707 72%, #650000 100%);
+  filter: drop-shadow(0 1px 1px rgba(80, 0, 0, 0.5));
+  animation: letter-drip var(--drip-duration, 3.8s) ease-in var(--drip-delay, 0.8s) infinite;
+  pointer-events: none;
+}
+
+.blood-source:nth-child(2) {
+  --drip-length: 0.8em;
+  --drip-duration: 3.4s;
+  --drip-delay: 0.4s;
+}
+
+.blood-source:nth-child(5) {
+  --drip-length: 1.35em;
+  --drip-duration: 4.2s;
+  --drip-delay: 1.5s;
+  --drip-width: 0.13em;
+}
+
+.blood-source:nth-child(6) {
+  --drip-length: 0.65em;
+  --drip-duration: 3.1s;
+  --drip-delay: 1s;
+}
+
+.blood-source:nth-child(7) {
+  --drip-length: 1.05em;
+  --drip-duration: 4.5s;
+  --drip-delay: 2s;
+}
+
+@keyframes letter-drip {
+  0%, 12% {
+    opacity: 0;
+    transform: scaleY(0);
+  }
+
+  18% {
+    opacity: 1;
+    transform: scaleY(0.08);
+  }
+
+  62% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+
+  82%, 100% {
+    opacity: 0;
+    transform: scaleY(1);
+  }
+}
+
+.backdrop.won .message {
+  padding-bottom: 0;
+  color: var(--message-color);
+  animation: win-glow 2.5s ease-in-out infinite alternate;
+}
+
+@keyframes win-glow {
+  from {
+    text-shadow:
+      0 0 5px #6fae3f,
+      0 0 15px #6fae3f,
+      0 0 30px rgba(111, 174, 63, 0.4);
+  }
+
+  to {
+    text-shadow:
+      0 0 10px #8bd34e,
+      0 0 25px #6fae3f,
+      0 0 50px rgba(111, 174, 63, 0.7),
+      0 0 75px rgba(111, 174, 63, 0.4);
+  }
+}
+
+.backdrop.won .blood-source::after {
+  display: none;
+}
+
+.actions {
+  display: flex;
+  gap: clamp(2rem, 8vw, 7rem);
+  justify-content: center;
+  align-items: center;
+}
+
+.btn {
+  padding: 0.8rem 2.5rem;
+  border: 2px solid #fff;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-family: 'Dungeon', serif;
+  font-size: clamp(2rem, 4vw, 3rem);
+  cursor: pointer;
+  transition:
+    color 0.2s,
+    border-color 0.2s,
+    text-shadow 0.2s,
+    box-shadow 0.2s,
+    transform 0.2s;
+}
+
+.btn:hover,
+.btn:focus-visible {
+  color: #f0a030;
+  border-color: #f0a030;
+  text-shadow: 0 0 0.75rem rgba(240, 160, 48, 0.8);
+  box-shadow: 0 0 1.25rem rgba(240, 160, 48, 0.45);
+  transform: translateY(-3px);
+  outline: none;
+}
+
+.btn:active {
+  transform: translateY(0);
+}
+
+.sound-toggle {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 1.5rem;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  padding: 0.65rem;
+  border: 2px solid #fff;
+  border-radius: 0;
+  background: #000;
+  color: #fff;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+}
+
+.sound-toggle svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sound-toggle:hover,
+.sound-toggle:focus-visible {
+  color: #f0a030;
+  border-color: #f0a030;
+  box-shadow: 0 0 1rem rgba(240, 160, 48, 0.4);
+  transform: translateY(-2px);
+  outline: none;
+}
+
+@media (max-width: 600px) {
+  .panel {
+    min-height: 90vh;
+    padding: 2rem 1rem;
+  }
+
+  .actions {
+    gap: 1.5rem;
+  }
+
+  .btn {
+    padding: 0.6rem 1rem;
+  }
+
+  .sound-toggle {
+    right: 0.75rem;
+    bottom: 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop,
+  .panel,
+  .blood-source::after,
+  .message {
+    animation: none;
+  }
+
+  .btn,
+  .sound-toggle {
+    transition: none;
+  }
+}
