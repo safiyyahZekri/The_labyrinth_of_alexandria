@@ -1,1 +1,46 @@
-<p>maze-board works!</p>
+<div
+  class="board"
+  role="img"
+  [attr.aria-label]="description()"
+  [style.--cols]="layout().width"
+  [style.--rows]="layout().height"
+>
+  @for (tile of cells(); track $index) {
+    <div
+      class="cell"
+      [attr.data-type]="tile.type"
+      [attr.data-fog]="tile.fog"
+      [style.--light]="tile.light"
+      [style.--floor]="tile.floor"
+      [style.--tile-col]="tile.overlay.col"
+      [style.--tile-row]="tile.overlay.row"
+    ></div>
+  }
+
+  @for (gem of shownGems(); track $index) {
+    <div
+      class="entity gem"
+      [class.remembered]="cells()[gem.y * layout().width + gem.x].fog === 'remembered'"
+      [attr.data-x]="gem.x"
+      [attr.data-y]="gem.y"
+      [style.--x]="gem.x"
+      [style.--y]="gem.y"
+    ></div>
+  }
+  @for (enemy of shownEnemies(); track $index) {
+    <div
+      class="entity enemy"
+      [attr.data-x]="enemy.x"
+      [attr.data-y]="enemy.y"
+      [style.--x]="enemy.x"
+      [style.--y]="enemy.y"
+    ></div>
+  }
+  <div
+    class="entity hero"
+    [attr.data-x]="hero().x"
+    [attr.data-y]="hero().y"
+    [style.--x]="hero().x"
+    [style.--y]="hero().y"
+  ></div>
+</div>
