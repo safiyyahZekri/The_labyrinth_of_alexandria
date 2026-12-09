@@ -23,6 +23,8 @@ const STARTED: GameState = {
   enemies: [],
   gems: [],
   events: [],
+  gemsCollected: 0,
+  elapsedMillis: 0,
 };
 
 describe('StartScreenComponent', () => {

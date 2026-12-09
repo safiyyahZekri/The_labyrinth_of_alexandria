@@ -33,6 +33,8 @@ const START: GameState = {
   enemies: [{ x: 2, y: 2 }],
   gems: [{ x: 1, y: 2 }],
   events: [],
+  gemsCollected: 0,
+  elapsedMillis: 0,
 };
 
 describe('GamePageComponent', () => {
