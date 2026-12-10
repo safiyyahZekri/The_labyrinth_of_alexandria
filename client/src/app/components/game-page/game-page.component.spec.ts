@@ -9,6 +9,7 @@ import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angul
 import { GameState } from '../../models/game-state';
 import { Hud } from '../../models/hud';
 import { MazeLayout } from '../../models/maze';
+import { FootstepService } from '../../services/footsteps.service';
 import { GamePageComponent } from './game-page.component';
 
 const LAYOUT: MazeLayout = {
@@ -157,6 +158,21 @@ describe('GamePageComponent', () => {
     await answerHud();
 
     expect(heroAt()).toBe('2,1');
+  });
+
+  it('hands the events of every answer to the footsteps', async () => {
+    const playFor = vi.spyOn(TestBed.inject(FootstepService), 'playFor');
+    await open();
+
+    pressKey('ArrowRight');
+    const events: GameState['events'] = [
+      { type: 'HeroMoved', turnNumber: 1, from: { x: 1, y: 1 }, to: { x: 2, y: 1 } },
+    ];
+    moveRequest().flush({ ...START, turn: 1, hero: { x: 2, y: 1 }, events });
+    await settle();
+    await answerHud();
+
+    expect(playFor).toHaveBeenCalledWith(events);
   });
 
   it('ignores further keys while a move is still being answered', async () => {

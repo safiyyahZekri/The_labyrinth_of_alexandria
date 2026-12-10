@@ -7,6 +7,7 @@ import { Direction } from '../../models/direction';
 import { GameState } from '../../models/game-state';
 import { Hud } from '../../models/hud';
 import { MazeLayout } from '../../models/maze';
+import { FootstepService } from '../../services/footsteps.service';
 import { GameService } from '../../services/game.service';
 import { EndOutcome, EndScreenComponent } from '../end-screen/end-screen.component';
 import { HudComponent } from '../hud/hud.component';
@@ -35,6 +36,7 @@ import { MazeBoardComponent } from '../maze-board/maze-board.component';
 })
 export class GamePageComponent {
   private readonly gameService = inject(GameService);
+  private readonly footsteps = inject(FootstepService);
   private readonly router = inject(Router);
   private readonly gameId = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
 
@@ -145,7 +147,8 @@ export class GamePageComponent {
 
   /**
    * Sends one request that changes the game, at most one at a time. On success the new state is
-   * shown and the HUD is refreshed; on failure the state stays and the player gets a notice.
+   * shown, a footstep plays if the hero simply walked, and the HUD is refreshed; on failure the
+   * state stays and the player gets a notice.
    */
   private send(request: Observable<GameState>, explain: (error: unknown) => string): void {
     if (this.moving()) {
@@ -155,6 +158,7 @@ export class GamePageComponent {
     request.subscribe({
       next: (state) => {
         this.state.set(state);
+        this.footsteps.playFor(state.events);
         this.notice.set(null);
         this.moving.set(false);
         this.refreshHud();
