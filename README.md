@@ -14,19 +14,30 @@ uses an Angular client in the browser.
 | `client/` | Angular 22 client |
 | `docs/uml/` | Use-case, class and sequence diagrams (draw.io) |
 
-## Running it (development)
+## Running it
 
-You need JDK 21 and Node.js 22.22+, 24.15+ or 26.
+You need JDK 21 (or newer) and Node.js 22.22+, 24.15+ or 26. From the repository root:
+
+```
+npm install        # installs the client's packages
+npm run build      # builds the Angular client and packs it with the server into server/target/labyrinth.jar
+npm start          # starts the game: open http://localhost:8080
+```
+
+The jar holds both the server and the client, so one process on port 8080 runs the whole game.
+`npm start` runs it from the `server/` folder, because that is where the server looks for
+`mazes/`. These commands work the same on Windows, macOS and Linux (`scripts/` picks `mvnw.cmd` or
+`./mvnw`). `npm run build` skips the tests; `npm test` runs the server and client tests.
+
+### Development (live reload)
 
 ```
 cd server && ./mvnw spring-boot:run            # terminal 1: API on http://localhost:8080
 cd client && npm install && npm start          # terminal 2: game on http://localhost:4200
 ```
 
-The server must be started from the `server/` folder, because that is where it looks for
-`mazes/`. In development the Angular dev server forwards every `/api/...` request to port 8080
+In development the Angular dev server forwards every `/api/...` request to port 8080
 (`client/proxy.conf.json`), so no CORS setup is needed.
-*(The final "build and run in at most 3 commands" setup is still to come in week 3.)*
 
 Tests: `cd server && ./mvnw test` (JUnit 6, the version Spring Boot manages) and `cd client && npx ng test --watch=false` (Vitest).
 
