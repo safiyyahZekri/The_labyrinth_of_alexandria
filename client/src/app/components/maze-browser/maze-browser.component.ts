@@ -66,6 +66,9 @@ export class MazeBrowserComponent {
   /** One card per maze, in the order the server lists them. */
   protected readonly cards = signal<readonly MazeCard[]>([]);
 
+  /** The mazes whose fog the player has lifted to preview the layout. */
+  private readonly revealed = signal<ReadonlySet<string>>(new Set());
+
   /** True while the maze list is being loaded. */
   protected readonly loading = signal(true);
 
@@ -138,6 +141,22 @@ export class MazeBrowserComponent {
         next: (layout) => this.update(mazeId, { layout }),
         error: (e: unknown) => this.update(mazeId, { error: describe(e, 'This maze could not be loaded.') }),
       });
+  }
+
+  /** True once the player has lifted the fog over this maze's picture. */
+  protected isRevealed(mazeId: string): boolean {
+    return this.revealed().has(mazeId);
+  }
+
+  /** Lifts the fog over a maze's picture, or brings it back. */
+  protected toggleReveal(mazeId: string): void {
+    this.revealed.update((ids) => {
+      const next = new Set(ids);
+      if (!next.delete(mazeId)) {
+        next.add(mazeId);
+      }
+      return next;
+    });
   }
 
   /** Opens the difficulty popup for a maze, with the keyboard focus on its first choice. */
