@@ -22,4 +22,16 @@ class EnemyTest {
         assertEquals(newEnemyPosition, enemy.getPosition());
     }
 
+    @Test
+    public void remembersItsStartAndCanGoBackThere(){
+        Enemy enemy = new Enemy(new Position(4, 2));
+
+        enemy.moveTo(new Position(5, 2));
+        enemy.moveTo(new Position(5, 3));
+
+        assertEquals(new Position(4, 2), enemy.getStartPosition());
+        enemy.returnToStart();
+        assertEquals(new Position(4, 2), enemy.getPosition());
+    }
+
 }

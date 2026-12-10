@@ -178,17 +178,9 @@ public class GameEngine {
             occupied.remove(currentEnemyPos);
 
             Position candidate = session.getStrategy().nextMove(enemy, hero.getPosition(), maze, random);
-            // Same rule as the strategies (Maze.isEnterableByEnemy): this check only guards
-            // against a strategy that proposes something illegal.
-            if (candidate != null
-                    && currentEnemyPos.manhattanDistance(candidate) <= 1
-                    && maze.isEnterableByEnemy(candidate, hero.getPosition())
-                    && !occupied.contains(candidate)) {
-                enemy.moveTo(candidate);
-                occupied.add(candidate);
-            } else {
-                occupied.add(currentEnemyPos);
-            }
+            Position target = EnemyStepRule.resolve(currentEnemyPos, candidate, hero.getPosition(), maze, occupied);
+            enemy.moveTo(target);
+            occupied.add(target);
         }
     }
 
@@ -243,7 +235,19 @@ public class GameEngine {
         Position entrance = maze.getEntrance();
         hero.moveTo(entrance);
         turnEvents.add(new HeroMoved(turn, beforeRespawn, entrance));
+        sendEnemiesHome();
         return false;
+    }
+
+    /**
+     * After a life is lost, every enemy goes back to its starting cell, so each life starts the
+     * chase afresh. Enemies cannot step onto the entrance and the hero must move every turn, so
+     * without this, enemies waiting next to the entrance would take every remaining life.
+     */
+    private void sendEnemiesHome() {
+        for (Enemy enemy : session.getEnemies()) {
+            enemy.returnToStart();
+        }
     }
 
     private void finalizeTurn(int turn, GameStatus resultingStatus, List<GameEvent> turnEvents) {

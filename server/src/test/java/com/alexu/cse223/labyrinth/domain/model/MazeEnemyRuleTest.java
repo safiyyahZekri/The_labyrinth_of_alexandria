@@ -57,10 +57,10 @@ class MazeEnemyRuleTest {
     }
 
     @Test
-    void aLoopholeMayOnlyBeEnteredWhenTheHeroStandsOnIt() {
+    void aLoopholeIsNeverEnteredEvenWhenTheHeroStandsOnIt() {
         assertFalse(MAZE.isEnterableByEnemy(LOOPHOLE, HERO_ELSEWHERE));
         assertFalse(MAZE.isEnterableByEnemy(LOOPHOLE, null));
-        assertTrue(MAZE.isEnterableByEnemy(LOOPHOLE, LOOPHOLE));
+        assertFalse(MAZE.isEnterableByEnemy(LOOPHOLE, LOOPHOLE));
     }
 
     @Test
@@ -72,8 +72,8 @@ class MazeEnemyRuleTest {
     void enemyNeighboursLeaveOutForbiddenCellsAndKeepTheFixedOrder() {
         // From (2,1): UP is a wall, DOWN a loophole, LEFT the entrance, RIGHT floor.
         assertEquals(List.of(new Position(3, 1)), MAZE.enemyNeighbours(FLOOR, HERO_ELSEWHERE));
-        // With the hero on the loophole, it is allowed and comes first (DOWN before RIGHT).
-        assertEquals(List.of(LOOPHOLE, new Position(3, 1)), MAZE.enemyNeighbours(FLOOR, LOOPHOLE));
+        // With the hero on the loophole, it is still left out: landing after a teleport is safe.
+        assertEquals(List.of(new Position(3, 1)), MAZE.enemyNeighbours(FLOOR, LOOPHOLE));
     }
 
     @Test

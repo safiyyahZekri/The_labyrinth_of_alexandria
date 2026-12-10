@@ -3,10 +3,12 @@ package com.alexu.cse223.labyrinth.domain.model;
 import java.util.Objects;
 
 /**
- * An enemy that occupies a position in the maze and can be moved.
+ * An enemy that occupies a position in the maze and can be moved. It remembers the cell it
+ * started on, so it can be sent back there when the hero loses a life.
  */
 public class Enemy {
 
+    private final Position start;
     private Position position;
 
     /**
@@ -16,7 +18,24 @@ public class Enemy {
      * @throws NullPointerException if {@code position} is {@code null}
      */
     public Enemy(Position position){
-        this.position = Objects.requireNonNull(position, "position");;
+        this.position = Objects.requireNonNull(position, "position");
+        this.start = position;
+    }
+
+    /**
+     * Returns the cell the enemy was created on.
+     *
+     * @return the starting position, never {@code null}
+     */
+    public Position getStartPosition(){
+        return start;
+    }
+
+    /**
+     * Sends the enemy back to the cell it was created on.
+     */
+    public void returnToStart(){
+        this.position = start;
     }
 
     /**

@@ -113,9 +113,11 @@ class ShortestPathChaseStrategyTest {
     }
 
     @Test
-    void stillHeadsForAHeroWhoStandsOnALoophole() {
-        // After teleporting, the hero stands on a loophole cell; the enemy keeps closing in.
-        assertEquals(new Position(4, 3), move(LOOPHOLE, new Position(5, 3), new Position(2, 3)));
+    void wandersWhileTheHeroStandsOnALoophole() {
+        // After teleporting, the hero stands on a loophole cell, which enemies may never enter,
+        // so the hero is out of reach for that turn and the enemy wanders, as at the entrance.
+        Position next = move(LOOPHOLE, new Position(5, 3), new Position(2, 3));
+        assertTrue(next.equals(new Position(4, 3)) || next.equals(new Position(6, 3)), "wandered to " + next);
     }
 
     @Test

@@ -56,6 +56,9 @@ public class GameSessionBuilder {
      */
     public static final int DEFAULT_SAFE_DISTANCE = 5;
 
+    /** How many sets of enemy start cells are drawn at most before a failing {@link StartCheck} is ignored. */
+    public static final int MAX_START_DRAWS = 20;
+
     private String id;
     private Maze maze;
     private String levelName;
@@ -67,6 +70,7 @@ public class GameSessionBuilder {
     private int enemyCount = DEFAULT_ENEMY_COUNT;
     private int safeDistance = DEFAULT_SAFE_DISTANCE;
     private Clock clock;
+    private StartCheck startCheck;
 
     /**
      * Creates a builder that will use the given factory to create enemies and gems.
@@ -211,6 +215,21 @@ public class GameSessionBuilder {
     }
 
     /**
+     * Adds a test that the enemies' start cells must pass. While it fails, the enemies' start
+     * cells are drawn again, up to {@link #MAX_START_DRAWS} times; after that the first draw is
+     * used, so a game always starts. Optional: without a check the first draw is always used.
+     * The draws come from the seed, so the same seed still gives the same game.
+     *
+     * @param check the test, such as {@link WinnableStartCheck}; must not be {@code null}
+     * @return this builder, for chaining
+     * @throws NullPointerException if {@code check} is {@code null}
+     */
+    public GameSessionBuilder startCheck(StartCheck check) {
+        this.startCheck = Objects.requireNonNull(check, "check");
+        return this;
+    }
+
+    /**
      * Assembles the session: an id (random unless set with {@link #id(String)}), the hero
      * standing on the entrance, the requested number of enemies and a random handful of initial
      * gems.
@@ -228,6 +247,9 @@ public class GameSessionBuilder {
      * with the enemies already placed, would block every route is skipped and another one is drawn.
      * Only if every remaining cell would block (a maze with a single route) is such a cell used,
      * so the game can still start. The same seed still gives the same placement.
+     *
+     * <p>If a {@link #startCheck(StartCheck) start check} is set, the start cells must also pass
+     * it; otherwise they are drawn again (see {@link #startCheck(StartCheck)}).
      *
      * @return a new, playable session
      * @throws IllegalStateException if the factory, the maze, the level name or the strategy
@@ -289,7 +311,32 @@ public class GameSessionBuilder {
             spawnCells = new ArrayList<>(freeCells); // small maze: no room for a safe zone
         }
 
+        List<Position> starts = drawStarts(new ArrayList<>(spawnCells), random);
+        if (startCheck != null && !startCheck.accepts(maze, starts)) {
+            List<Position> firstDraw = starts;
+            starts = null;
+            for (int draw = 2; draw <= MAX_START_DRAWS && starts == null; draw++) {
+                List<Position> again = drawStarts(new ArrayList<>(spawnCells), random);
+                if (startCheck.accepts(maze, again)) {
+                    starts = again;
+                }
+            }
+            if (starts == null) {
+                starts = firstDraw; // no draw passed: start the game anyway
+            }
+        }
+
         List<Enemy> enemies = new ArrayList<>(enemyCount);
+        for (Position spot : starts) {
+            freeCells.remove(spot); // so no gem is placed on an enemy
+            enemies.add(factory.createEnemy(spot));
+        }
+        return enemies;
+    }
+
+    /** One draw of enemy start cells, skipping cells that would block every route (see build()). */
+    private List<Position> drawStarts(List<Position> spawnCells, RandomSource random) {
+        List<Position> starts = new ArrayList<>(enemyCount);
         Set<Position> taken = new HashSet<>();
         List<Position> blocking = new ArrayList<>(); // drawn cells that would cut off every exit
         for (int i = 0; i < enemyCount; i++) {
@@ -306,10 +353,9 @@ public class GameSessionBuilder {
                 spot = blocking.remove(0); // every cell left would block: start the game anyway
             }
             taken.add(spot);
-            freeCells.remove(spot); // so no gem is placed on an enemy
-            enemies.add(factory.createEnemy(spot));
+            starts.add(spot);
         }
-        return enemies;
+        return starts;
     }
 
     /** True if, with enemies on the taken cells and on the candidate, the hero can still reach an exit. */

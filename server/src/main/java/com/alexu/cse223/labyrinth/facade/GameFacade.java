@@ -4,6 +4,7 @@ import com.alexu.cse223.labyrinth.facade.dto.MazeLayoutDto;
 import com.alexu.cse223.labyrinth.domain.creation.GameSessionBuilder;
 import com.alexu.cse223.labyrinth.domain.creation.InhabitantFactory;
 import com.alexu.cse223.labyrinth.domain.creation.MazeNotFoundException;
+import com.alexu.cse223.labyrinth.domain.creation.WinnableStartCheck;
 import com.alexu.cse223.labyrinth.domain.engine.GameEngine;
 import com.alexu.cse223.labyrinth.domain.engine.SeededRandomSource;
 import com.alexu.cse223.labyrinth.domain.events.EventLog;
@@ -279,6 +280,10 @@ public class GameFacade {
                 .clock(clock);
         if (id != null) {
             builder.id(id);
+        }
+        if (StrategyRegistry.HARD.equals(level)) {
+            // HARD enemies chase as fast as the hero moves, so only start where a perfect player can win
+            builder.startCheck(new WinnableStartCheck(strategy));
         }
         GameSession session = builder.build();
 
