@@ -133,6 +133,26 @@ describe('MazeBrowserComponent', () => {
     expect(card('sunken-library').querySelectorAll('app-maze-preview .cell').length).toBe(4);
   });
 
+  it('hides each layout under fog until the player clicks to preview it', async () => {
+    await loadAll();
+
+    const fog = () => card('catacomb-1').querySelector('.fog') as HTMLButtonElement;
+    expect(fog().classList).not.toContain('lifted');
+    expect(fog().textContent?.trim()).toBe('Preview');
+
+    fog().click();
+    await settle();
+    expect(fog().classList).toContain('lifted');
+    expect(fog().getAttribute('aria-pressed')).toBe('true');
+    expect(fog().textContent?.trim()).toBe('Hide');
+    // Only the clicked card is revealed.
+    expect(card('sunken-library').querySelector('.fog')?.classList).not.toContain('lifted');
+
+    fog().click();
+    await settle();
+    expect(fog().classList).not.toContain('lifted');
+  });
+
   it('shows a failed layout on its own card, with a retry, and keeps the others', async () => {
     await listMazes();
     http
