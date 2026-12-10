@@ -57,12 +57,45 @@
       @case ('menu') {
         <nav class="menu" aria-label="Main menu">
           <button type="button" class="menu-btn start-game" (click)="startGame()">Start Game</button>
+          <button type="button" class="menu-btn show-settings" (click)="show('settings')">Settings</button>
           <button type="button" class="menu-btn show-credits" (click)="show('credits')">Credits</button>
           <p class="playing-as">
             Playing as <strong>{{ savedName() }}</strong> ·
             <button type="button" class="change-name" (click)="changeName()">change</button>
           </p>
         </nav>
+      }
+
+      @case ('settings') {
+        <section
+          class="panel settings"
+          aria-labelledby="settings-title"
+          (keydown.escape)="show('menu', '.show-settings')"
+        >
+          <h2 id="settings-title">Settings</h2>
+          <p class="credits-note">Sounds</p>
+          <ul class="sound-list">
+            @for (option of soundOptions; track option.group) {
+              <li>
+                <button
+                  type="button"
+                  role="switch"
+                  class="sound-option"
+                  [attr.data-group]="option.group"
+                  [attr.aria-checked]="isOn(option.group)"
+                  (click)="toggleSound(option.group)"
+                >
+                  <span class="sound-text">
+                    <span class="sound-name">{{ option.name }}</span>
+                    <span class="sound-where">{{ option.where }}</span>
+                  </span>
+                  <span class="switch" aria-hidden="true">{{ isOn(option.group) ? 'On' : 'Off' }}</span>
+                </button>
+              </li>
+            }
+          </ul>
+          <button type="button" class="back" (click)="show('menu', '.show-settings')">Back</button>
+        </section>
       }
 
       @case ('credits') {

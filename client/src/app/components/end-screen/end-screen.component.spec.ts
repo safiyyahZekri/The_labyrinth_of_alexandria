@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { SOUND_KEYS, SoundSettingsService } from '../../services/sound-settings.service';
 import { EndOutcome, EndScreenComponent } from './end-screen.component';
 
 /** Stands in for the browser's Audio so tests never make real sound, and records what the component does with it. */
@@ -71,6 +72,7 @@ describe('EndScreenComponent', () => {
 
   afterEach(() => {
     (globalThis as { Audio: unknown }).Audio = originalAudio;
+    localStorage.removeItem(SOUND_KEYS.end); // the mute button remembers its choice
   });
 
   it('should create', async () => {
@@ -271,6 +273,26 @@ describe('EndScreenComponent', () => {
 
         expect(sound.playCalls).toBe(1);
       });
+    });
+
+    it('starts muted when the player turned end screen sounds off in the settings', async () => {
+      TestBed.inject(SoundSettingsService).set('end', false);
+      fixture.destroy(); // the one made before the choice: it has not opened yet
+      fixture = TestBed.createComponent(EndScreenComponent);
+      const el = await render('WON');
+
+      expect(audio().muted).toBe(true);
+      expect(soundToggle(el).getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('remembers muting as the end screen sound choice', async () => {
+      const el = await render('LOST');
+
+      soundToggle(el).click();
+      await fixture.whenStable();
+
+      expect(TestBed.inject(SoundSettingsService).end()).toBe(false);
+      expect(localStorage.getItem(SOUND_KEYS.end)).toBe('off');
     });
 
     it('mutes the sound and updates the toggle when clicked', async () => {

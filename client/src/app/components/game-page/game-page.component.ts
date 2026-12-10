@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map, switchMap } from 'rxjs';
 import { Observable } from 'rxjs';
@@ -7,8 +7,8 @@ import { Direction } from '../../models/direction';
 import { GameState } from '../../models/game-state';
 import { Hud } from '../../models/hud';
 import { MazeLayout } from '../../models/maze';
-import { FootstepService } from '../../services/footsteps.service';
 import { GameService } from '../../services/game.service';
+import { GameSoundsService } from '../../services/game-sounds.service';
 import { EndOutcome, EndScreenComponent } from '../end-screen/end-screen.component';
 import { HudComponent } from '../hud/hud.component';
 import { MazeBoardComponent } from '../maze-board/maze-board.component';
@@ -40,7 +40,7 @@ import { MazeBoardComponent } from '../maze-board/maze-board.component';
 })
 export class GamePageComponent {
   private readonly gameService = inject(GameService);
-  private readonly footsteps = inject(FootstepService);
+  private readonly sounds = inject(GameSoundsService);
   private readonly router = inject(Router);
   private readonly gameId = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
 
@@ -88,7 +88,19 @@ export class GamePageComponent {
         },
         error: (e: unknown) => this.loadError.set(describe(e, 'The game could not be loaded.')),
       });
-    inject(DestroyRef).onDestroy(() => this.pauseOnLeave());
+    // The dungeon ambience plays while the game is played or paused, not on the end screen.
+    effect(() => {
+      const status = this.state()?.status;
+      if (status === 'IN_PROGRESS' || status === 'PAUSED') {
+        this.sounds.playAmbience();
+      } else {
+        this.sounds.stopAmbience();
+      }
+    });
+    inject(DestroyRef).onDestroy(() => {
+      this.sounds.stopAmbience();
+      this.pauseOnLeave();
+    });
   }
 
   /** Sends a move to the server and shows the state that comes back. */
@@ -162,8 +174,8 @@ export class GamePageComponent {
 
   /**
    * Sends one request that changes the game, at most one at a time. On success the new state is
-   * shown, a footstep plays if the hero simply walked, and the HUD is refreshed; on failure the
-   * state stays and the player gets a notice.
+   * shown, the turn's sound plays (a footstep, a teleport or a fall into a well), and the HUD is
+   * refreshed; on failure the state stays and the player gets a notice.
    */
   private send(request: Observable<GameState>, explain: (error: unknown) => string): void {
     if (this.moving()) {
@@ -173,7 +185,7 @@ export class GamePageComponent {
     request.subscribe({
       next: (state) => {
         this.state.set(state);
-        this.footsteps.playFor(state.events);
+        this.sounds.playFor(state.events);
         this.notice.set(null);
         this.moving.set(false);
         this.refreshHud();

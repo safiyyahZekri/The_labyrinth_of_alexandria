@@ -9,7 +9,7 @@ import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angul
 import { GameState } from '../../models/game-state';
 import { Hud } from '../../models/hud';
 import { MazeLayout } from '../../models/maze';
-import { FootstepService } from '../../services/footsteps.service';
+import { GameSoundsService } from '../../services/game-sounds.service';
 import { GamePageComponent } from './game-page.component';
 
 const LAYOUT: MazeLayout = {
@@ -164,8 +164,8 @@ describe('GamePageComponent', () => {
     expect(heroAt()).toBe('2,1');
   });
 
-  it('hands the events of every answer to the footsteps', async () => {
-    const playFor = vi.spyOn(TestBed.inject(FootstepService), 'playFor');
+  it('hands the events of every answer to the game sounds', async () => {
+    const playFor = vi.spyOn(TestBed.inject(GameSoundsService), 'playFor');
     await open();
 
     pressKey('ArrowRight');

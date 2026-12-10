@@ -1,4 +1,5 @@
-import { Component, computed, input, OnDestroy, OnInit, output } from '@angular/core';
+import { Component, computed, inject, input, OnDestroy, OnInit, output } from '@angular/core';
+import { SoundSettingsService } from '../../services/sound-settings.service';
 
 /** How the game ended. */
 export type EndOutcome = 'WON' | 'LOST';
@@ -50,7 +51,10 @@ export class EndScreenComponent implements OnInit, OnDestroy {
   protected readonly message = computed(() => (this.outcome() === 'WON' ? 'You Won' : 'You Lost'));
   protected readonly restartLabel = computed(() => (this.outcome() === 'WON' ? 'Restart' : 'Try again'));
 
-  protected soundMuted = false;
+  private readonly settings = inject(SoundSettingsService);
+
+  /** Muted when the player turned end screen sounds off; the mute button changes that choice. */
+  protected soundMuted = !this.settings.end();
   private audio?: HTMLAudioElement;
 
   /** The drip hanging from the letter at this index, if any; only a loss drips blood. */
@@ -68,9 +72,10 @@ export class EndScreenComponent implements OnInit, OnDestroy {
     this.audio = undefined;
   }
 
-  /** Toggle the end-screen sound on or off. */
+  /** Toggle the end-screen sound on or off, and remember it as the player's end screen choice. */
   protected toggleSound(): void {
     this.soundMuted = !this.soundMuted;
+    this.settings.set('end', !this.soundMuted);
 
     if (!this.audio) {
       this.playOutcomeSound();

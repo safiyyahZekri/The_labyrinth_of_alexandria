@@ -11,12 +11,20 @@ import {
 import { Router } from '@angular/router';
 import { NAME_MAX_LENGTH, PlayerNameService } from '../../services/player-name.service';
 import { MenuMusicService } from '../../services/menu-music.service';
+import { SoundGroup, SoundSettingsService } from '../../services/sound-settings.service';
 import { SoundToggleComponent } from '../sound-toggle/sound-toggle.component';
 import { drawTitleCloud } from './title-cloud';
 import { Wanderers } from './wanderers';
 
 /** What the start screen shows under the title. */
-export type StartView = 'menu' | 'credits';
+export type StartView = 'menu' | 'settings' | 'credits';
+
+/** The sound switches of the settings panel, in the order shown. */
+export const SOUND_OPTIONS: readonly { group: SoundGroup; name: string; where: string }[] = [
+  { group: 'menu', name: 'Menu music', where: 'Start screen and maze browser' },
+  { group: 'game', name: 'Game sounds', where: 'Footsteps, teleports, wells and the dungeon' },
+  { group: 'end', name: 'End screen', where: 'Win and game-over sounds' },
+];
 
 /** The people shown on the credits panel. */
 export const CREDITS: readonly string[] = ['Adham Hamada', 'Jana Bialy', 'Safiyyah Zekri', 'Youssef Mohamed'];
@@ -24,7 +32,8 @@ export const CREDITS: readonly string[] = ['Adham Hamada', 'Jana Bialy', 'Safiyy
 /**
  * The first page: the game's title over a glimpse of a maze, with a menu. On the very first visit a
  * popup asks the player's name (saved by PlayerNameService for every page). "Start Game" opens the
- * maze browser (/mazes), where the player picks a maze and a difficulty; "Credits" shows the team.
+ * maze browser (/mazes), where the player picks a maze and a difficulty; "Settings" turns each
+ * group of sounds on or off (SoundSettingsService); "Credits" shows the team.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -41,8 +50,10 @@ export class StartScreenComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly music = inject(MenuMusicService);
+  private readonly sounds = inject(SoundSettingsService);
 
   protected readonly credits = CREDITS;
+  protected readonly soundOptions = SOUND_OPTIONS;
   protected readonly nameMaxLength = NAME_MAX_LENGTH;
 
   /** The name saved in the browser (shared with other pages); '' until the player has given one. */
@@ -92,14 +103,33 @@ export class StartScreenComponent {
   }
 
   /**
-   * Switches what is shown under the title, and moves keyboard focus into it (the credits' back
+   * Switches what is shown under the title, and moves keyboard focus into it (a panel's back
    * button, or the menu button the player came from) so keyboard players are not lost.
    */
   protected show(view: StartView, focus?: string): void {
     this.music.click();
     this.view.set(view);
-    const target = focus ?? (view === 'credits' ? '.back' : '.menu-btn');
+    const target = focus ?? (view === 'menu' ? '.menu-btn' : '.back');
     this.focusLater(target);
+  }
+
+  /** Whether a group of sounds is on. */
+  protected isOn(group: SoundGroup): boolean {
+    return this.sounds[group]();
+  }
+
+  /**
+   * Turns a group of sounds on or off. The menu music goes through MenuMusicService, so it also
+   * starts or stops playing right away.
+   */
+  protected toggleSound(group: SoundGroup): void {
+    const on = !this.isOn(group);
+    if (group === 'menu') {
+      this.music.setOn(on);
+    } else {
+      this.sounds.set(group, on);
+    }
+    this.music.click();
   }
 
   /** Moves keyboard focus to the element matching the selector once the page has been redrawn. */
