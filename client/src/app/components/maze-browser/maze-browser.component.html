@@ -24,6 +24,17 @@
           <div class="picture">
             @if (card.layout; as layout) {
               <app-maze-preview [layout]="layout" />
+              <!-- Fog hides the layout until the player clicks to preview it; a second click hides it again. -->
+              <button
+                type="button"
+                class="fog"
+                [class.lifted]="isRevealed(card.summary.id)"
+                [attr.aria-pressed]="isRevealed(card.summary.id)"
+                [attr.aria-label]="(isRevealed(card.summary.id) ? 'Hide ' : 'Preview ') + title(card.summary.id)"
+                (click)="toggleReveal(card.summary.id)"
+              >
+                <span class="fog-label">{{ isRevealed(card.summary.id) ? 'Hide' : 'Preview' }}</span>
+              </button>
             } @else if (card.error; as message) {
               <div class="picture-status">
                 <p class="error" role="alert">{{ message }}</p>
