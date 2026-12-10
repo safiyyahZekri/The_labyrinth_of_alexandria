@@ -13,7 +13,6 @@
   --gold: #ffd86b;
   --crimson: #d9433b;
   --turquoise: #3fd0c9;
-  --lapis: #4f7cff;
 }
 
 .hud {
@@ -25,6 +24,7 @@
   border: 4px solid var(--stone-light);
   box-shadow: 0 0 0 4px var(--void);
   font-variant-numeric: tabular-nums;
+  font-weight: bold;
 }
 
 /* ---------- Lives: a row of 5 hearts ---------- */
@@ -130,13 +130,18 @@
   font-size: 0.95rem;
 }
 
-/* The same lapis diamond as the gems on the board. */
+/*
+ * The same gem as on the board: its tile in the board's sprite atlas (8 x 6 tiles). The template
+ * passes the tile's column and row from GEM_TILE in maze-tiles.ts as --tile-col and --tile-row.
+ */
 .gem-icon {
-  width: 0.6rem;
-  height: 0.6rem;
-  background: var(--lapis);
-  transform: rotate(45deg);
-  box-shadow: inset 2px 2px 0 rgb(255 255 255 / 40%);
+  --size: 1.1rem;
+
+  width: var(--size);
+  height: var(--size);
+  background: url('/sprites/maze-tiles.png') calc(var(--tile-col) * var(--size) * -1)
+    calc(var(--tile-row) * var(--size) * -1) / calc(8 * var(--size)) calc(6 * var(--size)) no-repeat;
+  image-rendering: pixelated;
 }
 
 .badge {
@@ -215,7 +220,7 @@
 .icon {
   width: 32px;
   height: 32px;
-  background: url('/sprites/hud-icons.png') 0 0 / 96px 32px no-repeat;
+  background: url('/sprites/hud-icons.png') 0 0 / 128px 32px no-repeat;
   image-rendering: pixelated;
 }
 
@@ -225,6 +230,56 @@
 
 .restart .icon {
   background-position: -64px 0;
+}
+
+.quit .icon {
+  background-position: -96px 0;
+}
+
+.quit:hover {
+  border-color: var(--crimson);
+}
+
+/* "Quit this game?" in place of the status and the buttons. */
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.question {
+  color: var(--gold);
+}
+
+.choices {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.choice {
+  min-height: 40px;
+  padding: 0 0.8rem;
+  font: inherit;
+  color: var(--linen);
+  background: var(--void);
+  border: 2px solid var(--stone-light);
+  cursor: pointer;
+}
+
+.choice.yes:hover {
+  border-color: var(--crimson);
+}
+
+.choice.no:hover {
+  border-color: var(--gold);
+}
+
+.choice:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
 }
 
 /* ---------- Animations ---------- */

@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map, switchMap } from 'rxjs';
 import { Observable } from 'rxjs';
@@ -23,8 +23,12 @@ import { MazeBoardComponent } from '../maze-board/maze-board.component';
  * clicks, and the P key, into calls to the server.
  *
  * When the server says the game is WON or LOST, the end screen opens over everything. Its Restart
- * plays the same maze again (like the HUD's Restart); its Quit deletes the game on the server and
- * goes back to the start screen.
+ * plays the same maze again (like the HUD's Restart); its Quit, like the HUD's Quit, deletes the
+ * game on the server and goes back to the start screen.
+ *
+ * A player who leaves the page another way (the browser's Back button, for example) leaves the
+ * game on the server, so the page pauses it on the way out: its clock stops, and Forward comes
+ * back to a paused game that Resume continues.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -84,6 +88,7 @@ export class GamePageComponent {
         },
         error: (e: unknown) => this.loadError.set(describe(e, 'The game could not be loaded.')),
       });
+    inject(DestroyRef).onDestroy(() => this.pauseOnLeave());
   }
 
   /** Sends a move to the server and shows the state that comes back. */
@@ -92,6 +97,16 @@ export class GamePageComponent {
       return;
     }
     this.send(this.gameService.move(this.gameId, direction), moveNotice);
+  }
+
+  /**
+   * Leaving the page without Quit: pause a running game, so its clock stops while nobody plays.
+   * Nothing is shown any more, so a failure is ignored; the game is just left running.
+   */
+  private pauseOnLeave(): void {
+    if (!this.leaving && this.state()?.status === 'IN_PROGRESS') {
+      this.gameService.pause(this.gameId).subscribe({ error: () => undefined });
+    }
   }
 
   /** The HUD's Pause button: the server stops the game and its clock. */
@@ -114,8 +129,8 @@ export class GamePageComponent {
   }
 
   /**
-   * The end screen's Quit: the server forgets the game, and the player goes back to the start
-   * screen. If the delete fails (for example the server is down), the player still leaves: they
+   * Quit, from the end screen or the HUD: the server forgets the game, and the player goes back
+   * to the start screen. If the delete fails (for example the server is down), the player still leaves: they
    * asked to quit, and a game left on the server does no harm.
    */
   protected onQuit(): void {

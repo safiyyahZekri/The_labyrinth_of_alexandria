@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { GameEvent, GameStatus, Hud } from '../../models';
+import { GEM_TILE } from '../maze-board/maze-tiles';
 import { HudComponent, compassPoint, dangerFor, formatElapsed } from './hud.component';
 
 const BASE_HUD: Hud = {
@@ -58,6 +59,13 @@ describe('HudComponent', () => {
       expect(text(fixture, '.turn .value')).toBe('7');
       expect(text(fixture, '.gems .value')).toBe('2');
       expect(text(fixture, '.level .value')).toBe('MEDIUM');
+    });
+
+    it('shows the same gem tile as the board next to the gem count', () => {
+      const icon = root(createHud()).querySelector('.gems .gem-icon') as HTMLElement;
+
+      expect(icon.style.getPropertyValue('--tile-col')).toBe(String(GEM_TILE.col));
+      expect(icon.style.getPropertyValue('--tile-row')).toBe(String(GEM_TILE.row));
     });
 
     it('always draws 5 hearts: red for each life left, dark for each one lost', () => {
@@ -282,6 +290,39 @@ describe('HudComponent', () => {
         button(fixture, 'restart')!.click();
         expect(spy).toHaveBeenCalledTimes(1);
       }
+    });
+
+    it('asks before quitting, and quits only when the player confirms', () => {
+      for (const status of ['IN_PROGRESS', 'PAUSED', 'WON', 'LOST'] as const) {
+        const fixture = createHud({}, status);
+        const spy = vi.fn();
+        fixture.componentInstance.quitClicked.subscribe(spy);
+
+        button(fixture, 'quit')!.click();
+        fixture.detectChanges();
+        expect(text(fixture, '.question')).toBe('Quit this game?');
+        expect(spy).not.toHaveBeenCalled();
+
+        button(fixture, 'yes')!.click();
+        fixture.detectChanges();
+        expect(spy).toHaveBeenCalledTimes(1);
+        expect(root(fixture).querySelector('.confirm')).toBeNull();
+      }
+    });
+
+    it('goes back to the buttons when the player chooses to stay', () => {
+      const fixture = createHud({}, 'IN_PROGRESS');
+      const spy = vi.fn();
+      fixture.componentInstance.quitClicked.subscribe(spy);
+
+      button(fixture, 'quit')!.click();
+      fixture.detectChanges();
+      button(fixture, 'no')!.click();
+      fixture.detectChanges();
+
+      expect(spy).not.toHaveBeenCalled();
+      expect(root(fixture).querySelector('.confirm')).toBeNull();
+      expect(button(fixture, 'pause')).not.toBeNull();
     });
 
     it('does not change the status by itself when a button is clicked', () => {

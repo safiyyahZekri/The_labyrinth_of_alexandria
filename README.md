@@ -114,9 +114,13 @@ The specification leaves the following points open; this is what we decided and 
     or lost, and a restart sets it back to 0. The session gets its time from a `java.time.Clock`
     that is passed in, so tests use a clock they move by hand instead of sleeping.
 11. **Keys and leaving a game.** `P` pauses and resumes; Restart has no key on purpose, so one
-    wrong key press cannot throw a game away. Quit on the end screen deletes the game on the
-    server; if that delete fails (for example the server is down) the player still goes back to
-    the start screen, because they asked to leave and a game left on the server does no harm.
+    wrong key press cannot throw a game away. Quit, on the end screen or in the HUD, deletes the
+    game on the server; the HUD's Quit asks "Quit this game?" first, for the same reason. If the
+    delete fails (for example the server is down) the player still goes back to the start
+    screen, because they asked to leave and a game left on the server does no harm. Leaving the
+    game page any other way (the browser's Back button) pauses a running game, so its clock stops
+    and Forward comes back to it paused. Known limit: closing the tab leaves the game on the
+    server until it restarts; the server never removes games by itself.
 12. **HARD games start winnable.** Two HARD enemies are as fast as the hero, so some start cells
     leave no way to win at all, however well the player plays. Before a HARD game starts,
     `WinnableStartCheck` plays the game in advance: every position (hero cell + enemy cells),

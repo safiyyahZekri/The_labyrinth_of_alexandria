@@ -123,6 +123,10 @@ describe('GamePageComponent', () => {
     return http.expectOne('/api/games/game-7/move');
   }
 
+  function hudButton(name: string): HTMLButtonElement | null {
+    return host.querySelector<HTMLButtonElement>(`app-hud button.${name}`);
+  }
+
   it('shows a loading message until the game and its maze have arrived', async () => {
     await settle();
 
@@ -259,10 +263,6 @@ describe('GamePageComponent', () => {
     expect(host.querySelector('app-maze-board')).toBeNull();
   });
   describe('HUD', () => {
-    function hudButton(name: string): HTMLButtonElement | null {
-      return host.querySelector<HTMLButtonElement>(`app-hud button.${name}`);
-    }
-
     it('shows the HUD with the values from GET /hud once they arrive', async () => {
       await settle();
       http.expectOne('/api/games/game-7').flush(START);
@@ -479,6 +479,21 @@ describe('GamePageComponent', () => {
       expect(navigate).toHaveBeenCalledWith('/');
     });
 
+    it("quits from the HUD's Quit button once the player confirms", async () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      await open();
+
+      hudButton('quit')!.click();
+      await settle();
+      http.expectNone('/api/games/game-7');
+      hudButton('yes')!.click();
+      const request = http.expectOne('/api/games/game-7');
+      expect(request.request.method).toBe('DELETE');
+
+      request.flush(null, { status: 204, statusText: 'No Content' });
+      expect(navigate).toHaveBeenCalledWith('/');
+    });
+
     it('still goes back to the start screen when the delete fails, and sends it only once', async () => {
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
       await open({ ...START, status: 'LOST', lives: 0 });
@@ -490,6 +505,37 @@ describe('GamePageComponent', () => {
         .flush({ status: 500 }, { status: 500, statusText: 'Server Error' });
 
       expect(navigate).toHaveBeenCalledWith('/');
+    });
+  });
+
+  describe('leaving the page', () => {
+    it('pauses a running game when the player leaves without Quit (the Back button)', async () => {
+      await open();
+
+      fixture.destroy();
+
+      const request = http.expectOne('/api/games/game-7/pause');
+      expect(request.request.method).toBe('POST');
+      request.flush({ ...START, status: 'PAUSED' });
+    });
+
+    it('leaves a game that is already paused or over as it is', async () => {
+      await open({ ...START, status: 'PAUSED' });
+      fixture.destroy();
+      http.expectNone('/api/games/game-7/pause');
+    });
+
+    it('does not pause a game the player just quit', async () => {
+      vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      await open();
+      hudButton('quit')!.click();
+      await settle();
+      hudButton('yes')!.click();
+      http.expectOne('/api/games/game-7').flush(null, { status: 204, statusText: 'No Content' });
+
+      fixture.destroy();
+
+      http.expectNone('/api/games/game-7/pause');
     });
   });
 });
