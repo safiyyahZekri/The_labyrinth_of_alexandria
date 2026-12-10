@@ -44,7 +44,12 @@
         <span class="value">{{ hud().turn }}</span>
       </div>
       <div class="stat gems">
-        <span class="label"><span class="gem-icon" aria-hidden="true"></span>Gems</span>
+        <span class="label"><span
+          class="gem-icon"
+          aria-hidden="true"
+          [style.--tile-col]="gemTile.col"
+          [style.--tile-row]="gemTile.row"
+        ></span>Gems</span>
         <span class="value">{{ hud().gemsCollected }}</span>
       </div>
       <div class="stat position">
@@ -59,23 +64,36 @@
   </div>
 
   <div class="footer">
-    <div class="status" [class.paused]="isPaused()" [attr.data-status]="status()">
-      {{ statusLabel() }}
-    </div>
+    @if (confirmingQuit()) {
+      <div class="confirm" role="group" aria-label="Quit this game?">
+        <span class="question">Quit this game?</span>
+        <div class="choices">
+          <button type="button" class="choice yes" (click)="confirmQuit()">Quit</button>
+          <button type="button" class="choice no" (click)="cancelQuit()">Stay</button>
+        </div>
+      </div>
+    } @else {
+      <div class="status" [class.paused]="isPaused()" [attr.data-status]="status()">
+        {{ statusLabel() }}
+      </div>
 
-    <div class="actions">
-      @if (isRunning()) {
-        <button type="button" class="btn pause" aria-label="Pause" title="Pause (P)" (click)="pauseClicked.emit()">
+      <div class="actions">
+        @if (isRunning()) {
+          <button type="button" class="btn pause" aria-label="Pause" title="Pause (P)" (click)="pauseClicked.emit()">
+            <span class="icon" aria-hidden="true"></span>
+          </button>
+        } @else if (isPaused()) {
+          <button type="button" class="btn resume" aria-label="Resume" title="Resume (P)" (click)="resumeClicked.emit()">
+            <span class="icon" aria-hidden="true"></span>
+          </button>
+        }
+        <button type="button" class="btn restart" aria-label="Restart" title="Restart" (click)="restartClicked.emit()">
           <span class="icon" aria-hidden="true"></span>
         </button>
-      } @else if (isPaused()) {
-        <button type="button" class="btn resume" aria-label="Resume" title="Resume (P)" (click)="resumeClicked.emit()">
+        <button type="button" class="btn quit" aria-label="Quit" title="Quit the game" (click)="askQuit()">
           <span class="icon" aria-hidden="true"></span>
         </button>
-      }
-      <button type="button" class="btn restart" aria-label="Restart" title="Restart" (click)="restartClicked.emit()">
-        <span class="icon" aria-hidden="true"></span>
-      </button>
-    </div>
+      </div>
+    }
   </div>
 </section>

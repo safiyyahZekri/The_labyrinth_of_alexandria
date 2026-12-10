@@ -9,7 +9,7 @@ at 2x or more with image-rendering: pixelated, so they stay sharp):
     hud-compass-dial.png    32 x 32   gold frame, dark face, red north mark, light ticks E / S / W
     hud-compass-needle.png  32 x 32   needle pointing up, pivot in the centre of the canvas, so
                                       CSS can rotate it by the bearing around its middle
-    hud-icons.png           48 x 16   three icons: 0 pause, 1 resume (play), 2 restart
+    hud-icons.png           64 x 16   four icons: 0 pause, 1 resume (play), 2 restart, 3 quit
 
 The hearts and compass follow the design references the team chose (a row of red hearts that turn
 dark when a life is lost; a gold compass with a green needle). The art is drawn here as data, so changing a
@@ -203,6 +203,22 @@ def restart_icon():
     return img
 
 
+def quit_icon():
+    """A 2 px wide cross: 'leave the game'."""
+    img = Image.new("RGBA", (16, 16), CLEAR)
+    # One diagonal from the top left, 2 px wide, then the same mirrored left to right.
+    diagonal = {(x, y) for x in range(3, 13) for y in range(3, 13) if x - y in (0, 1)}
+    shape = diagonal | {(15 - x, y) for x, y in diagonal}
+    for x in range(16):
+        for y in range(16):
+            if (x, y) not in shape and any((x + dx, y + dy) in shape
+                                           for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                img.putpixel((x, y), PALETTE["k"])
+    for p in shape:
+        img.putpixel(p, PALETTE["l"])
+    return img
+
+
 def from_rows(rows):
     img = Image.new("RGBA", (16, 16), CLEAR)
     for y, row in enumerate(rows):
@@ -231,7 +247,7 @@ def main():
     strip([heart(False), heart(True)]).save(OUT / "hud-heart.png")
     compass_dial().save(OUT / "hud-compass-dial.png")
     compass_needle().save(OUT / "hud-compass-needle.png")
-    strip([from_rows(ICONS[0]), from_rows(ICONS[1]), restart_icon()]).save(OUT / "hud-icons.png")
+    strip([from_rows(ICONS[0]), from_rows(ICONS[1]), restart_icon(), quit_icon()]).save(OUT / "hud-icons.png")
     print("wrote", ", ".join(p.name for p in sorted(OUT.glob("hud-*.png"))))
 
 

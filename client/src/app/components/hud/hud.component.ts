@@ -10,6 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { GameEvent, GameStatus, Hud } from '../../models';
+import { GEM_TILE } from '../maze-board/maze-tiles';
 
 /** How often the on-screen clock is refreshed between two server updates. */
 const TICK_MILLIS = 250;
@@ -78,7 +79,8 @@ export function dangerFor(lives: number): Danger {
 
 /**
  * The heads-up display: a row of 5 hearts (one per life), a compass to the nearest
- * exit, time, turn, gems, position, level, the game status, and Pause / Resume / Restart icons.
+ * exit, time, turn, gems, position, level, the game status, and Pause / Resume / Restart / Quit
+ * icons. Quit asks "Quit this game?" first, so one slip of the mouse cannot throw a game away.
  *
  * It is a presentational ("dumb") component. It shows what the server reported and tells its
  * parent when a button is clicked (through outputs); the parent calls the server. It decides
@@ -108,6 +110,14 @@ export class HudComponent {
   readonly resumeClicked = output<void>();
   /** The player clicked Restart. */
   readonly restartClicked = output<void>();
+  /** The player clicked Quit and then confirmed it. */
+  readonly quitClicked = output<void>();
+
+  /** The gem's tile in the board's sprite atlas, so the HUD shows the same gem as the board. */
+  protected readonly gemTile = GEM_TILE;
+
+  /** True while the HUD asks "Quit this game?" in place of its buttons. */
+  protected readonly confirmingQuit = signal(false);
 
   /** Time shown on screen: the server's value on every update, ticking locally in between. */
   protected readonly displayedMillis = signal(0);
@@ -134,6 +144,22 @@ export class HudComponent {
   protected readonly lifeLostFlash = signal(false);
   /** True for a moment after a turn in which a gem was collected: the heart that lit up pops. */
   protected readonly gemPop = signal(false);
+
+  /** The Quit button: asks first. */
+  protected askQuit(): void {
+    this.confirmingQuit.set(true);
+  }
+
+  /** "Quit" in the question: tells the parent, which ends the game. */
+  protected confirmQuit(): void {
+    this.confirmingQuit.set(false);
+    this.quitClicked.emit();
+  }
+
+  /** "Stay" in the question: back to the buttons, nothing happens. */
+  protected cancelQuit(): void {
+    this.confirmingQuit.set(false);
+  }
 
   private flashTimer: ReturnType<typeof setTimeout> | undefined;
   private popTimer: ReturnType<typeof setTimeout> | undefined;
