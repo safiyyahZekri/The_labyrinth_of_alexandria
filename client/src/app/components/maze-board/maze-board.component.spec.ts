@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Direction } from '../../models/direction';
 import { MazeLayout } from '../../models/maze';
 import { MazeBoardComponent } from './maze-board.component';
+import { GEM_TILE } from './maze-tiles';
 
 /** A 4 x 3 maze: the entrance is at (1, 1) and the exit at (3, 1). */
 const LAYOUT: MazeLayout = {
@@ -98,6 +99,15 @@ describe('MazeBoardComponent', () => {
         { x: '3', y: '1' },
       ]);
       expect(entities('gem')).toEqual([{ x: '1', y: '2' }]);
+    });
+
+    it('draws each gem with the gem tile of the atlas', async () => {
+      fixture.componentRef.setInput('gems', [{ x: 1, y: 2 }]);
+      await settle();
+
+      const gem = fixture.nativeElement.querySelector('.gem') as HTMLElement;
+      expect(gem.style.getPropertyValue('--tile-col')).toBe(String(GEM_TILE.col));
+      expect(gem.style.getPropertyValue('--tile-row')).toBe(String(GEM_TILE.row));
     });
 
     it('removes a gem once it is no longer in the input', async () => {

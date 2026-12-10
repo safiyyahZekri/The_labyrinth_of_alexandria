@@ -32,7 +32,10 @@ const FLOOR = 0;
 const FLOOR_WORN = 1;
 const EMPTY: AtlasTile = { col: 7, row: 0 };
 
-const TILE_OF_TYPE: Readonly<Record<Exclude<CellType, 'WALL'>, AtlasTile>> = {
+/** The gem, drawn over the cell a gem lies on. */
+export const GEM_TILE: AtlasTile = { col: 6, row: 0 };
+
+const TILE_OF_TYPE:Readonly<Record<Exclude<CellType, 'WALL'>, AtlasTile>> = {
   FLOOR: EMPTY,
   WELL: { col: 2, row: 0 },
   LOOPHOLE: { col: 3, row: 0 },
