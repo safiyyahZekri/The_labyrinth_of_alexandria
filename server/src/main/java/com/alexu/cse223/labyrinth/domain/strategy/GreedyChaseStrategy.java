@@ -22,8 +22,8 @@ import java.util.Objects;
  * </ol>
  *
  * <p>Only neighbours the enemy may enter are considered (see
- * {@link Maze#isEnterableByEnemy(Position, Position)}): never a well or the entrance, and a
- * loophole only if the hero stands on it.
+ * {@link Maze#isEnterableByEnemy(Position, Position)}): never a well, a loophole or the
+ * entrance.
  *
  * <p><b>Determinism.</b> A chase step uses no randomness at all. Ties are broken by the fixed
  * neighbour order UP, DOWN, LEFT, RIGHT. Only the random-walk fallback consumes values from

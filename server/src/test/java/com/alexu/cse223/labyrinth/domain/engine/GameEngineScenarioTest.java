@@ -174,7 +174,7 @@ class GameEngineScenarioTest {
     }
 
     @Test
-    void enemyMayStepOntoTheLoopholeTheHeroJustTeleportedTo() {
+    void enemyCannotStepOntoTheLoopholeTheHeroJustTeleportedTo() {
         hero.moveTo(new Position(2, 3));
         Enemy enemy = enemyAt(5, 4);
         proposals.put(enemy, LOOPHOLE_B);
@@ -182,8 +182,10 @@ class GameEngineScenarioTest {
 
         engine.playTurn(Direction.RIGHT); // onto LOOPHOLE_A, teleported to LOOPHOLE_B
 
-        assertEquals(LOOPHOLE_B, enemy.getPosition());
-        assertEquals(2, hero.getLives());
+        // Landing after a teleport is safe: the enemy stays next to the loophole, no life is lost.
+        assertEquals(3, hero.getLives());
+        assertEquals(LOOPHOLE_B, hero.getPosition());
+        assertEquals(new Position(5, 4), enemy.getPosition());
     }
 
     @Test
@@ -230,7 +232,7 @@ class GameEngineScenarioTest {
 
         List<GameEvent> events = engine.playTurn(Direction.RIGHT);
 
-        assertEquals(new Position(5, 3), enemy.getPosition());
+        assertEquals(new Position(5, 4), enemy.getPosition(), "back on its start after the catch");
         assertEquals(2, hero.getLives());
         assertEquals(ENTRANCE, hero.getPosition());
         assertEquals(LifeLossCause.ENEMY, onlyEvent(events, LifeLost.class).getCause());

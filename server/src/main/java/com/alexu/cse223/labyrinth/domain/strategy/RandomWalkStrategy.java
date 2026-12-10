@@ -15,8 +15,8 @@ public class RandomWalkStrategy implements EnemyMovementStrategy {
 
     /**
      * Picks a uniformly random neighbour the enemy may enter, as defined by
-     * {@link Maze#isEnterableByEnemy(Position, Position)}: never a wall, well or the entrance,
-     * and a loophole only if the hero stands on it. If there is no such neighbour, the enemy's
+     * {@link Maze#isEnterableByEnemy(Position, Position)}: never a wall, well, loophole or the
+     * entrance. If there is no such neighbour, the enemy's
      * current position is returned (it stays put).
      *
      * <p>Consumes exactly one value from {@code random} ({@code nextInt(k)} where {@code k} is
