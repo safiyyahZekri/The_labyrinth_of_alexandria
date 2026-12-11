@@ -1,13 +1,17 @@
-<div class="backdrop" [class.won]="outcome() === 'WON'">
-  @if (outcome() === 'WON') {
-    <!-- The escape: the dungeon behind, the hero running out of it towards us. -->
-    <div class="scene" aria-hidden="true">
-      <div class="scene-box">
-        <!-- The storm breaks the moment the door slams: clouds roll over, lightning strikes. -->
+<div class="backdrop" [class.won]="outcome() === 'WON'" [class.lost]="outcome() === 'LOST'">
+  <!--
+    The escape, for both outcomes: the hero runs out of the dungeon towards us. A win ends in a
+    celebration; a loss in magic seizing him just as he thinks he made it.
+    .world is the whole 640-pixel-wide picture; each outcome frames a different part of it.
+  -->
+  <div class="scene" aria-hidden="true">
+    <div class="scene-box">
+      <div #world class="world">
         <div class="blood-moon"></div>
         <div class="blood-moon-glow"></div>
-        <!-- The hall's eye watches the hero run, then glares when he wins. -->
+        <!-- The hall's eye watches the hero run, then glares. -->
         <div class="hall-eye"></div>
+        <!-- The storm breaks the moment the door slams: clouds roll over, lightning strikes. -->
         <div class="storm-dim"></div>
         <div class="hall-eye-glow"></div>
         <div class="clouds"></div>
@@ -24,9 +28,26 @@
         </div>
         <span class="dust left"></span>
         <span class="dust right"></span>
-        <div class="runner" [attr.data-phase]="phase()">
+        @if (outcome() === 'LOST') {
+          <!-- Pink magic pours out of the door, lifts him and carries him back; his torch falls. -->
+          <div class="magic-door"></div>
+          <svg #magic class="magic-beam" viewBox="0 0 640 270" preserveAspectRatio="none">
+            @for (strand of [0, 1, 2]; track strand) {
+              <g class="strand">
+                <path class="beam-glow" />
+                <path class="beam-core" />
+                <path class="beam-spark" />
+              </g>
+            }
+          </svg>
+          <div class="dropped-torch"></div>
+        }
+        <div #runner class="runner" [attr.data-phase]="phase()">
           <div class="hero-shadow"></div>
           <div class="hero-jump">
+            @if (outcome() === 'LOST') {
+              <div class="magic-aura"></div>
+            }
             <div class="hero-sprite"></div>
           </div>
           <span class="exclaim">!</span>
@@ -39,16 +60,16 @@
         <div class="flash b2"></div>
         <div class="flash b3"></div>
       </div>
-    </div>
-  }
-
-  <section class="panel" [class.revealed]="revealed()" role="dialog" aria-modal="true"
-    [attr.aria-labelledby]="outcome() === 'WON' ? 'end-message' : 'end-title'">
-    <header class="heading">
-      <!-- A win needs no "Game Over": the hero got out. -->
+      <div class="grab-flash"></div>
       @if (outcome() === 'LOST') {
-        <h1 id="end-title" class="title">Game Over</h1>
+        <!-- Once the door has shut on him the scene darkens under the text. -->
+        <div class="fade-black"></div>
       }
+    </div>
+  </div>
+
+  <section class="panel" [class.revealed]="revealed()" role="dialog" aria-modal="true" aria-labelledby="end-message">
+    <header class="heading">
       <p id="end-message" class="message">
         @for (char of message().split(''); track $index) {
           <span class="letter" [class.blood-source]="!!dripAt($index)"
@@ -97,20 +118,23 @@
       </p>
     </header>
 
-    @if (outcome() === 'WON') {
-      <div class="win-body">
-        <ul class="stats" aria-label="Your game">
-          @for (stat of stats(); track stat.label; let i = $index) {
-            <li class="stat" [class.shown]="i < cardsShown()" [attr.aria-label]="stat.label + ': ' + stat.value">
+    <div class="stats-body">
+      <ul class="stats" aria-label="Your game">
+        @for (stat of stats(); track stat.label; let i = $index) {
+          <li class="stat" [class.shown]="i < cardsShown()" [attr.aria-label]="stat.label + ': ' + stat.value">
+            <span class="stat-icon-box">
               <img class="stat-icon" [class.gem]="stat.label === 'Gems'" [src]="stat.icon" alt="" aria-hidden="true" />
-              <span class="stat-label" aria-hidden="true">{{ stat.label }}</span>
-              <span class="stat-value" aria-hidden="true">{{ counts()[i] }}</span>
-            </li>
-          }
-        </ul>
-
-      </div>
-    }
+              @if (stat.label === 'Gems' && outcome() === 'LOST') {
+                <!-- A drop of blood keeps falling from the gem's point. -->
+                <span class="gem-drop" aria-hidden="true"></span>
+              }
+            </span>
+            <span class="stat-label" aria-hidden="true">{{ stat.label }}</span>
+            <span class="stat-value" aria-hidden="true">{{ counts()[i] }}</span>
+          </li>
+        }
+      </ul>
+    </div>
 
     <div class="actions">
       <button type="button" class="btn" (click)="restart.emit()">{{ restartLabel() }}</button>

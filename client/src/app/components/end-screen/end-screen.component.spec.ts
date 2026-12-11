@@ -2,10 +2,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   COUNT_DURATION,
   COUNT_GAP,
+  COUNT_LEAD,
   COUNT_START_DELAY,
   EndOutcome,
   EndScreenComponent,
   HERO_TIMELINE,
+  LOST_REVEAL_AT,
+  LOST_TIMELINE,
   STOP_AT,
 } from './end-screen.component';
 
@@ -87,9 +90,10 @@ describe('EndScreenComponent', () => {
   });
 
   describe('text', () => {
-    it('shows the "Game Over" title on a loss', async () => {
+    it('has no "Game Over" title on a loss: "You Lost" says it', async () => {
       const el = await render('LOST');
-      expect(el.querySelector('.title')?.textContent?.trim()).toBe('Game Over');
+      expect(el.querySelector('.title')).toBeNull();
+      expect(el.textContent).not.toContain('Game Over');
     });
 
     it('has no "Game Over" title on a win', async () => {
@@ -170,13 +174,13 @@ describe('EndScreenComponent', () => {
   });
 
   describe('accessibility', () => {
-    it('is a modal dialog labelled by its title', async () => {
+    it('is a modal dialog labelled by "You Lost" on a loss', async () => {
       const el = await render('LOST');
       const dialog = el.querySelector('[role="dialog"]')!;
 
       expect(dialog.getAttribute('aria-modal')).toBe('true');
       const labelId = dialog.getAttribute('aria-labelledby')!;
-      expect(el.querySelector(`#${labelId}`)?.textContent?.trim()).toBe('Game Over');
+      expect(messageText(el.querySelector<HTMLElement>(`#${labelId}`)!.parentElement!)).toBe('You Lost');
     });
 
     it('is labelled by "You Won" on a win', async () => {
@@ -384,10 +388,54 @@ describe('EndScreenComponent', () => {
       expect(shown(el)).toBe(0);
     });
 
-    it('has no stats and no escape scene on a loss', async () => {
+    it('counts the same cards up on a loss, once the door has shut on him', async () => {
+      fixture.componentRef.setInput('turns', 12);
+      fixture.componentRef.setInput('gems', 3);
+      fixture.componentRef.setInput('timesDied', 2);
       const el = await render('LOST');
-      expect(el.querySelector('.stats')).toBeNull();
-      expect(el.querySelector('.scene')).toBeNull();
+      const labels = Array.from(el.querySelectorAll('.stat-label')).map((l) => l.textContent!.trim());
+      expect(labels).toEqual(['Turns', 'Gems', 'Times died']);
+      await advance(LOST_REVEAL_AT + COUNT_LEAD - 1);
+      expect(shown(el)).toBe(0);
+      await advance(1);
+      expect(shown(el)).toBe(1);
+      await advance(60_000);
+      expect(shown(el)).toBe(3);
+      expect(values(el)).toEqual(['12', '3', '2']);
+      expect(el.querySelector<HTMLImageElement>('.stat-icon.gem')!.getAttribute('src')).toBe('sprites/stat-gem-bloody.png');
+      expect(el.querySelector('.gem-drop')).not.toBeNull();
+    });
+
+    it('plays the escape on a loss too, ending with the hero taken back inside', async () => {
+      const el = await render('LOST');
+      const phase = () => el.querySelector('.runner')!.getAttribute('data-phase');
+      expect(el.querySelector('.magic-beam')).not.toBeNull();
+      expect(phase()).toBe('run');
+
+      let now = 0;
+      for (const [name, at] of LOST_TIMELINE.slice(1)) {
+        await advance(at - now - 1);
+        expect(phase()).not.toBe(name);
+        await advance(1);
+        expect(phase()).toBe(name);
+        now = at;
+      }
+      await advance(60_000);
+      expect(phase()).toBe('taken');
+    });
+
+    it('shows the loss text, stats and buttons only once the door has shut', async () => {
+      const el = await render('LOST');
+      const panel = el.querySelector('.panel')!;
+      await advance(LOST_REVEAL_AT - 1);
+      expect(panel.classList).not.toContain('revealed');
+      await advance(1);
+      expect(panel.classList).toContain('revealed');
+    });
+
+    it('has no magic on a win', async () => {
+      const el = await renderWin();
+      expect(el.querySelector('.magic-beam')).toBeNull();
     });
 
     it('plays the escape: run, look back, run on, rest, realise, then cheer for good', async () => {

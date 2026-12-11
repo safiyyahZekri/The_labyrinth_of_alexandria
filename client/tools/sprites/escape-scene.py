@@ -11,15 +11,19 @@ Writes public/backgrounds/escape-dungeon.png    (480x270, shown at any size with
        public/backgrounds/escape-clouds.png     (storm clouds, only over the sky, so they pass behind the hall)
        public/backgrounds/escape-bolts.png      (3 lightning bolts, stacked 480x270 layers, also behind the hall)
        public/sprites/stat-feet.png, stat-skull.png   (16x16 icons for the Turns and Times died stats)
+       public/sprites/stat-gem-bloody.png       (the board's gem.png smeared with blood, for the loss screen)
        public/sprites/escape-eye.png            (7 frames of the hall's eye, 19x19 at 371,57: watching, then mad)
        public/sprites/escape-blood-moon.png     (the moon turned red, 31x31, laid over the moon at 213,21)
        public/sprites/hero-escape.png           (4x4 frames of 32x32, see ROWS below)
+       public/sprites/hero-escape-lost.png      (the same, disheveled; row 3 is relief and being grabbed)
+       public/sprites/escape-torch.png          (the torch he drops when the magic seizes him)
 
 Every frame is built from the original hero so the face, sweater and torch stay the same; only the
 legs, arms, head and mouth change per pose. The seed is fixed, so running it again gives the same art.
 """
 
 import math
+import re
 import random
 from pathlib import Path
 
@@ -29,6 +33,8 @@ HERE = Path(__file__).resolve().parent
 CLIENT = HERE.parent.parent
 HERO_IN = CLIENT / "public" / "sprites" / "hero.png"
 HERO_OUT = CLIENT / "public" / "sprites" / "hero-escape.png"
+HERO_LOST_OUT = CLIENT / "public" / "sprites" / "hero-escape-lost.png"
+TORCH_OUT = CLIENT / "public" / "sprites" / "escape-torch.png"
 BG_OUT = CLIENT / "public" / "backgrounds" / "escape-dungeon.png"
 DOOR_OUT = CLIENT / "public" / "sprites" / "escape-steel-door.png"
 FIRE_OUT = CLIENT / "public" / "sprites" / "escape-fire.png"
@@ -36,6 +42,8 @@ CLOUDS_OUT = CLIENT / "public" / "backgrounds" / "escape-clouds.png"
 BOLTS_OUT = CLIENT / "public" / "backgrounds" / "escape-bolts.png"
 FEET_OUT = CLIENT / "public" / "sprites" / "stat-feet.png"
 SKULL_OUT = CLIENT / "public" / "sprites" / "stat-skull.png"
+GEM_IN = CLIENT / "public" / "sprites" / "gem.png"
+GEM_BLOODY_OUT = CLIENT / "public" / "sprites" / "stat-gem-bloody.png"
 RED_MOON_OUT = CLIENT / "public" / "sprites" / "escape-blood-moon.png"
 EYE_OUT = CLIENT / "public" / "sprites" / "escape-eye.png"
 
@@ -357,9 +365,135 @@ def build_hero():
     sheet.save(HERO_OUT)
 
 
+# ---------------------------------------------------------------- the loss: disheveled hero
+
+HAIRS = {HAIR_D, HAIR, HAIR_L, hexc("2f190e"), hexc("381b0d"), hexc("552b17"), hexc("6a3921"), hexc("775b39")}
+SWEATER = {SW_O, SW_D, SW, SW_L, hexc("0f0f7e"), hexc("121295"), hexc("5e5595"), hexc("10104c"), hexc("817595")}
+PANTS = {P, P_S, P_E, hexc("000000"), hexc("262626")}
+SKINS = {SKIN, SKIN_S, SKIN_D, hexc("f2d8c9"), hexc("f6dcb9")}
+
+
+# A few real tears in the sweater: a dark edge with skin showing through.
+RIPS = {
+    (8, 16): SW_O, (9, 17): SKIN_S, (9, 18): SW_O,          # left sleeve
+    (13, 14): SW_O, (14, 15): SKIN_S, (15, 15): SKIN_S, (16, 16): SW_O,   # across the chest
+    (17, 19): SW_O, (18, 19): SKIN_D, (18, 20): SW_O,       # low on the right
+    (23, 15): SW_O, (24, 16): SKIN_S,                       # torch arm
+}
+
+
+def dishevel(frame):
+    """
+    Roughs up one frame of hero.png: hair sticking up, holes and a ripped hem in the sweater,
+    a torn knee, dust on the clothes and dirt on the face. Done to the source frames, so every
+    pose built from them is roughed up the same way.
+    """
+    img = frame.copy()
+    src = frame.load()
+    out = img.load()
+    for y in range(T):
+        for x in range(T):
+            p = src[x, y]
+            if not p[3]:
+                continue
+            k = hash((x * 7, y * 13)) % 29
+            if p in HAIRS and y > 0 and not src[x, y - 1][3] and x % 3 == 1:
+                out[x, y - 1] = HAIR  # tufts sticking up
+                if x % 6 == 1 and y > 1:
+                    out[x, y - 2] = HAIR_D
+            elif p in SWEATER:
+                if (x, y) in RIPS:
+                    out[x, y] = RIPS[(x, y)]
+                elif k in (3, 4):
+                    out[x, y] = hexc("23224a")  # dust
+                below = src[x, y + 1] if y + 1 < T else CLEAR
+                if below in PANTS and x % 3 == 0:
+                    out[x, y + 1] = SW_D  # ragged hem hanging down
+            elif p in PANTS and 26 <= y <= 28 and x in (12, 13, 19):
+                out[x, y] = SKIN_S  # torn knee
+            elif p in PANTS and k in (6, 7):
+                out[x, y] = hexc("4a4038")  # mud
+            elif p in SKINS and k in (8, 9):
+                out[x, y] = hexc("9c7a66")  # dirt
+    # A scratch on the cheek.
+    for x, y in ((18, 8), (19, 9)):
+        if src[x, y][3]:
+            out[x, y] = hexc("b0443c")
+    return img
+
+
+def relief_frame(src):
+    """Standing, catching his breath with a tired, relieved smile: he thinks he made it."""
+    img = stand_frame(src)
+    for x in (13, 14, 17, 18):
+        put(img, x, 6, SKIN_S)
+        put(img, x, 7, EYE)
+    for x in (15, 16):
+        put(img, x, 8, SKIN)
+        put(img, x, 9, SKIN)
+    smile(img)
+    return img
+
+
+def grabbed_frame(src, i):
+    """Seized by the magic: eyes wide, mouth open in a scream, arm flung up, body jerking, torch dropped."""
+    img = blank()
+    lean = (0, 1, -1)[i % 3]
+    leg(img, 11, 25, 31)
+    leg(img, 17, 25, 31)
+    # He has dropped the torch: the right arm without it.
+    upper_body(img, src, 0, head=False, right=False)
+    paste_region(img, src, (21, 13, 27, 20))
+    # The free arm flails up: an open hand, fingers spread.
+    hand_y = (6, 9, 7)[i % 3]
+    for yy in range(hand_y + 3, 15):
+        row(img, 5, yy, [SW_O, SW, SW_L, SW_D])
+    for yy in range(12, 17):
+        row(img, 8, yy, [SW_D, SW, SW])
+    row(img, 5, hand_y + 2, [SW_O, SW_O, SW_O, SW_O])
+    row(img, 5, hand_y + 1, [SKIN_S, SKIN, SKIN, SKIN_S])
+    row(img, 5, hand_y, [SKIN, None, SKIN, None])
+    put(img, 4, hand_y + 1, SKIN)
+    put(img, 9, hand_y, SKIN)
+    paste_region(img, src, HEAD, lean, 0)
+    # Terror: tiny pupils in wide eyes, a screaming mouth.
+    for x0 in (13, 17):
+        for xx in (x0, x0 + 1):
+            put(img, xx + lean, 6, EYE_W)
+            put(img, xx + lean, 7, EYE_W)
+        put(img, x0 + (1 if x0 == 13 else 0) + lean, 7, EYE)
+    for xx in (15, 16):
+        put(img, xx + lean, 8, MOUTH)
+        put(img, xx + lean, 9, MOUTH_IN)
+    put(img, 14 + lean, 9, MOUTH)
+    put(img, 17 + lean, 9, MOUTH)
+    return img
+
+
+
+def build_hero_lost():
+    strip = Image.open(HERO_IN).convert("RGBA")
+    flames = [dishevel(strip.crop((f * T, 0, f * T + T, T))) for f in range(6)]
+    sheet = Image.new("RGBA", (4 * T, ROWS * T), CLEAR)
+    frames = [
+        [run_frame(flames[i], i, False) for i in range(4)],
+        [run_frame(flames[(i + 2) % 6], i, True) for i in range(4)],
+        [crouch_frame(flames[0], 0), crouch_frame(flames[3], 1), stand_frame(flames[1]), stand_frame(flames[4])],
+        [relief_frame(flames[2])] + [grabbed_frame(flames[(i * 2) % 6], i) for i in range(3)],
+    ]
+    for r, frs in enumerate(frames):
+        for c, fr in enumerate(frs):
+            sheet.paste(fr, (c * T, r * T), fr)
+    sheet.save(HERO_LOST_OUT)
+
+
 # ---------------------------------------------------------------- background
 
-W, H = 480, 270
+# The picture is 640 wide: the win screen shows x 0-479 (VIEW_W), the loss screen x 140-619
+# (LOST_VIEW_X), centred on the hall. Everything left of 480 is drawn exactly as before.
+W, H = 640, 270
+VIEW_W = 480
+LOST_VIEW_X = 140
 HORIZON = 150
 
 # The hall stands on a rise at the right. Its door is at (DOOR_X, BASE); stairs run down to
@@ -430,8 +564,46 @@ def run_keyframes():
     return "\n".join(lines)
 
 
+def run_stops():
+    """The run-out keyframes as numbers, rounded exactly as printed: (percent, left %, top %, scale)."""
+    stops = []
+    for line in run_keyframes().splitlines():
+        nums = [float(v) for v in re.findall(r"-?\d+(?:\.\d+)?", line)]
+        stops.append(tuple(nums[:4]))
+    return stops
+
+
+def float_keyframes():
+    """
+    CSS keyframes for the magic carrying him back (float-path): the ground under him, from where
+    he stood to the door, slowly at first, then faster and faster until the door swallows him.
+    """
+    stops = run_stops()
+
+    def at_run(u):
+        for (p0, x0, y0, s0), (p1, x1, y1, s1) in zip(stops, stops[1:]):
+            if u * 100 <= p1:
+                f = (u * 100 - p0) / (p1 - p0) if p1 > p0 else 0
+                return x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, s0 + (s1 - s0) * f
+        return stops[-1][1:]
+
+    def brightness(u):
+        return 0.2 + 0.5 * u / 0.07 if u < 0.07 else 0.7 + 0.3 * (u - 0.07) / 0.06 if u < 0.13 else 1.0
+
+    lines = []
+    for k in range(0, 101, 4):
+        t = k / 100
+        progress = 0.6 * t ** 2.2 + 0.4 * (1 - math.cos(math.pi * t)) / 2
+        u = 1 - progress
+        x, y, sc = at_run(u)
+        b = brightness(u)
+        extra = f" filter: brightness({b:.2f});" if b < 1 else " filter: none;"
+        lines.append(f"  {k}% {{ left: {x:.2f}%; top: {y:.2f}%; scale: {sc:.3f};{extra} }}")
+    return "@keyframes float-path {\n" + "\n".join(lines) + "\n}"
+
 def build_background():
     rng = random.Random(1798)
+    more = random.Random(1799)  # for the part right of VIEW_W, so the win view stays as it was
     img = Image.new("RGBA", (W, H), SKY_TOP)
     px = img.load()
 
@@ -494,8 +666,11 @@ def build_background():
         for x in range(W):
             px[x, y] = c
     for _ in range(90):
-        x, y = rng.randrange(W), rng.randrange(HORIZON - 30)
+        x, y = rng.randrange(VIEW_W), rng.randrange(HORIZON - 30)
         px[x, y] = hexc("c9d0e6") if rng.random() < 0.3 else hexc("6d7396")
+    for _ in range(30):
+        x, y = more.randrange(VIEW_W, W), more.randrange(HORIZON - 30)
+        px[x, y] = hexc("c9d0e6") if more.random() < 0.3 else hexc("6d7396")
     mx, my, mr = 228, 36, 14
     for y in range(my - 30, my + 31):
         for x in range(mx - 30, mx + 31):
@@ -524,12 +699,12 @@ def build_background():
         t = (y - HORIZON) / (H - HORIZON)
         base = mix(hexc("100f17"), hexc("1c1b27"), t)
         for x in range(W):
-            r = rng.random()
+            r = rng.random() if x < VIEW_W else more.random()
             px[x, y] = shade(base, 1.3) if r < 0.05 else (hexc("1c2620") if r < 0.07 else base)
 
     # The rocky rise the hall stands on, sloping down to the left.
     for x in range(250, W):
-        top = BASE + max(0, (300 - x)) * 0.9 + 3 * math.sin(x / 5)
+        top = BASE + max(0, (300 - x)) * 0.9 + max(0, x - 590) * 0.9 + 3 * math.sin(x / 5)
         bottom = 178 + 6 * math.sin(x / 17)
         for y in range(int(top), int(bottom)):
             c = ROCK[hash((x // 9, y // 7, (x + y) // 13)) % len(ROCK)]
@@ -538,18 +713,21 @@ def build_background():
             px[x, y] = c
         if int(top) < H:
             px[x, int(top)] = ROCK_HI
-    for _ in range(26):  # boulders on the slope
-        bx, by, br = rng.randrange(255, W), rng.randrange(140, 180), rng.randrange(3, 8)
+    boulders = [(rng.randrange(255, VIEW_W), rng.randrange(140, 180), rng.randrange(3, 8)) for _ in range(26)]
+    boulders += [(more.randrange(VIEW_W, 630), more.randrange(140, 180), more.randrange(3, 8)) for _ in range(9)]
+    for bx, by, br in boulders:  # boulders on the slope
         for y in range(by - br, by + 1):
             for x in range(bx - br, bx + br + 1):
                 if (x - bx) ** 2 + ((y - by) * 1.4) ** 2 <= br * br and 0 <= x < W:
                     px[x, y] = ROCK_HI if y - (by - br) < 2 and x < bx else ROCK[(x + y) % 4]
 
     # ---- The hall: a gothic dungeon on the rise ----
-    # Wing running off the right edge.
-    bricks(456, 78, W, BASE, 9, 0.85)
-    for x in range(456, W, 7):
+    # A lower wing on the right, ending in a dark edge.
+    bricks(456, 78, 566, BASE, 9, 0.85)
+    for x in range(456, 566, 7):
         fill(x, 72, x + 4, 78, BRICK_HI)
+    outline = lambda x, y0, y1: [px.__setitem__((x, y), WALL_TOP) for y in range(y0, y1)]
+    outline(566, 72, BASE)
     # Middle block with a steep roof.
     bricks(336, 58, 424, BASE, 1)
     for y in range(26, 59):
@@ -653,6 +831,7 @@ def build_background():
     tree(468, 176, 18, math.pi / 2 - 0.2, 5, 3)
     tree(46, 160, 18, math.pi / 2 + 0.1, 6, 3)
     tree(160, 158, 10, math.pi / 2 - 0.2, 4, 2)
+    tree(612, 168, 17, math.pi / 2 + 0.12, 5, 3)
 
     # Warm light from the windows, door and lanterns.
     glow = Image.new("RGBA", (W, H), CLEAR)
@@ -916,6 +1095,49 @@ def build_icons():
     skull.save(SKULL_OUT)
 
 
+BLOOD_D, BLOOD, BLOOD_L, BLOOD_HI = hexc("4e0808"), hexc("8a1010"), hexc("b82020"), hexc("e0584a")
+
+
+def build_bloody_gem():
+    """
+    The gem with blood on it: a splash over the top left of the crown, streaks running down the
+    facets, and a drip hanging from the point (the loss screen lets a drop fall from there).
+    """
+    gem = Image.open(GEM_IN).convert("RGBA")
+    out = gem.copy()
+    w, h = gem.size
+    solid = lambda x, y: 0 <= x < w and 0 <= y < h and gem.getpixel((x, y))[3] > 0
+    top = {x: next((y for y in range(h) if solid(x, y)), None) for x in range(w)}
+    # The splash: an uneven blot on the crown.
+    for y in range(h):
+        for x in range(w):
+            if solid(x, y) and ((x - 10) / 6.5) ** 2 + ((y - 8) / 3.2) ** 2 <= 1 + 0.25 * math.sin(x * 2.1 + y):
+                out.putpixel((x, y), BLOOD_HI if (x, y) in ((8, 7), (9, 7), (12, 8)) else BLOOD if x > 6 else BLOOD_D)
+    # Streaks running down from the crown: (x, length).
+    for x, length in ((7, 7), (11, 12), (12, 9), (16, 5), (21, 8), (22, 4)):
+        if top[x] is None:
+            continue
+        for y in range(top[x], top[x] + length):
+            if solid(x, y):
+                out.putpixel((x, y), BLOOD_L if y == top[x] + length - 1 else BLOOD)
+                if solid(x - 1, y) and y < top[x] + length - 2:
+                    out.putpixel((x - 1, y), BLOOD_D)
+    # The point at the bottom: blood gathers there and hangs in a drip.
+    tip_y = max(y for x in range(w) for y in range(h) if solid(x, y))
+    tip_x = round(sum(x for x in range(w) if solid(x, tip_y)) / max(1, sum(1 for x in range(w) if solid(x, tip_y))))
+    for y in range(tip_y - 3, tip_y + 1):
+        for x in range(tip_x - 1, tip_x + 1):
+            if solid(x, y):
+                out.putpixel((x, y), BLOOD)
+    for y in range(tip_y + 1, min(h, tip_y + 3)):
+        out.putpixel((tip_x, y), BLOOD)
+    if tip_y + 4 < h:
+        for x, y in ((tip_x - 1, tip_y + 3), (tip_x, tip_y + 3), (tip_x - 1, tip_y + 4), (tip_x, tip_y + 4)):
+            out.putpixel((x, y), BLOOD_D if y == tip_y + 4 else BLOOD_L)
+    out.save(GEM_BLOODY_OUT)
+    return tip_x, tip_y
+
+
 def build_blood_moon():
     """
     The background's moon (centre 228,36, radius 14) redrawn in deep crimson, same light and craters,
@@ -987,6 +1209,8 @@ def build_eye():
 
 if __name__ == "__main__":
     build_hero()
+    build_hero_lost()
+    Image.open(HERO_IN).convert("RGBA").crop((22, 0, 32, 13)).save(TORCH_OUT)  # the torch he drops
     bg, sky_only = build_background()
     build_door()
     build_fire()
@@ -994,9 +1218,11 @@ if __name__ == "__main__":
     build_clouds(mask)
     build_bolts(mask)
     build_icons()
+    print("bloody gem drip at", build_bloody_gem())
     build_blood_moon()
     build_eye()
     print("wrote", HERO_OUT.relative_to(CLIENT), "and", BG_OUT.relative_to(CLIENT))
     print("@keyframes run-out (paste into end-screen.component.css):")
     print(run_keyframes())
+    print(float_keyframes())
     print("doorway clip-path:", opening_polygon())

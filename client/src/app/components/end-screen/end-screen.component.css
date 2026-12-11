@@ -51,17 +51,6 @@
   width: 100%;
 }
 
-.title {
-  margin: 0;
-  font-family: 'Dungeon', serif;
-  font-size: clamp(4rem, 9vw, 7rem);
-  font-weight: 400;
-  color: #fff;
-  letter-spacing: 0.08em;
-  text-shadow:
-    0 0 10px rgba(255,255,255,0.3),
-    0 0 30px rgba(255,255,255,0.15);
-}
 
 .message {
   position: relative;
@@ -101,12 +90,13 @@
 /*
  * A drip hangs from the bottom of its letter, so it must start on the font's baseline, not the bottom
  * of the letter box (line-height adds empty space below the glyphs).
- * Dungeon font metrics: ascent 540, descent 240 of 1024 units per em, so the glyphs fill 0.762em,
- * 0.527em of it above the baseline. The leftover line height is split evenly above and below.
+ * New Rocker's metrics (measured in the browser): ascent 0.946em, descent 0.283em, so the glyphs
+ * fill 1.229em, 0.946em of it above the baseline. The leftover line height is split evenly above
+ * and below.
  */
 .drip {
   position: absolute;
-  top: calc((var(--line-height) * 1em - 0.762em) / 2 + 0.527em - 0.02em);
+  top: calc((var(--line-height) * 1em - 1.229em) / 2 + 0.946em - 0.02em);
   width: 0.75em;
   overflow: visible;
   pointer-events: none;
@@ -164,9 +154,9 @@
   }
 }
 
-/* ---- Win screen: stat cards on the left, the celebrating hero on the right ---- */
+/* ---- Stat cards: on a win next to the celebrating hero, on a loss under "You Lost" ---- */
 
-.win-body {
+.stats-body {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -207,6 +197,11 @@
   transform: translateX(0);
 }
 
+.stat-icon-box {
+  position: relative;
+  display: flex;
+}
+
 /* Pixel icons (16x16 feet and skull, the board's 32x32 gem) shown big with crisp pixels. */
 .stat-icon {
   width: clamp(3rem, 5vw, 4.5rem);
@@ -223,6 +218,42 @@
 @keyframes gem-float {
   0%, 100% { transform: translateY(0); filter: drop-shadow(0 0.9rem 0.3rem rgba(0, 0, 0, 0.6)) drop-shadow(0 0 0.4rem rgba(60, 220, 120, 0.4)); }
   50% { transform: translateY(-0.7rem); filter: drop-shadow(0 1.6rem 0.5rem rgba(0, 0, 0, 0.35)) drop-shadow(0 0 0.8rem rgba(60, 220, 120, 0.7)); }
+}
+
+/*
+ * On a loss a drop of blood swells under the gem's point (pixel 16, 25 of 32) and falls. It
+ * starts where the point rests; the gem bobs above it.
+ */
+.gem-drop {
+  position: absolute;
+  left: 50%;
+  top: 92%;
+  width: 0.5rem;
+  height: 0.65rem;
+  margin-left: -0.25rem;
+  border-radius: 50% 50% 50% 50% / 35% 35% 65% 65%;
+  background: #a01414;
+  box-shadow: inset -0.1rem -0.1rem 0 #5c0a0a;
+  opacity: 0;
+  animation: gem-drop 1.6s ease-in infinite;
+}
+
+@keyframes gem-drop {
+  0% { opacity: 0; transform: translateY(0) scale(0.3); }
+  15% { opacity: 1; transform: translateY(0) scale(0.7); }
+  55% { opacity: 1; transform: translateY(0.15rem) scale(1, 1.15); }
+  90% { opacity: 1; transform: translateY(2.6rem) scale(0.8, 1.3); }
+  100% { opacity: 0; transform: translateY(3rem) scale(0.6, 1.4); }
+}
+
+/* On a loss the gem glints red, not green. */
+.backdrop.lost .stat.shown .stat-icon.gem {
+  animation-name: gem-float-blood;
+}
+
+@keyframes gem-float-blood {
+  0%, 100% { transform: translateY(0); filter: drop-shadow(0 0.9rem 0.3rem rgba(0, 0, 0, 0.6)) drop-shadow(0 0 0.4rem rgba(200, 30, 30, 0.4)); }
+  50% { transform: translateY(-0.7rem); filter: drop-shadow(0 1.6rem 0.5rem rgba(0, 0, 0, 0.35)) drop-shadow(0 0 0.8rem rgba(200, 30, 30, 0.7)); }
 }
 
 /* The words are for screen readers (each stat is labelled); on screen the icon says it. */
@@ -270,8 +301,25 @@
   height: max(100vh, 56.25vw);
   transform: translateX(-50%);
   container-type: size;
-  background: url('/backgrounds/escape-dungeon.png') center / 100% 100% no-repeat;
+}
+
+/*
+ * The whole picture is 640x270 pixels and the screen shows a 480-wide frame of it: x 0-479 on a
+ * win, x 140-619 on a loss, which centres the hall. Every overlay below is placed in % of this
+ * 640-wide world, so it moves with the picture.
+ */
+.world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 133.333%;
+  height: 100%;
+  background: url('/backgrounds/escape-dungeon.png') 0 0 / 100% 100% no-repeat;
   image-rendering: pixelated;
+}
+
+.backdrop.lost .world {
+  left: -29.167%;
 }
 
 /* Edges fall into darkness so the text stays readable. */
@@ -279,7 +327,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse at 62% 55%, transparent 45%, rgba(0, 0, 0, 0.65) 100%);
+  background: radial-gradient(ellipse at var(--focus-x, 62%) 55%, transparent 45%, rgba(0, 0, 0, 0.65) 100%);
   pointer-events: none;
 }
 
@@ -296,8 +344,8 @@
   animation: torch-glow 0.9s ease-in-out infinite alternate;
 }
 
-.torch-glow.left { left: 72.9%; }
-.torch-glow.right { left: 82.5%; animation-delay: 0.35s; }
+.torch-glow.left { left: 54.675%; }
+.torch-glow.right { left: 61.875%; animation-delay: 0.35s; }
 
 @keyframes torch-glow {
   from { opacity: 0.6; scale: 0.94; }
@@ -334,16 +382,16 @@
 }
 
 .blood-moon {
-  left: 44.375%;
+  left: 33.281%;
   top: 7.778%;
-  width: 6.458%;
+  width: 4.844%;
   height: 11.481%;
   background: url('/sprites/escape-blood-moon.png') 0 0 / 100% 100% no-repeat;
   image-rendering: pixelated;
 }
 
 .blood-moon-glow {
-  left: 47.5%;
+  left: 35.625%;
   top: 13.33%;
   width: 18cqh;
   height: 18cqh;
@@ -430,9 +478,9 @@
  */
 .hall-eye {
   position: absolute;
-  left: 77.292%;
+  left: 57.969%;
   top: 21.111%;
-  width: 3.958%;
+  width: 2.969%;
   height: 7.037%;
   background: url('/sprites/escape-eye.png') 0 0 / 700% 100% no-repeat;
   image-rendering: pixelated;
@@ -458,7 +506,7 @@
 
 .hall-eye-glow {
   position: absolute;
-  left: 79.167%;
+  left: 59.375%;
   top: 24.444%;
   width: 14cqh;
   height: 14cqh;
@@ -482,9 +530,9 @@
  */
 .doorway {
   position: absolute;
-  left: 77.083%;
+  left: 57.812%;
   top: 31.85%;
-  width: 4.375%;
+  width: 3.281%;
   height: 15.56%;
   overflow: hidden;
   clip-path: polygon(47.6% 0%, 19% 14.3%, 9.5% 19%, 0% 26.2%, 0% 100%, 100% 100%, 100% 26.2%, 90.5% 19%, 81% 14.3%, 52.4% 0%);
@@ -524,7 +572,7 @@
 
 .door-glow {
   position: absolute;
-  left: 79.2%;
+  left: 59.4%;
   top: 41%;
   width: 22cqh;
   height: 22cqh;
@@ -569,8 +617,8 @@
   animation: dust-left 0.9s ease-out 1.82s both;
 }
 
-.dust.left { left: 76.5%; }
-.dust.right { left: 80.5%; animation-name: dust-right; }
+.dust.left { left: 57.375%; }
+.dust.right { left: 60.375%; animation-name: dust-right; }
 
 @keyframes dust-left {
   0% { opacity: 0.9; transform: translate(0, 0) scale(0.5); }
@@ -590,7 +638,7 @@
 .runner {
   --size: 30cqh;
   position: absolute;
-  left: 60.2%;
+  left: 45.1%;
   top: 90%;
   width: var(--size);
   height: var(--size);
@@ -604,20 +652,20 @@
  * comes closer. Generated by tools/sprites/escape-scene.py (run_keyframes) to follow the path.
  */
 @keyframes run-out {
-  0% { left: 79.2%; top: 47.4%; scale: 0.30; filter: brightness(0.2); }
-  7% { left: 79.0%; top: 49.3%; scale: 0.33; filter: brightness(0.7); }
-  13% { left: 78.8%; top: 51.1%; scale: 0.36; filter: brightness(1); }
-  24% { left: 78.3%; top: 54.8%; scale: 0.42; }
-  34% { left: 77.9%; top: 58.5%; scale: 0.48; }
-  43% { left: 77.5%; top: 62.2%; scale: 0.54; }
-  50% { left: 79.5%; top: 65.2%; scale: 0.59; }
-  56% { left: 80.6%; top: 68.1%; scale: 0.64; }
-  64% { left: 79.1%; top: 72.6%; scale: 0.71; }
-  71% { left: 76.0%; top: 75.6%; scale: 0.76; }
-  78% { left: 71.8%; top: 78.5%; scale: 0.81; }
-  86% { left: 67.2%; top: 81.5%; scale: 0.86; }
-  92% { left: 63.3%; top: 84.4%; scale: 0.91; }
-  100% { left: 60.2%; top: 90%; scale: 1; }
+  0% { left: 59.4%; top: 47.4%; scale: 0.30; filter: brightness(0.2); }
+  7% { left: 59.2%; top: 49.3%; scale: 0.33; filter: brightness(0.7); }
+  13% { left: 59.1%; top: 51.1%; scale: 0.36; filter: brightness(1); }
+  24% { left: 58.8%; top: 54.8%; scale: 0.42; }
+  34% { left: 58.4%; top: 58.5%; scale: 0.48; }
+  43% { left: 58.1%; top: 62.2%; scale: 0.54; }
+  50% { left: 59.6%; top: 65.2%; scale: 0.59; }
+  56% { left: 60.4%; top: 68.1%; scale: 0.64; }
+  64% { left: 59.3%; top: 72.6%; scale: 0.71; }
+  71% { left: 57%; top: 75.6%; scale: 0.76; }
+  78% { left: 53.8%; top: 78.5%; scale: 0.81; }
+  86% { left: 50.4%; top: 81.5%; scale: 0.86; }
+  92% { left: 47.5%; top: 84.4%; scale: 0.91; }
+  100% { left: 45.1%; top: 90%; scale: 1; }
 }
 
 .hero-jump {
@@ -765,22 +813,358 @@
   75%, 100% { opacity: 0; transform: scale(0.4) rotate(90deg); }
 }
 
-/* ---- Win layout: over the scene, title top-left, cards on the left, buttons below them ---- */
 
-.backdrop.won {
+/*
+ * ---- The loss ----
+ * The same escape in the hall-centred frame, with the disheveled hero (hero-escape-lost.png:
+ * row 3 is relief, then three frames of struggling without the torch). He relaxes; pink magic
+ * from the door seizes him at 7.7s with a flash and a jolt, he drops his torch, and the eye,
+ * which only watched him, glares from then on.
+ */
+.backdrop.lost .scene-box {
+  --focus-x: 50%;
+  animation:
+    slam-shake 0.35s 1.82s,
+    grab-shake 0.6s 7.7s;
+}
+
+.backdrop.lost .hero-sprite {
+  background-image: url('/sprites/hero-escape-lost.png');
+}
+
+.runner[data-phase='relief'] .hero-sprite {
+  background-position: 0 100%;
+  animation: none;
+}
+
+/* Caught in the magic: struggling, glowing pink. */
+.runner[data-phase='grabbed'] .hero-sprite,
+.runner[data-phase='carried'] .hero-sprite {
+  background-position-y: 100%;
+  filter: drop-shadow(0 0 1cqh rgba(255, 80, 180, 0.95));
+  animation:
+    frames-grab 0.42s steps(3) infinite,
+    struggle 0.21s linear infinite;
+}
+
+@keyframes frames-grab {
+  from { background-position-x: 33.333%; }
+  to { background-position-x: 133.333%; }
+}
+
+@keyframes struggle {
+  0%, 100% { transform: translateX(0) rotate(0); }
+  25% { transform: translateX(-1.5%) rotate(-2deg); }
+  75% { transform: translateX(1.5%) rotate(2deg); }
+}
+
+/*
+ * The magic: twisting pink streams from the doorway to him, drawn by the component on every
+ * frame (drawMagic) so they follow him wherever the CSS has carried him. The SVG uses the
+ * picture's own pixels: 640 x 270.
+ */
+.magic-beam {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  visibility: hidden;
+  filter: drop-shadow(0 0 1.2cqh rgba(255, 60, 170, 0.9));
+}
+
+.magic-beam path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.magic-beam .beam-glow { stroke: rgba(240, 60, 160, 0.35); stroke-width: 5; }
+.magic-beam .beam-core { stroke: #ff5cc0; stroke-width: 1.6; }
+/* Sparks of light running along the stream towards the door. */
+.magic-beam .beam-spark {
+  stroke: #ffe6f4;
+  stroke-width: 0.8;
+  stroke-dasharray: 2 7;
+  animation: beam-flow 0.5s linear infinite;
+}
+
+@keyframes beam-flow {
+  to { stroke-dashoffset: -9; }
+}
+
+/* The doorway fills with pink light while the magic works, then it dies down. */
+.magic-door {
+  position: absolute;
+  left: 59.4%;
+  top: 40%;
+  width: 34cqh;
+  height: 34cqh;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgba(255, 130, 210, 0.85), rgba(230, 40, 150, 0.35) 35%, rgba(180, 20, 110, 0) 70%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  pointer-events: none;
+  animation:
+    magic-door 3.7s ease-in-out 7.1s forwards,
+    magic-pulse 0.5s ease-in-out 7.1s infinite alternate;
+}
+
+@keyframes magic-door {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  88% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes magic-pulse {
+  from { scale: 0.9; }
+  to { scale: 1.08; }
+}
+
+/* A pink glow around him, lifted with him. */
+.magic-aura {
+  position: absolute;
+  inset: -12% -4% 0;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(255, 120, 200, 0.55), rgba(230, 40, 150, 0.2) 45%, rgba(180, 20, 110, 0) 70%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.runner[data-phase='grabbed'] .magic-aura,
+.runner[data-phase='carried'] .magic-aura {
+  animation: aura 0.6s ease-in-out infinite alternate;
+}
+
+@keyframes aura {
+  from { opacity: 0.6; scale: 0.92; }
+  to { opacity: 1; scale: 1.06; }
+}
+
+/* Lifted off his feet: he rises, legs dangling, and hangs bobbing in the air. */
+.runner[data-phase='grabbed'] .hero-jump {
+  animation: levitate 0.7s cubic-bezier(0.3, 0, 0.3, 1) 0.15s forwards;
+}
+
+.runner[data-phase='carried'] .hero-jump {
+  translate: 0 -45%;
+  animation: hover 0.8s ease-in-out infinite alternate;
+}
+
+@keyframes levitate {
+  from { translate: 0 0; }
+  to { translate: 0 -45%; }
+}
+
+@keyframes hover {
+  from { translate: 0 -45%; }
+  to { translate: 0 -39%; }
+}
+
+/* On the ground under him, where he stood, the magic glows: it shows how high he has been lifted. */
+.runner[data-phase='grabbed'] .hero-shadow,
+.runner[data-phase='carried'] .hero-shadow {
+  left: 10%;
+  right: 10%;
+  height: 12%;
+  bottom: -5%;
+  background: radial-gradient(ellipse, rgba(255, 140, 210, 0.9), rgba(230, 50, 150, 0.45) 45%, rgba(180, 20, 110, 0) 72%);
+  filter: none;
+  mix-blend-mode: screen;
+  animation: aura 0.6s ease-in-out infinite alternate;
+}
+
+/* Pink sparks swirl round him. */
+.backdrop.lost .sparkle {
+  background: #ffc2e6;
+  box-shadow: 0 0 0.6rem #ff3fae;
+}
+
+.runner[data-phase='grabbed'] .sparkle,
+.runner[data-phase='carried'] .sparkle {
+  animation: sparkle 0.9s ease-out infinite;
+}
+
+/* The torch slips from his hand as the magic seizes him, and lies burning on the path. */
+.dropped-torch {
+  position: absolute;
+  left: 45.1%;
+  top: 90%;
+  width: 9.4cqh;
+  height: 12.2cqh;
+  margin: -12.2cqh 0 0 -4.7cqh;
+  background: url('/sprites/escape-torch.png') 0 0 / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 0 1.5cqh rgba(255, 170, 60, 0.8));
+  opacity: 0;
+  animation:
+    torch-fall 0.5s ease-in 7.7s forwards,
+    torch-glow 0.4s ease-in-out 8.2s infinite alternate;
+}
+
+@keyframes torch-fall {
+  from { opacity: 1; transform: translate(7cqh, -20cqh) rotate(0deg); }
+  to { opacity: 1; transform: translate(10cqh, 0) rotate(100deg); }
+}
+
+.grab-flash {
+  position: absolute;
+  inset: 0;
+  background: rgba(200, 30, 130, 0.45);
+  mix-blend-mode: multiply;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.backdrop.lost .grab-flash {
+  animation: grab-flash 1.2s ease-out 7.7s forwards;
+}
+
+@keyframes grab-flash {
+  0% { opacity: 1; }
+  100% { opacity: 0.35; }
+}
+
+@keyframes grab-shake {
+  0%, 100% { translate: 0 0; }
+  15% { translate: 0.6cqh 0.4cqh; }
+  35% { translate: -0.5cqh -0.3cqh; }
+  55% { translate: 0.35cqh 0.2cqh; }
+  75% { translate: -0.2cqh 0; }
+}
+
+/*
+ * Carried through the air back up the path: slowly at first, then faster and faster until the
+ * door swallows him. Generated by tools/sprites/escape-scene.py (float_keyframes); "left"/"top"
+ * are the ground under him, where his shadow is.
+ */
+@keyframes float-path {
+  0% { left: 45.10%; top: 90.00%; scale: 1.000; filter: none; }
+  4% { left: 45.12%; top: 89.77%; scale: 0.996; filter: none; }
+  8% { left: 45.19%; top: 89.05%; scale: 0.983; filter: none; }
+  12% { left: 45.52%; top: 88.28%; scale: 0.970; filter: none; }
+  16% { left: 46.03%; top: 87.27%; scale: 0.955; filter: none; }
+  20% { left: 46.70%; top: 85.97%; scale: 0.934; filter: none; }
+  24% { left: 47.51%; top: 84.39%; scale: 0.910; filter: none; }
+  28% { left: 48.90%; top: 83.00%; scale: 0.886; filter: none; }
+  32% { left: 50.47%; top: 81.43%; scale: 0.859; filter: none; }
+  36% { left: 52.02%; top: 80.07%; scale: 0.836; filter: none; }
+  40% { left: 53.72%; top: 78.57%; scale: 0.811; filter: none; }
+  44% { left: 55.68%; top: 76.80%; scale: 0.781; filter: none; }
+  48% { left: 57.55%; top: 74.88%; scale: 0.748; filter: none; }
+  52% { left: 59.13%; top: 72.82%; scale: 0.714; filter: none; }
+  56% { left: 59.92%; top: 70.07%; scale: 0.671; filter: none; }
+  60% { left: 60.18%; top: 67.29%; scale: 0.626; filter: none; }
+  64% { left: 59.39%; top: 64.77%; scale: 0.583; filter: none; }
+  68% { left: 58.23%; top: 62.46%; scale: 0.544; filter: none; }
+  72% { left: 58.26%; top: 60.20%; scale: 0.508; filter: none; }
+  76% { left: 58.46%; top: 57.99%; scale: 0.472; filter: none; }
+  80% { left: 58.68%; top: 55.95%; scale: 0.439; filter: none; }
+  84% { left: 58.87%; top: 53.99%; scale: 0.407; filter: none; }
+  88% { left: 59.02%; top: 52.15%; scale: 0.377; filter: none; }
+  92% { left: 59.14%; top: 50.41%; scale: 0.348; filter: brightness(0.88); }
+  96% { left: 59.25%; top: 48.84%; scale: 0.323; filter: brightness(0.58); }
+  100% { left: 59.40%; top: 47.40%; scale: 0.300; filter: brightness(0.20); }
+}
+
+.runner[data-phase='carried'] {
+  animation: float-path 2.2s linear forwards;
+}
+
+.runner[data-phase='taken'] {
+  visibility: hidden;
+}
+
+/* The camera follows him in: the picture zooms towards the door as he is carried up to it. */
+.backdrop.lost .world {
+  transform-origin: 59.4% 47.4%;
+  animation: camera-follow 1.9s ease-in 8.8s forwards;
+}
+
+@keyframes camera-follow {
+  to { transform: scale(1.45); }
+}
+
+/* The steel door lifts at 7.1s for the magic to pour out, and slams once he is inside. */
+.backdrop.lost .steel-door {
+  animation:
+    door-slam 0.45s 1.5s both,
+    door-lift 0.35s 7.1s forwards,
+    door-slam 0.45s 10.7s forwards;
+}
+
+@keyframes door-lift {
+  from { transform: translateY(0); }
+  to { transform: translateY(-100%); }
+}
+
+.backdrop.lost .scene-box {
+  animation:
+    slam-shake 0.35s 1.82s,
+    grab-shake 0.6s 7.7s,
+    slam-shake 0.35s 11.02s;
+}
+
+/* After the door slams the scene darkens a little, so the text over it reads clearly. */
+.fade-black {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  animation: fade-black 0.8s ease-in 11.2s forwards;
+}
+
+@keyframes fade-black {
+  to { opacity: 0.45; }
+}
+
+/* The eye only watches him escape; it glares once he is caught. */
+.backdrop.lost .hall-eye {
+  animation:
+    eye-follow-lost 4.4s forwards,
+    eye-mad 1.8s 7.7s infinite;
+}
+
+.backdrop.lost .hall-eye-glow {
+  animation-delay: 7.7s;
+}
+
+@keyframes eye-follow-lost {
+  0% { background-position-x: 0; animation-timing-function: step-end; }
+  45% { background-position-x: 16.667%; animation-timing-function: step-end; }
+  62% { background-position-x: 0; animation-timing-function: step-end; }
+  74% { background-position-x: 33.333%; animation-timing-function: step-end; }
+  100% { background-position-x: 50%; }
+}
+
+/*
+ * ---- Layout over the scene: title top-left under the clouds, the win's stats below it,
+ * buttons under them. Shared by both outcomes, both in the start screen's New Rocker. ----
+ */
+
+.backdrop.won,
+.backdrop.lost {
   place-items: stretch;
   animation-duration: 0.6s;
 }
 
-/* The win screen uses the start screen's and maze browser's font. */
-.backdrop.won .title,
+/* Both outcomes use the start screen's and maze browser's font. */
 .backdrop.won .message,
 .backdrop.won .stat,
-.backdrop.won .btn {
+.backdrop.won .btn,
+.backdrop.lost .message,
+.backdrop.lost .stat,
+.backdrop.lost .btn {
   font-family: 'New Rocker', serif;
 }
 
-.backdrop.won .panel {
+.backdrop.won .panel,
+.backdrop.lost .panel {
   /*
    * The text starts just under the storm clouds, whose underside sits 28% down the scene picture.
    * --scene-h and --scene-top repeat .scene-box's height and top, so this holds at any window shape.
@@ -800,18 +1184,22 @@
   transition: opacity 0.8s ease-out;
 }
 
-.backdrop.won .panel.revealed {
+.backdrop.won .panel.revealed,
+.backdrop.lost .panel.revealed {
   opacity: 1;
   pointer-events: auto;
 }
 
 /* The title and the stats share one column, the title centred over them. */
 .backdrop.won .heading,
-.backdrop.won .win-body {
+.backdrop.won .stats-body,
+.backdrop.lost .heading,
+.backdrop.lost .stats-body {
   width: min(36rem, 46vw);
 }
 
-.backdrop.won .heading {
+.backdrop.won .heading,
+.backdrop.lost .heading {
   align-items: center;
   gap: 0;
 }
@@ -823,15 +1211,49 @@
   white-space: nowrap;
 }
 
-.backdrop.won .win-body {
+.backdrop.won .stats-body,
+.backdrop.lost .stats-body {
   justify-content: center;
 }
 
-.backdrop.won .actions {
+/*
+ * On a loss the camera has zoomed in on the shut door: "You Lost", the stats and the buttons sit
+ * together in the middle of the screen, over the darkened door.
+ */
+.backdrop.lost .panel.panel {
+  padding: 4vh 5vw;
+  align-items: center;
+  justify-content: center;
+  gap: 3vh;
+  text-align: center;
+}
+
+.backdrop.lost .actions.actions {
+  margin: 2vh 0 0;
+}
+
+/* "You Lost" big over the door. */
+.backdrop.lost .message {
+  font-size: clamp(4.5rem, 10vw, 9rem);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+/* On a loss the numbers are blood red, like "You Lost". */
+.backdrop.lost .stat-value {
+  color: #e0463c;
+  text-shadow:
+    0 0 0.6rem rgba(179, 38, 30, 0.8),
+    0 0.15rem 0.3rem rgba(0, 0, 0, 0.9);
+}
+
+.backdrop.won .actions,
+.backdrop.lost .actions {
   margin-top: auto;
 }
 
-.backdrop.won .btn {
+.backdrop.won .btn,
+.backdrop.lost .btn {
   min-width: clamp(9rem, 14vw, 12rem);
   padding: 0.6rem 1.5rem;
   font-size: clamp(1.6rem, 2.8vw, 2.3rem);
@@ -839,7 +1261,8 @@
 }
 
 /* Centred under the stats in the same column, lifted off the bottom, the same width each. */
-.backdrop.won .actions {
+.backdrop.won .actions,
+.backdrop.lost .actions {
   width: min(36rem, 46vw);
   justify-content: center;
   gap: clamp(2.5rem, 5vw, 4.5rem);
@@ -962,8 +1385,9 @@
     transition: none;
   }
 
-  .stat.shown .stat-icon.gem {
-    animation: none;
+  .stat.shown .stat-icon.gem,
+  .gem-drop {
+    animation: none !important;
   }
 
   /* The hero stands at the end of the path, smiling with a thumbs up. */
@@ -987,6 +1411,24 @@
   .hall-eye,
   .hall-eye-glow {
     animation: none !important;
+  }
+
+  .grab-flash {
+    animation: none !important;
+  }
+
+  .magic-beam,
+  .magic-door {
+    display: none;
+  }
+
+  .fade-black {
+    animation: none !important;
+    opacity: 0.45;
+  }
+
+  .backdrop.lost .grab-flash {
+    opacity: 0.35;
   }
 
   /* Already glaring. */
