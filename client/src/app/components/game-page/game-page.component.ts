@@ -3,8 +3,10 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map, switchMap } from 'rxjs';
 import { Direction } from '../../models/direction';
+import { LifeLost } from '../../models/game-event';
 import { GameState } from '../../models/game-state';
 import { MazeLayout } from '../../models/maze';
+import { LifeLossCause } from '../../models/position';
 import { GameService } from '../../services/game.service';
 import { EndOutcome, EndScreenComponent } from '../end-screen/end-screen.component';
 import { MazeBoardComponent } from '../maze-board/maze-board.component';
@@ -48,6 +50,9 @@ export class GamePageComponent {
    */
   protected readonly timesDied = signal(0);
 
+  /** What took the hero's last life (a well or an enemy); the loss screen shows him dying that way. */
+  protected readonly lastDeath = signal<LifeLossCause>('ENEMY');
+
   /** Moves are accepted while the game runs and no earlier move is still being answered. */
   protected readonly canMove = computed(
     () => this.state()?.status === 'IN_PROGRESS' && !this.moving(),
@@ -84,8 +89,12 @@ export class GamePageComponent {
     this.moving.set(true);
     this.gameService.move(this.gameId, direction).subscribe({
       next: (state) => {
-        const livesLost = state.events.filter((event) => event.type === 'LifeLost').length;
-        this.timesDied.update((count) => count + livesLost);
+        const livesLost = state.events.filter((event): event is LifeLost => event.type === 'LifeLost');
+        this.timesDied.update((count) => count + livesLost.length);
+        const last = livesLost.at(-1);
+        if (last) {
+          this.lastDeath.set(last.cause);
+        }
         this.state.set(state);
         this.notice.set(null);
         this.moving.set(false);
@@ -102,6 +111,7 @@ export class GamePageComponent {
     this.gameService.restart(this.gameId).subscribe({
       next: (state) => {
         this.timesDied.set(0);
+        this.lastDeath.set('ENEMY');
         this.state.set(state);
         this.notice.set(null);
       },

@@ -24,6 +24,8 @@
         [turns]="game.turn"
         [gems]="game.gemsCollected"
         [timesDied]="timesDied()"
+        [timeMillis]="game.elapsedMillis"
+        [deathCause]="lastDeath()"
         (restart)="onRestart()"
         (quit)="onQuit()"
       />

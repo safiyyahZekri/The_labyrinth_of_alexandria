@@ -165,7 +165,7 @@
   flex-wrap: wrap;
 }
 
-/* Turns and gems side by side, times died centred under them. */
+/* Two rows of two: turns and gems, then times died and time. */
 .stats {
   display: grid;
   grid-template-columns: auto auto;
@@ -187,22 +187,23 @@
   transition: opacity 0.4s ease-out, transform 0.4s ease-out;
 }
 
-.stat:nth-child(3) {
-  grid-column: 1 / -1;
-  justify-self: center;
-}
-
 .stat.shown {
   opacity: 1;
   transform: translateX(0);
 }
 
+/* Every icon gets the same slot, so the numbers line up in their columns even where an icon is
+   smaller (the hourglass sits centred in its slot). */
 .stat-icon-box {
   position: relative;
   display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: clamp(3rem, 5vw, 4.5rem);
 }
 
-/* Pixel icons (16x16 feet and skull, the board's 32x32 gem) shown big with crisp pixels. */
+/* Pixel icons (16x16 feet, skull and hourglass, the board's 32x32 gem) shown big with crisp pixels. */
 .stat-icon {
   width: clamp(3rem, 5vw, 4.5rem);
   height: clamp(3rem, 5vw, 4.5rem);
@@ -289,6 +290,20 @@
   background: #0b0a12;
 }
 
+/* The win scene comes in out of the white light the maze opening ends on. */
+.light-fade {
+  position: absolute;
+  inset: 0;
+  background: #fff8e6;
+  opacity: 0;
+  pointer-events: none;
+  animation: light-fade 0.7s ease-out both;
+}
+
+@keyframes light-fade {
+  from { opacity: 1; }
+}
+
 /*
  * On a screen wider than 16:9 the picture is taller than the screen: 65% of the extra is cut from
  * the sky and 35% from the bottom, so both the spires and the spot where the hero stops stay in view.
@@ -304,9 +319,8 @@
 }
 
 /*
- * The whole picture is 640x270 pixels and the screen shows a 480-wide frame of it: x 0-479 on a
- * win, x 140-619 on a loss, which centres the hall. Every overlay below is placed in % of this
- * 640-wide world, so it moves with the picture.
+ * The whole picture is 640x270 pixels and the screen shows a 480-wide frame of it, x 0-479.
+ * Every overlay below is placed in % of this 640-wide world, so it moves with the picture.
  */
 .world {
   position: absolute;
@@ -316,10 +330,6 @@
   height: 100%;
   background: url('/backgrounds/escape-dungeon.png') 0 0 / 100% 100% no-repeat;
   image-rendering: pixelated;
-}
-
-.backdrop.lost .world {
-  left: -29.167%;
 }
 
 /* Edges fall into darkness so the text stays readable. */
@@ -815,334 +825,6 @@
 
 
 /*
- * ---- The loss ----
- * The same escape in the hall-centred frame, with the disheveled hero (hero-escape-lost.png:
- * row 3 is relief, then three frames of struggling without the torch). He relaxes; pink magic
- * from the door seizes him at 7.7s with a flash and a jolt, he drops his torch, and the eye,
- * which only watched him, glares from then on.
- */
-.backdrop.lost .scene-box {
-  --focus-x: 50%;
-  animation:
-    slam-shake 0.35s 1.82s,
-    grab-shake 0.6s 7.7s;
-}
-
-.backdrop.lost .hero-sprite {
-  background-image: url('/sprites/hero-escape-lost.png');
-}
-
-.runner[data-phase='relief'] .hero-sprite {
-  background-position: 0 100%;
-  animation: none;
-}
-
-/* Caught in the magic: struggling, glowing pink. */
-.runner[data-phase='grabbed'] .hero-sprite,
-.runner[data-phase='carried'] .hero-sprite {
-  background-position-y: 100%;
-  filter: drop-shadow(0 0 1cqh rgba(255, 80, 180, 0.95));
-  animation:
-    frames-grab 0.42s steps(3) infinite,
-    struggle 0.21s linear infinite;
-}
-
-@keyframes frames-grab {
-  from { background-position-x: 33.333%; }
-  to { background-position-x: 133.333%; }
-}
-
-@keyframes struggle {
-  0%, 100% { transform: translateX(0) rotate(0); }
-  25% { transform: translateX(-1.5%) rotate(-2deg); }
-  75% { transform: translateX(1.5%) rotate(2deg); }
-}
-
-/*
- * The magic: twisting pink streams from the doorway to him, drawn by the component on every
- * frame (drawMagic) so they follow him wherever the CSS has carried him. The SVG uses the
- * picture's own pixels: 640 x 270.
- */
-.magic-beam {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  pointer-events: none;
-  visibility: hidden;
-  filter: drop-shadow(0 0 1.2cqh rgba(255, 60, 170, 0.9));
-}
-
-.magic-beam path {
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.magic-beam .beam-glow { stroke: rgba(240, 60, 160, 0.35); stroke-width: 5; }
-.magic-beam .beam-core { stroke: #ff5cc0; stroke-width: 1.6; }
-/* Sparks of light running along the stream towards the door. */
-.magic-beam .beam-spark {
-  stroke: #ffe6f4;
-  stroke-width: 0.8;
-  stroke-dasharray: 2 7;
-  animation: beam-flow 0.5s linear infinite;
-}
-
-@keyframes beam-flow {
-  to { stroke-dashoffset: -9; }
-}
-
-/* The doorway fills with pink light while the magic works, then it dies down. */
-.magic-door {
-  position: absolute;
-  left: 59.4%;
-  top: 40%;
-  width: 34cqh;
-  height: 34cqh;
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
-  background: radial-gradient(circle, rgba(255, 130, 210, 0.85), rgba(230, 40, 150, 0.35) 35%, rgba(180, 20, 110, 0) 70%);
-  mix-blend-mode: screen;
-  opacity: 0;
-  pointer-events: none;
-  animation:
-    magic-door 3.7s ease-in-out 7.1s forwards,
-    magic-pulse 0.5s ease-in-out 7.1s infinite alternate;
-}
-
-@keyframes magic-door {
-  0% { opacity: 0; }
-  12% { opacity: 1; }
-  88% { opacity: 1; }
-  100% { opacity: 0; }
-}
-
-@keyframes magic-pulse {
-  from { scale: 0.9; }
-  to { scale: 1.08; }
-}
-
-/* A pink glow around him, lifted with him. */
-.magic-aura {
-  position: absolute;
-  inset: -12% -4% 0;
-  border-radius: 50%;
-  background: radial-gradient(ellipse, rgba(255, 120, 200, 0.55), rgba(230, 40, 150, 0.2) 45%, rgba(180, 20, 110, 0) 70%);
-  mix-blend-mode: screen;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.runner[data-phase='grabbed'] .magic-aura,
-.runner[data-phase='carried'] .magic-aura {
-  animation: aura 0.6s ease-in-out infinite alternate;
-}
-
-@keyframes aura {
-  from { opacity: 0.6; scale: 0.92; }
-  to { opacity: 1; scale: 1.06; }
-}
-
-/* Lifted off his feet: he rises, legs dangling, and hangs bobbing in the air. */
-.runner[data-phase='grabbed'] .hero-jump {
-  animation: levitate 0.7s cubic-bezier(0.3, 0, 0.3, 1) 0.15s forwards;
-}
-
-.runner[data-phase='carried'] .hero-jump {
-  translate: 0 -45%;
-  animation: hover 0.8s ease-in-out infinite alternate;
-}
-
-@keyframes levitate {
-  from { translate: 0 0; }
-  to { translate: 0 -45%; }
-}
-
-@keyframes hover {
-  from { translate: 0 -45%; }
-  to { translate: 0 -39%; }
-}
-
-/* On the ground under him, where he stood, the magic glows: it shows how high he has been lifted. */
-.runner[data-phase='grabbed'] .hero-shadow,
-.runner[data-phase='carried'] .hero-shadow {
-  left: 10%;
-  right: 10%;
-  height: 12%;
-  bottom: -5%;
-  background: radial-gradient(ellipse, rgba(255, 140, 210, 0.9), rgba(230, 50, 150, 0.45) 45%, rgba(180, 20, 110, 0) 72%);
-  filter: none;
-  mix-blend-mode: screen;
-  animation: aura 0.6s ease-in-out infinite alternate;
-}
-
-/* Pink sparks swirl round him. */
-.backdrop.lost .sparkle {
-  background: #ffc2e6;
-  box-shadow: 0 0 0.6rem #ff3fae;
-}
-
-.runner[data-phase='grabbed'] .sparkle,
-.runner[data-phase='carried'] .sparkle {
-  animation: sparkle 0.9s ease-out infinite;
-}
-
-/* The torch slips from his hand as the magic seizes him, and lies burning on the path. */
-.dropped-torch {
-  position: absolute;
-  left: 45.1%;
-  top: 90%;
-  width: 9.4cqh;
-  height: 12.2cqh;
-  margin: -12.2cqh 0 0 -4.7cqh;
-  background: url('/sprites/escape-torch.png') 0 0 / 100% 100% no-repeat;
-  image-rendering: pixelated;
-  filter: drop-shadow(0 0 1.5cqh rgba(255, 170, 60, 0.8));
-  opacity: 0;
-  animation:
-    torch-fall 0.5s ease-in 7.7s forwards,
-    torch-glow 0.4s ease-in-out 8.2s infinite alternate;
-}
-
-@keyframes torch-fall {
-  from { opacity: 1; transform: translate(7cqh, -20cqh) rotate(0deg); }
-  to { opacity: 1; transform: translate(10cqh, 0) rotate(100deg); }
-}
-
-.grab-flash {
-  position: absolute;
-  inset: 0;
-  background: rgba(200, 30, 130, 0.45);
-  mix-blend-mode: multiply;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.backdrop.lost .grab-flash {
-  animation: grab-flash 1.2s ease-out 7.7s forwards;
-}
-
-@keyframes grab-flash {
-  0% { opacity: 1; }
-  100% { opacity: 0.35; }
-}
-
-@keyframes grab-shake {
-  0%, 100% { translate: 0 0; }
-  15% { translate: 0.6cqh 0.4cqh; }
-  35% { translate: -0.5cqh -0.3cqh; }
-  55% { translate: 0.35cqh 0.2cqh; }
-  75% { translate: -0.2cqh 0; }
-}
-
-/*
- * Carried through the air back up the path: slowly at first, then faster and faster until the
- * door swallows him. Generated by tools/sprites/escape-scene.py (float_keyframes); "left"/"top"
- * are the ground under him, where his shadow is.
- */
-@keyframes float-path {
-  0% { left: 45.10%; top: 90.00%; scale: 1.000; filter: none; }
-  4% { left: 45.12%; top: 89.77%; scale: 0.996; filter: none; }
-  8% { left: 45.19%; top: 89.05%; scale: 0.983; filter: none; }
-  12% { left: 45.52%; top: 88.28%; scale: 0.970; filter: none; }
-  16% { left: 46.03%; top: 87.27%; scale: 0.955; filter: none; }
-  20% { left: 46.70%; top: 85.97%; scale: 0.934; filter: none; }
-  24% { left: 47.51%; top: 84.39%; scale: 0.910; filter: none; }
-  28% { left: 48.90%; top: 83.00%; scale: 0.886; filter: none; }
-  32% { left: 50.47%; top: 81.43%; scale: 0.859; filter: none; }
-  36% { left: 52.02%; top: 80.07%; scale: 0.836; filter: none; }
-  40% { left: 53.72%; top: 78.57%; scale: 0.811; filter: none; }
-  44% { left: 55.68%; top: 76.80%; scale: 0.781; filter: none; }
-  48% { left: 57.55%; top: 74.88%; scale: 0.748; filter: none; }
-  52% { left: 59.13%; top: 72.82%; scale: 0.714; filter: none; }
-  56% { left: 59.92%; top: 70.07%; scale: 0.671; filter: none; }
-  60% { left: 60.18%; top: 67.29%; scale: 0.626; filter: none; }
-  64% { left: 59.39%; top: 64.77%; scale: 0.583; filter: none; }
-  68% { left: 58.23%; top: 62.46%; scale: 0.544; filter: none; }
-  72% { left: 58.26%; top: 60.20%; scale: 0.508; filter: none; }
-  76% { left: 58.46%; top: 57.99%; scale: 0.472; filter: none; }
-  80% { left: 58.68%; top: 55.95%; scale: 0.439; filter: none; }
-  84% { left: 58.87%; top: 53.99%; scale: 0.407; filter: none; }
-  88% { left: 59.02%; top: 52.15%; scale: 0.377; filter: none; }
-  92% { left: 59.14%; top: 50.41%; scale: 0.348; filter: brightness(0.88); }
-  96% { left: 59.25%; top: 48.84%; scale: 0.323; filter: brightness(0.58); }
-  100% { left: 59.40%; top: 47.40%; scale: 0.300; filter: brightness(0.20); }
-}
-
-.runner[data-phase='carried'] {
-  animation: float-path 2.2s linear forwards;
-}
-
-.runner[data-phase='taken'] {
-  visibility: hidden;
-}
-
-/* The camera follows him in: the picture zooms towards the door as he is carried up to it. */
-.backdrop.lost .world {
-  transform-origin: 59.4% 47.4%;
-  animation: camera-follow 1.9s ease-in 8.8s forwards;
-}
-
-@keyframes camera-follow {
-  to { transform: scale(1.45); }
-}
-
-/* The steel door lifts at 7.1s for the magic to pour out, and slams once he is inside. */
-.backdrop.lost .steel-door {
-  animation:
-    door-slam 0.45s 1.5s both,
-    door-lift 0.35s 7.1s forwards,
-    door-slam 0.45s 10.7s forwards;
-}
-
-@keyframes door-lift {
-  from { transform: translateY(0); }
-  to { transform: translateY(-100%); }
-}
-
-.backdrop.lost .scene-box {
-  animation:
-    slam-shake 0.35s 1.82s,
-    grab-shake 0.6s 7.7s,
-    slam-shake 0.35s 11.02s;
-}
-
-/* After the door slams the scene darkens a little, so the text over it reads clearly. */
-.fade-black {
-  position: absolute;
-  inset: 0;
-  background: #000;
-  opacity: 0;
-  pointer-events: none;
-  animation: fade-black 0.8s ease-in 11.2s forwards;
-}
-
-@keyframes fade-black {
-  to { opacity: 0.45; }
-}
-
-/* The eye only watches him escape; it glares once he is caught. */
-.backdrop.lost .hall-eye {
-  animation:
-    eye-follow-lost 4.4s forwards,
-    eye-mad 1.8s 7.7s infinite;
-}
-
-.backdrop.lost .hall-eye-glow {
-  animation-delay: 7.7s;
-}
-
-@keyframes eye-follow-lost {
-  0% { background-position-x: 0; animation-timing-function: step-end; }
-  45% { background-position-x: 16.667%; animation-timing-function: step-end; }
-  62% { background-position-x: 0; animation-timing-function: step-end; }
-  74% { background-position-x: 33.333%; animation-timing-function: step-end; }
-  100% { background-position-x: 50%; }
-}
-
-/*
  * ---- Layout over the scene: title top-left under the clouds, the win's stats below it,
  * buttons under them. Shared by both outcomes, both in the start screen's New Rocker. ----
  */
@@ -1190,12 +872,12 @@
   pointer-events: auto;
 }
 
-/* The title and the stats share one column, the title centred over them. */
+/* The title and the stats share one column, the title centred over them (wide enough for the big title). */
 .backdrop.won .heading,
 .backdrop.won .stats-body,
 .backdrop.lost .heading,
 .backdrop.lost .stats-body {
-  width: min(36rem, 46vw);
+  width: min(40rem, 46vw);
 }
 
 .backdrop.won .heading,
@@ -1204,9 +886,10 @@
   gap: 0;
 }
 
+/* As big as "You Lost"; it starts under the clouds (the panel's top padding), so it grows down, not into them. */
 .backdrop.won .message {
   padding: 0;
-  font-size: clamp(3.5rem, 7.5vw, 6.5rem);
+  font-size: clamp(4.5rem, 10vw, 9rem);
   letter-spacing: 0.06em;
   white-space: nowrap;
 }
@@ -1217,8 +900,8 @@
 }
 
 /*
- * On a loss the camera has zoomed in on the shut door: "You Lost", the stats and the buttons sit
- * together in the middle of the screen, over the darkened door.
+ * On a loss "You Lost", the stats and the buttons sit together in the middle of the screen, over
+ * the dimmed maze where he died.
  */
 .backdrop.lost .panel.panel {
   padding: 4vh 5vw;
@@ -1240,6 +923,16 @@
 }
 
 /* On a loss the numbers are blood red, like "You Lost". */
+/* The time is longer than the other numbers (3:25), so it is set a little smaller, hourglass and all. */
+.stat-value.clock {
+  font-size: clamp(1.9rem, 3.6vw, 2.9rem);
+}
+
+.stat-icon.clock {
+  width: clamp(2.4rem, 4vw, 3.6rem);
+  height: clamp(2.4rem, 4vw, 3.6rem);
+}
+
 .backdrop.lost .stat-value {
   color: #e0463c;
   text-shadow:
@@ -1261,9 +954,10 @@
 }
 
 /* Centred under the stats in the same column, lifted off the bottom, the same width each. */
+/* The same column as the title and the stats, so all three are centred on one line. */
 .backdrop.won .actions,
 .backdrop.lost .actions {
-  width: min(36rem, 46vw);
+  width: min(40rem, 46vw);
   justify-content: center;
   gap: clamp(2.5rem, 5vw, 4.5rem);
   margin-bottom: 13vh;
@@ -1344,6 +1038,41 @@
   outline: none;
 }
 
+/* Skip the scene: bottom left, opposite the sound button and styled like it. */
+.skip {
+  position: fixed;
+  left: 1.5rem;
+  bottom: 1.5rem;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 3.5rem;
+  padding: 0 1rem;
+  border: 2px solid #fff;
+  border-radius: 0;
+  background: #000;
+  color: #fff;
+  font: 1.2rem 'New Rocker', serif;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+}
+
+.skip svg {
+  width: 1.3rem;
+  height: 1.3rem;
+  fill: currentColor;
+}
+
+.skip:hover,
+.skip:focus-visible {
+  color: #f0a030;
+  border-color: #f0a030;
+  box-shadow: 0 0 1rem rgba(240, 160, 48, 0.4);
+  transform: translateY(-2px);
+  outline: none;
+}
+
 @media (max-width: 600px) {
   .panel {
     min-height: 90vh;
@@ -1363,6 +1092,11 @@
     bottom: 0.75rem;
   }
 
+  .skip {
+    left: 0.75rem;
+    bottom: 0.75rem;
+  }
+
 
 }
 
@@ -1375,6 +1109,10 @@
 
   /* The drips are SMIL animations, which CSS cannot pause, so hide them. */
   .drip {
+    display: none;
+  }
+
+  .light-fade {
     display: none;
   }
 
@@ -1411,24 +1149,6 @@
   .hall-eye,
   .hall-eye-glow {
     animation: none !important;
-  }
-
-  .grab-flash {
-    animation: none !important;
-  }
-
-  .magic-beam,
-  .magic-door {
-    display: none;
-  }
-
-  .fade-black {
-    animation: none !important;
-    opacity: 0.45;
-  }
-
-  .backdrop.lost .grab-flash {
-    opacity: 0.35;
   }
 
   /* Already glaring. */

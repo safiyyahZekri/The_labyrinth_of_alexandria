@@ -1,6 +1,6 @@
-import {
-  afterNextRender, Component, computed, ElementRef, input, OnDestroy, OnInit, output, signal, viewChild,
-} from '@angular/core';
+import { afterNextRender, Component, computed, ElementRef, inject, Injector, input, OnDestroy, OnInit, output, signal } from '@angular/core';
+import { LifeLossCause } from '../../models/position';
+import { MAZE_DEATH_ENDS_AT, MAZE_ESCAPE_ENDS_AT, MazeDeathSceneComponent } from '../maze-death-scene/maze-death-scene.component';
 
 /** How the game ended. */
 export type EndOutcome = 'WON' | 'LOST';
@@ -49,24 +49,40 @@ export interface StatCard {
   value: number;
   /** Picture shown before the number, from public/sprites/. */
   icon: string;
+  /** How a number of it is written; plain digits if not given. */
+  format?: (value: number) => string;
+}
+
+/** Seconds as the time on a clock: 0:07, 3:25, or 1:02:09 past an hour. */
+export function formatTime(totalSeconds: number): string {
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  const ss = String(seconds).padStart(2, '0');
+  return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${ss}` : `${minutes}:${ss}`;
 }
 
 /**
- * What the hero is doing in the escape scene, in order. Both outcomes start the same:
- * run out of the dungeon towards the camera, look back over the shoulder while running, run on,
- * stop with hands on knees to catch breath, stand up realising the escape worked. Then:
- * - a win: celebrate (jump, smile, thumbs up) over and over;
- * - a loss: relax with a relieved smile, then pink magic pours out of the door, seizes him and
- *   lifts him off his feet, and carries him struggling through the air back up the path into the
- *   hall (the camera following), and the door slams shut behind him.
+ * What the hero is doing in the win's escape scene, in order: run out of the dungeon towards the
+ * camera, look back over the shoulder while running, run on, stop with hands on knees to catch
+ * breath, stand up realising the escape worked, then celebrate (jump, smile, thumbs up) over and
+ * over. (A loss plays the maze death scene instead.)
  */
-export type HeroPhase =
-  | 'run' | 'look' | 'run-on' | 'rest' | 'realise' | 'cheer'
-  | 'relief' | 'grabbed' | 'carried' | 'taken';
+export type HeroPhase = 'run' | 'look' | 'run-on' | 'rest' | 'realise' | 'cheer';
 
 type Timeline = ReadonlyArray<readonly [HeroPhase, number]>;
 
-/** When each phase of a win starts, in milliseconds after the screen opens. Kept in step with the CSS. */
+/**
+ * A win opens in the maze for this long: he runs into the exit and light bursts over the screen
+ * (the maze scene's escape mode). Then the escape scene comes in out of the light, and everything
+ * below counts from then.
+ */
+export const WIN_PRELUDE = MAZE_ESCAPE_ENDS_AT;
+
+/**
+ * When each phase of the win's escape scene starts, in milliseconds after that scene comes in
+ * (WIN_PRELUDE after the screen opens). Kept in step with the CSS.
+ */
 export const HERO_TIMELINE: Timeline = [
   ['run', 0],
   ['look', 1500],
@@ -76,35 +92,16 @@ export const HERO_TIMELINE: Timeline = [
   ['cheer', 6900],
 ];
 
-/**
- * The same for a loss. The magic streams out of the door at MAGIC_AT and seizes him at GRAB_AT;
- * he is lifted into the air, then carried back to the door, which slams shut at 10.7s (CSS).
- */
-export const GRAB_AT = 7700;
-export const LOST_TIMELINE: Timeline = [
-  ...HERO_TIMELINE.slice(0, 5),
-  ['relief', 6800],
-  ['grabbed', GRAB_AT],
-  ['carried', 8400],
-  ['taken', 10600],
-];
-
-/** When the hero stops running; on a win the title, cards and buttons appear from then on. */
+/** When the hero stops running, after the escape scene comes in; the title, cards and buttons appear then. */
 export const STOP_AT = 4200;
 
-/** When the pink magic streams out of the door, in milliseconds; it reaches him at GRAB_AT. */
-export const MAGIC_AT = 7300;
-
-/** Where the magic pours out of the doorway, in the picture's pixels (640 x 270). */
-const MAGIC_FROM = [380, 112] as const;
-
-/** On a loss the text, stats and buttons wait until the door has slammed shut behind him. */
-export const LOST_REVEAL_AT = 11600;
+/** On a loss the text, stats and buttons wait until the maze death scene is over. */
+export const LOST_REVEAL_AT = MAZE_DEATH_ENDS_AT;
 
 /** Milliseconds after the cards come in before the first one starts counting. */
 export const COUNT_LEAD = 600;
-/** Milliseconds before the first card starts counting on a win: just after the hero stops running. */
-export const COUNT_START_DELAY = STOP_AT + COUNT_LEAD;
+/** Milliseconds after the screen opens before the first card starts counting on a win: just after the hero stops running. */
+export const COUNT_START_DELAY = WIN_PRELUDE + STOP_AT + COUNT_LEAD;
 /** Milliseconds one stat takes to count from 0 to its number. */
 export const COUNT_DURATION = 1800;
 /** Milliseconds between one card finishing and the next one starting. */
@@ -112,8 +109,12 @@ export const COUNT_GAP = 300;
 /** Milliseconds between two steps of the count. */
 const COUNT_STEP = 30;
 
+/** Keys that skip the scene straight to the result (as long as no button has the focus). */
+const SKIP_KEYS: ReadonlySet<string> = new Set([' ', 'Enter', 'Escape']);
+
 @Component({
-  imports: [],
+  host: { '(document:keydown)': 'onKeyDown($event)' },
+  imports: [MazeDeathSceneComponent],
   selector: 'app-end-screen',
   styleUrl: './end-screen.component.css',
   templateUrl: './end-screen.component.html',
@@ -126,6 +127,10 @@ export class EndScreenComponent implements OnInit, OnDestroy {
   readonly gems = input(0);
   /** Lives lost during the game; shown on the win screen. */
   readonly timesDied = input(0);
+  /** Time spent playing, in milliseconds (the game's elapsedMillis); shown in whole seconds. */
+  readonly timeMillis = input(0);
+  /** What took the hero's last life; the loss scene shows him dying that way. */
+  readonly deathCause = input<LifeLossCause>('ENEMY');
   readonly restart = output<void>();
   readonly quit = output<void>();
 
@@ -138,33 +143,32 @@ export class EndScreenComponent implements OnInit, OnDestroy {
     // On a loss the gem is smeared with blood.
     { label: 'Gems', value: this.gems(), icon: this.outcome() === 'LOST' ? 'sprites/stat-gem-bloody.png' : 'sprites/gem.png' },
     { label: 'Times died', value: this.timesDied(), icon: 'sprites/stat-skull.png' },
+    { label: 'Time', value: Math.round(this.timeMillis() / 1000), icon: 'sprites/stat-hourglass.png', format: formatTime },
   ]);
+
+  /** A stat's number as it is written, e.g. the time as 3:25. */
+  protected written(stat: StatCard, value: number): string {
+    return stat.format ? stat.format(value) : String(value);
+  }
 
   /** How many cards have appeared so far. */
   protected readonly cardsShown = signal(0);
   /** The number each card shows right now, while it counts up. */
-  protected readonly counts = signal<number[]>([0, 0, 0]);
+  protected readonly counts = signal<number[]>([0, 0, 0, 0]);
   /** What the hero is doing now in the win scene. */
   protected readonly phase = signal<HeroPhase>('run');
   /** Whether the title, cards and buttons are showing; they come in once the hero stops running. */
   protected readonly revealed = signal(false);
+  /** Whether a win's maze opening (the run into the exit and the burst of light) is over. */
+  private readonly preludeOver = signal(false);
+  /** On a win, whether the maze opening is still on (never with reduced motion). */
+  protected readonly prelude = computed(
+    () => this.outcome() === 'WON' && !this.preludeOver() && !this.reducedMotion(),
+  );
 
   private readonly timers = new Set<ReturnType<typeof setTimeout>>();
-
-  private readonly world = viewChild<ElementRef<HTMLElement>>('world');
-  private readonly runner = viewChild<ElementRef<HTMLElement>>('runner');
-  private readonly magic = viewChild<ElementRef<SVGSVGElement>>('magic');
-  /** When the scene started, by performance.now(). */
-  private startedAt = 0;
-  private magicFrame = 0;
-
-  constructor() {
-    afterNextRender(() => {
-      if (this.outcome() === 'LOST' && !this.reducedMotion()) {
-        this.magicFrame = requestAnimationFrame(this.drawMagic);
-      }
-    });
-  }
+  private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
+  private readonly injector = inject(Injector);
 
   protected soundMuted = false;
   private audio?: HTMLAudioElement;
@@ -180,12 +184,56 @@ export class EndScreenComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    cancelAnimationFrame(this.magicFrame);
     this.timers.forEach((timer) => clearTimeout(timer));
     this.timers.clear();
     this.stopWaitingForGesture();
     this.audio?.pause();
     this.audio = undefined;
+  }
+
+  /**
+   * Skips the scene straight to the result: the scene jumps to its last frame (its endless loops,
+   * like a flickering torch, carry on) and the text, the stats with their final numbers and the
+   * buttons show at once.
+   */
+  protected skip(): void {
+    if (this.revealed()) {
+      return;
+    }
+    this.timers.forEach((timer) => clearTimeout(timer));
+    this.timers.clear();
+    const finals = this.stats().map((stat) => stat.value);
+    if (this.outcome() === 'WON') {
+      this.preludeOver.set(true);
+      this.phase.set('cheer');
+    }
+    this.revealed.set(true);
+    this.cardsShown.set(finals.length);
+    this.counts.set(finals);
+    // Once the scene skipped to is on the page (a win's escape scene only comes in now), jump its
+    // animations to their end.
+    afterNextRender(() => this.finishAnimations(), { injector: this.injector });
+  }
+
+  /** Jumps the scene's animations to their last frame; the endless loops carry on. */
+  private finishAnimations(): void {
+    for (const animation of this.host.nativeElement.getAnimations?.({ subtree: true }) ?? []) {
+      if (animation.effect?.getComputedTiming().iterations !== Infinity) {
+        animation.finish();
+      }
+    }
+  }
+
+  /** Space, Enter or Esc skips the scene, unless a button has the focus (it gets the key instead). */
+  protected onKeyDown(event: KeyboardEvent): void {
+    if (this.revealed() || !SKIP_KEYS.has(event.key) || event.repeat) {
+      return;
+    }
+    if (event.target instanceof HTMLButtonElement) {
+      return;
+    }
+    event.preventDefault();
+    this.skip();
   }
 
   /** Toggle the end-screen sound on or off. */
@@ -206,30 +254,36 @@ export class EndScreenComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Plays the escape: the hero runs out of the dungeon and stops; on a win he celebrates, on a loss
-   * the magic takes him back inside. The panel appears once he stops (win) or once the door has
-   * shut on him (loss), and the stats count up one after the other. With reduced motion the scene
-   * starts at its end and everything shows at once with its final number.
+   * Plays the scene: on a win he runs out of the maze into a burst of light (the maze scene's escape
+   * mode, WIN_PRELUDE), then out of the dungeon, stops and celebrates (phases set here, drawn by the
+   * CSS); a loss's maze scene runs on its own CSS. The panel appears once he
+   * stops (win) or once the maze scene is over (loss), and the stats count up one after the other.
+   * With reduced motion the scene starts at its end and everything shows at once with its final
+   * number.
    */
   private playScene(): void {
     const won = this.outcome() === 'WON';
-    const timeline = won ? HERO_TIMELINE : LOST_TIMELINE;
+    const timeline = won ? HERO_TIMELINE : [];
     const finals = this.stats().map((stat) => stat.value);
-    this.startedAt = performance.now();
     if (this.reducedMotion()) {
-      this.phase.set(timeline[timeline.length - 1][0]);
+      this.phase.set(won ? 'cheer' : 'run');
       this.revealed.set(true);
       this.cardsShown.set(finals.length);
       this.counts.set(finals);
       return;
     }
 
+    // The escape scene, and its timeline, start once the maze opening is over.
+    const start = won ? WIN_PRELUDE : 0;
+    if (won) {
+      this.later(() => this.preludeOver.set(true), WIN_PRELUDE);
+    }
     for (const [phase, at] of timeline) {
       if (at > 0) {
-        this.later(() => this.phase.set(phase), at);
+        this.later(() => this.phase.set(phase), start + at);
       }
     }
-    const revealAt = won ? STOP_AT : LOST_REVEAL_AT;
+    const revealAt = won ? start + STOP_AT : LOST_REVEAL_AT;
     this.later(() => this.revealed.set(true), revealAt);
 
     const steps = Math.ceil(COUNT_DURATION / COUNT_STEP);
@@ -258,69 +312,6 @@ export class EndScreenComponent implements OnInit, OnDestroy {
   private reducedMotion(): boolean {
     return !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   }
-
-  /**
-   * Draws the magic for this frame: three pink streams twisting round each other from the door
-   * to the middle of his body. Hidden before MAGIC_AT; then they reach out to him, and from
-   * GRAB_AT they hold him wherever the CSS animation has lifted and carried him. Gone once he has
-   * been taken inside.
-   */
-  private readonly drawMagic = (now: number): void => {
-    this.magicFrame = requestAnimationFrame(this.drawMagic);
-    const svg = this.magic()?.nativeElement;
-    const world = this.world()?.nativeElement;
-    const runner = this.runner()?.nativeElement;
-    const body = runner?.querySelector<HTMLElement>('.hero-jump');
-    const elapsed = now - this.startedAt;
-    if (!svg || !world || !runner || !body) {
-      return;
-    }
-    const phase = this.phase();
-    if (elapsed < MAGIC_AT || phase === 'taken') {
-      svg.style.visibility = 'hidden';
-      if (phase === 'taken') {
-        cancelAnimationFrame(this.magicFrame);
-      }
-      return;
-    }
-
-    // The middle of his body, in the picture's pixels: the runner box stands on (left, top), is
-    // scaled round that point, and the body inside it is lifted by its own translate.
-    const style = getComputedStyle(runner);
-    const px = 640 / world.offsetWidth;
-    const x = parseFloat(style.left) * px;
-    const y = parseFloat(style.top) * px;
-    if (!Number.isFinite(x) || !Number.isFinite(y)) {
-      return;
-    }
-    const scale = parseFloat(style.scale) || 1;
-    // The lift comes back as pixels or as a percentage of his height, depending on the browser.
-    const height = runner.offsetHeight;
-    const raised = getComputedStyle(body).translate.split(' ')[1] ?? '0';
-    const lift = (parseFloat(raised) || 0) * (raised.endsWith('%') ? height / 100 : 1);
-    const tx = x;
-    const ty = y + (lift - height * 0.5) * px * scale;
-
-    const [fx, fy] = MAGIC_FROM;
-    const reach = 1 - (1 - Math.min((elapsed - MAGIC_AT) / (GRAB_AT - MAGIC_AT), 1)) ** 3;
-    const dx = (tx - fx) * reach;
-    const dy = (ty - fy) * reach;
-    const length = Math.hypot(dx, dy) || 1;
-    const nx = -dy / length;
-    const ny = dx / length;
-    const amp = Math.min(6, length * 0.12);
-    svg.style.visibility = 'visible';
-    svg.querySelectorAll('g.strand').forEach((strand, i) => {
-      // A wave along the stream, pinned at both ends, rolling over time; each strand out of step.
-      let d = '';
-      for (let k = 0; k <= 24; k++) {
-        const t = k / 24;
-        const wave = Math.sin(t * Math.PI * 3 - elapsed / 120 + (i * Math.PI * 2) / 3) * amp * Math.sin(t * Math.PI);
-        d += `${k ? 'L' : 'M'}${(fx + dx * t + nx * wave).toFixed(1)} ${(fy + dy * t + ny * wave).toFixed(1)} `;
-      }
-      strand.querySelectorAll('path').forEach((path) => path.setAttribute('d', d));
-    });
-  };
 
   /** setTimeout that is cancelled if the screen goes away first. */
   private later(action: () => void, delay: number): void {

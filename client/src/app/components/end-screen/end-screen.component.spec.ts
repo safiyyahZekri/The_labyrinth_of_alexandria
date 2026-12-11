@@ -6,10 +6,11 @@ import {
   COUNT_START_DELAY,
   EndOutcome,
   EndScreenComponent,
+  formatTime,
   HERO_TIMELINE,
   LOST_REVEAL_AT,
-  LOST_TIMELINE,
   STOP_AT,
+  WIN_PRELUDE,
 } from './end-screen.component';
 
 /** Stands in for the browser's Audio so tests never make real sound, and records what the component does with it. */
@@ -191,7 +192,7 @@ describe('EndScreenComponent', () => {
 
     it('uses real buttons that do not submit forms', async () => {
       const el = await render('LOST');
-      for (const button of [...buttons(el), soundToggle(el)]) {
+      for (const button of [...buttons(el), soundToggle(el), el.querySelector<HTMLButtonElement>('.skip')!]) {
         expect(button.type).toBe('button');
       }
     });
@@ -364,6 +365,7 @@ describe('EndScreenComponent', () => {
       fixture.componentRef.setInput('turns', 42);
       fixture.componentRef.setInput('gems', 7);
       fixture.componentRef.setInput('timesDied', 2);
+      fixture.componentRef.setInput('timeMillis', 205_400);
       return render('WON');
     }
 
@@ -383,8 +385,8 @@ describe('EndScreenComponent', () => {
     it('shows turns, gems and times died cards on a win', async () => {
       const el = await renderWin();
       const labels = Array.from(el.querySelectorAll('.stat-label')).map((l) => l.textContent!.trim());
-      expect(labels).toEqual(['Turns', 'Gems', 'Times died']);
-      expect(values(el)).toEqual(['0', '0', '0']);
+      expect(labels).toEqual(['Turns', 'Gems', 'Times died', 'Time']);
+      expect(values(el)).toEqual(['0', '0', '0', '0:00']);
       expect(shown(el)).toBe(0);
     });
 
@@ -392,39 +394,37 @@ describe('EndScreenComponent', () => {
       fixture.componentRef.setInput('turns', 12);
       fixture.componentRef.setInput('gems', 3);
       fixture.componentRef.setInput('timesDied', 2);
+      fixture.componentRef.setInput('timeMillis', 205_400);
       const el = await render('LOST');
       const labels = Array.from(el.querySelectorAll('.stat-label')).map((l) => l.textContent!.trim());
-      expect(labels).toEqual(['Turns', 'Gems', 'Times died']);
+      expect(labels).toEqual(['Turns', 'Gems', 'Times died', 'Time']);
       await advance(LOST_REVEAL_AT + COUNT_LEAD - 1);
       expect(shown(el)).toBe(0);
       await advance(1);
       expect(shown(el)).toBe(1);
       await advance(60_000);
-      expect(shown(el)).toBe(3);
-      expect(values(el)).toEqual(['12', '3', '2']);
+      expect(shown(el)).toBe(4);
+      expect(values(el)).toEqual(['12', '3', '2', '3:25']);
       expect(el.querySelector<HTMLImageElement>('.stat-icon.gem')!.getAttribute('src')).toBe('sprites/stat-gem-bloody.png');
       expect(el.querySelector('.gem-drop')).not.toBeNull();
     });
 
-    it('plays the escape on a loss too, ending with the hero taken back inside', async () => {
+    it('plays the maze death scene on a loss, not the escape', async () => {
       const el = await render('LOST');
-      const phase = () => el.querySelector('.runner')!.getAttribute('data-phase');
-      expect(el.querySelector('.magic-beam')).not.toBeNull();
-      expect(phase()).toBe('run');
-
-      let now = 0;
-      for (const [name, at] of LOST_TIMELINE.slice(1)) {
-        await advance(at - now - 1);
-        expect(phase()).not.toBe(name);
-        await advance(1);
-        expect(phase()).toBe(name);
-        now = at;
-      }
-      await advance(60_000);
-      expect(phase()).toBe('taken');
+      expect(el.querySelector('app-maze-death-scene')).not.toBeNull();
+      expect(el.querySelector('.runner')).toBeNull();
     });
 
-    it('shows the loss text, stats and buttons only once the door has shut', async () => {
+    it('shows the hero dying the way his last life was lost', async () => {
+      fixture.componentRef.setInput('deathCause', 'WELL');
+      const el = await render('LOST');
+      expect(el.querySelector('.maze-scene')!.classList).toContain('well');
+      fixture.componentRef.setInput('deathCause', 'ENEMY');
+      fixture.detectChanges();
+      expect(el.querySelector('.maze-scene')!.classList).toContain('enemy');
+    });
+
+    it('shows the loss text, stats and buttons only once the maze scene is over', async () => {
       const el = await render('LOST');
       const panel = el.querySelector('.panel')!;
       await advance(LOST_REVEAL_AT - 1);
@@ -433,13 +433,22 @@ describe('EndScreenComponent', () => {
       expect(panel.classList).toContain('revealed');
     });
 
-    it('has no magic on a win', async () => {
+    it('opens a win in the maze, running into the light, then plays the escape', async () => {
       const el = await renderWin();
-      expect(el.querySelector('.magic-beam')).toBeNull();
+      expect(el.querySelector('.maze-scene.escape')).not.toBeNull();
+      expect(el.querySelector('.runner')).toBeNull();
+
+      await advance(WIN_PRELUDE - 1);
+      expect(el.querySelector('.runner')).toBeNull();
+      await advance(1);
+      expect(el.querySelector('app-maze-death-scene')).toBeNull();
+      expect(el.querySelector('.runner')).not.toBeNull();
+      expect(el.querySelector('.light-fade')).not.toBeNull();
     });
 
     it('plays the escape: run, look back, run on, rest, realise, then cheer for good', async () => {
       const el = await renderWin();
+      await advance(WIN_PRELUDE);
       const phase = () => el.querySelector('.runner')!.getAttribute('data-phase');
       expect(phase()).toBe('run');
 
@@ -460,7 +469,7 @@ describe('EndScreenComponent', () => {
       const panel = el.querySelector('.panel')!;
       expect(panel.classList).not.toContain('revealed');
 
-      await advance(STOP_AT - 1);
+      await advance(WIN_PRELUDE + STOP_AT - 1);
       expect(panel.classList).not.toContain('revealed');
       expect(shown(el)).toBe(0);
 
@@ -476,7 +485,7 @@ describe('EndScreenComponent', () => {
       const halfway = Number(values(el)[0]);
       expect(halfway).toBeGreaterThan(0);
       expect(halfway).toBeLessThan(42);
-      expect(values(el).slice(1)).toEqual(['0', '0']);
+      expect(values(el).slice(1)).toEqual(['0', '0', '0:00']);
 
       await advance(COUNT_DURATION / 2 + 60 + COUNT_GAP);
       expect(values(el)[0]).toBe('42');
@@ -486,20 +495,120 @@ describe('EndScreenComponent', () => {
       expect(values(el)[1]).toBe('7');
 
       await advance(PER_CARD);
-      expect(values(el)).toEqual(['42', '7', '2']);
-      expect(shown(el)).toBe(3);
+      expect(values(el).slice(0, 3)).toEqual(['42', '7', '2']);
+      expect(shown(el)).toBe(4);
+
+      await advance(PER_CARD);
+      expect(values(el)).toEqual(['42', '7', '2', '3:25']);
+    });
+
+    it('shows the time played as a clock, in whole seconds, with an hourglass', async () => {
+      const el = await renderWin();
+      const time = el.querySelectorAll('.stat')[3];
+      expect(time.querySelector('.stat-icon')!.getAttribute('src')).toBe('sprites/stat-hourglass.png');
+      expect(time.getAttribute('aria-label')).toBe('Time: 3:25'); // 205.4 s
+    });
+
+    it('writes times like a clock', () => {
+      expect(formatTime(0)).toBe('0:00');
+      expect(formatTime(7)).toBe('0:07');
+      expect(formatTime(205)).toBe('3:25');
+      expect(formatTime(3729)).toBe('1:02:09');
     });
 
     it('names each card with its final number for screen readers', async () => {
       const el = await renderWin();
       const names = Array.from(el.querySelectorAll('.stat')).map((s) => s.getAttribute('aria-label'));
-      expect(names).toEqual(['Turns: 42', 'Gems: 7', 'Times died: 2']);
+      expect(names).toEqual(['Turns: 42', 'Gems: 7', 'Times died: 2', 'Time: 3:25']);
     });
 
-    it('stops counting when the screen goes away', async () => {
+    it('stops counting, and the rest of the scene, when the screen goes away', async () => {
       await renderWin();
+      const state = component as unknown as Record<'counts' | 'phase' | 'revealed' | 'preludeOver', object>;
+      const spies = [
+        vi.spyOn(state.counts as { update: () => void }, 'update'),
+        vi.spyOn(state.phase as { set: () => void }, 'set'),
+        vi.spyOn(state.revealed as { set: () => void }, 'set'),
+        vi.spyOn(state.preludeOver as { set: () => void }, 'set'),
+      ];
       fixture.destroy();
-      expect(vi.getTimerCount()).toBe(0);
+      vi.runAllTimers();
+      for (const spy of spies) {
+        expect(spy).not.toHaveBeenCalled();
+      }
+    });
+  });
+
+  describe('skip', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    async function renderWithStats(outcome: EndOutcome): Promise<HTMLElement> {
+      fixture.componentRef.setInput('turns', 12);
+      fixture.componentRef.setInput('gems', 3);
+      fixture.componentRef.setInput('timesDied', 2);
+      fixture.componentRef.setInput('timeMillis', 205_400);
+      return render(outcome);
+    }
+
+    function skipButton(el: HTMLElement): HTMLButtonElement | null {
+      return el.querySelector<HTMLButtonElement>('.skip');
+    }
+
+    function values(el: HTMLElement): string[] {
+      return Array.from(el.querySelectorAll('.stat-value')).map((v) => v.textContent!.trim());
+    }
+
+    function expectResultShown(el: HTMLElement): void {
+      expect(el.querySelector('.panel')!.classList).toContain('revealed');
+      expect(el.querySelectorAll('.stat.shown').length).toBe(4);
+      expect(values(el)).toEqual(['12', '3', '2', '3:25']);
+    }
+
+    it('goes straight to the result, with the final numbers, when Skip is clicked', async () => {
+      const el = await renderWithStats('LOST');
+      expect(skipButton(el)!.type).toBe('button');
+
+      skipButton(el)!.click();
+      fixture.detectChanges();
+
+      expectResultShown(el);
+      // Nothing is left to come in or count up from 0 again.
+      vi.advanceTimersByTime(60_000);
+      fixture.detectChanges();
+      expectResultShown(el);
+    });
+
+    it('takes the Skip button away once the result is showing', async () => {
+      const el = await renderWithStats('LOST');
+      vi.advanceTimersByTime(LOST_REVEAL_AT);
+      fixture.detectChanges();
+      expect(skipButton(el)).toBeNull();
+    });
+
+    for (const key of [' ', 'Enter', 'Escape']) {
+      it(`skips on ${key === ' ' ? 'Space' : key}`, async () => {
+        const el = await renderWithStats('LOST');
+        document.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true }));
+        fixture.detectChanges();
+        expectResultShown(el);
+      });
+    }
+
+    it('ignores other keys, and leaves Space to a button that has the focus', async () => {
+      const el = await renderWithStats('LOST');
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
+      soundToggle(el).dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+      fixture.detectChanges();
+      expect(el.querySelector('.panel')!.classList).not.toContain('revealed');
+    });
+
+    it('skips a win to the hero cheering, even from the maze opening', async () => {
+      const el = await renderWithStats('WON');
+      skipButton(el)!.click();
+      fixture.detectChanges();
+      expectResultShown(el);
+      expect(el.querySelector('.runner')!.getAttribute('data-phase')).toBe('cheer');
     });
   });
 });

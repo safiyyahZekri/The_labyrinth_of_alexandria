@@ -10,7 +10,8 @@ Writes public/backgrounds/escape-dungeon.png    (480x270, shown at any size with
        public/sprites/escape-fire.png           (4 frames of fire filling the doorway)
        public/backgrounds/escape-clouds.png     (storm clouds, only over the sky, so they pass behind the hall)
        public/backgrounds/escape-bolts.png      (3 lightning bolts, stacked 480x270 layers, also behind the hall)
-       public/sprites/stat-feet.png, stat-skull.png   (16x16 icons for the Turns and Times died stats)
+       public/sprites/stat-feet.png, stat-skull.png, stat-hourglass.png
+                                                (16x16 icons for the Turns, Times died and Time stats)
        public/sprites/stat-gem-bloody.png       (the board's gem.png smeared with blood, for the loss screen)
        public/sprites/escape-eye.png            (7 frames of the hall's eye, 19x19 at 371,57: watching, then mad)
        public/sprites/escape-blood-moon.png     (the moon turned red, 31x31, laid over the moon at 213,21)
@@ -23,7 +24,6 @@ legs, arms, head and mouth change per pose. The seed is fixed, so running it aga
 """
 
 import math
-import re
 import random
 from pathlib import Path
 
@@ -42,6 +42,7 @@ CLOUDS_OUT = CLIENT / "public" / "backgrounds" / "escape-clouds.png"
 BOLTS_OUT = CLIENT / "public" / "backgrounds" / "escape-bolts.png"
 FEET_OUT = CLIENT / "public" / "sprites" / "stat-feet.png"
 SKULL_OUT = CLIENT / "public" / "sprites" / "stat-skull.png"
+HOURGLASS_OUT = CLIENT / "public" / "sprites" / "stat-hourglass.png"
 GEM_IN = CLIENT / "public" / "sprites" / "gem.png"
 GEM_BLOODY_OUT = CLIENT / "public" / "sprites" / "stat-gem-bloody.png"
 RED_MOON_OUT = CLIENT / "public" / "sprites" / "escape-blood-moon.png"
@@ -564,43 +565,6 @@ def run_keyframes():
     return "\n".join(lines)
 
 
-def run_stops():
-    """The run-out keyframes as numbers, rounded exactly as printed: (percent, left %, top %, scale)."""
-    stops = []
-    for line in run_keyframes().splitlines():
-        nums = [float(v) for v in re.findall(r"-?\d+(?:\.\d+)?", line)]
-        stops.append(tuple(nums[:4]))
-    return stops
-
-
-def float_keyframes():
-    """
-    CSS keyframes for the magic carrying him back (float-path): the ground under him, from where
-    he stood to the door, slowly at first, then faster and faster until the door swallows him.
-    """
-    stops = run_stops()
-
-    def at_run(u):
-        for (p0, x0, y0, s0), (p1, x1, y1, s1) in zip(stops, stops[1:]):
-            if u * 100 <= p1:
-                f = (u * 100 - p0) / (p1 - p0) if p1 > p0 else 0
-                return x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, s0 + (s1 - s0) * f
-        return stops[-1][1:]
-
-    def brightness(u):
-        return 0.2 + 0.5 * u / 0.07 if u < 0.07 else 0.7 + 0.3 * (u - 0.07) / 0.06 if u < 0.13 else 1.0
-
-    lines = []
-    for k in range(0, 101, 4):
-        t = k / 100
-        progress = 0.6 * t ** 2.2 + 0.4 * (1 - math.cos(math.pi * t)) / 2
-        u = 1 - progress
-        x, y, sc = at_run(u)
-        b = brightness(u)
-        extra = f" filter: brightness({b:.2f});" if b < 1 else " filter: none;"
-        lines.append(f"  {k}% {{ left: {x:.2f}%; top: {y:.2f}%; scale: {sc:.3f};{extra} }}")
-    return "@keyframes float-path {\n" + "\n".join(lines) + "\n}"
-
 def build_background():
     rng = random.Random(1798)
     more = random.Random(1799)  # for the part right of VIEW_W, so the win view stays as it was
@@ -1043,6 +1007,7 @@ def build_bolts(mask):
 
 ICON_COLOURS = {
     "o": hexc("1a1420"), "b": hexc("d9cdb0"), "h": hexc("f4eedc"), "s": hexc("a3957a"), "d": hexc("2a1e2e"),
+    "W": hexc("8e6a3e"), "y": hexc("e8c06a"), "g": (170, 190, 210, 80),
 }
 
 FOOT = [
@@ -1077,6 +1042,27 @@ SKULL = [
 ]
 
 
+# Wooden caps, glass outlined like the skull, sand running from the top into the bottom.
+HOURGLASS = [
+    "oooooooooooooo",
+    "oWWWWWWWWWWWWo",
+    "oooooooooooooo",
+    ".ohyyyyyyyyho.",
+    "..ohyyyyyyho..",
+    "...ohyyyyho...",
+    "....ohyyho....",
+    ".....oyyo.....",
+    "....ogyygo....",
+    "...oggyyggo...",
+    "..ogggyygggo..",
+    ".ogggyyyygggo.",
+    ".oyyyyyyyyyyo.",
+    "oooooooooooooo",
+    "oWWWWWWWWWWWWo",
+    "oooooooooooooo",
+]
+
+
 def draw_grid(img, grid, x0, y0, mirror=False):
     for y, line in enumerate(grid):
         for x, ch in enumerate(reversed(line) if mirror else line):
@@ -1085,7 +1071,7 @@ def draw_grid(img, grid, x0, y0, mirror=False):
 
 
 def build_icons():
-    """Two footprints for Turns and a skull for Times died, in the hero's pixel size."""
+    """Two footprints for Turns, a skull for Times died and an hourglass for Time, in the hero's pixel size."""
     feet = Image.new("RGBA", (16, 16), CLEAR)
     draw_grid(feet, FOOT, 1, 5, mirror=True)
     draw_grid(feet, FOOT, 9, 1)
@@ -1093,6 +1079,9 @@ def build_icons():
     skull = Image.new("RGBA", (16, 16), CLEAR)
     draw_grid(skull, SKULL, 0, 1)
     skull.save(SKULL_OUT)
+    hourglass = Image.new("RGBA", (16, 16), CLEAR)
+    draw_grid(hourglass, HOURGLASS, 1, 0)
+    hourglass.save(HOURGLASS_OUT)
 
 
 BLOOD_D, BLOOD, BLOOD_L, BLOOD_HI = hexc("4e0808"), hexc("8a1010"), hexc("b82020"), hexc("e0584a")
@@ -1224,5 +1213,4 @@ if __name__ == "__main__":
     print("wrote", HERO_OUT.relative_to(CLIENT), "and", BG_OUT.relative_to(CLIENT))
     print("@keyframes run-out (paste into end-screen.component.css):")
     print(run_keyframes())
-    print(float_keyframes())
     print("doorway clip-path:", opening_polygon())
