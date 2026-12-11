@@ -10,7 +10,7 @@ import { Direction, directionForKey } from '../../models/direction';
 import { MazeLayout } from '../../models/maze';
 import { Position } from '../../models/position';
 import { cellsInSight, DEFAULT_SIGHT_RADIUS, FogState } from './fog';
-import { tilesOf } from './maze-tiles';
+import { GEM_TILE, tilesOf } from './maze-tiles';
 
 /**
  * Draws a maze with the hero, the enemies and the gems on it, and turns the arrow keys into move
@@ -92,6 +92,9 @@ export class MazeBoardComponent {
   protected readonly shownEnemies = computed(() =>
     this.enemies().filter((e) => this.fogAt(this.indexOf(e)) === 'visible'),
   );
+
+  /** The atlas tile every gem is drawn with. */
+  protected readonly gemTile = GEM_TILE;
 
   /** The gems the hero can see or has seen. */
   protected readonly shownGems = computed(() =>

@@ -1,7 +1,8 @@
 /*
  * The terrain is drawn from a sprite atlas, public/sprites/maze-tiles.png, baked from the artist's
  * sheet by client/tools/sprites/bake.py. maze-tiles.ts picks each cell's tiles and passes them in as
- * --floor, --tile-col and --tile-row; the fog of war adds data-fog and --light. The hero, enemies and gems are still plain CSS shapes.
+ * --floor, --tile-col and --tile-row; the fog of war adds data-fog and --light. Gems are drawn from
+ * the same atlas (GEM_TILE); the hero and enemies are still plain CSS shapes.
  * Colours come from one palette ("Torchlit Catacomb"), set as custom properties on :host.
  */
 :host {
@@ -12,7 +13,6 @@
   --linen: #f1e6c8;
   --turquoise: #3fd0c9;
   --crimson: #d9433b;
-  --lapis: #4f7cff;
 
   /* The atlas's size in tiles, as bake.py lays it out. */
   --atlas: url('/sprites/maze-tiles.png');
@@ -21,8 +21,18 @@
 }
 
 .board {
-  /* --cols and --rows are set from the layout; the cell shrinks so wide mazes still fit the screen. */
-  --cell: min(2rem, calc(min(92vw, 55rem) / var(--cols)));
+  /*
+   * --cols and --rows are set from the layout; the cell shrinks so wide mazes still fit the screen.
+   * The page around the board may set --board-max-cell, --board-max-width and --board-max-height
+   * (they inherit into the board); without them the defaults below apply.
+   */
+  --cell: min(
+    var(--board-max-cell, 2rem),
+    calc(var(--board-max-width, min(92vw, 55rem)) / var(--cols)),
+    calc(var(--board-max-height, 100vh) / var(--rows))
+  );
+  /* The whole atlas scaled so that one of its tiles is one cell. */
+  --atlas-size: calc(var(--atlas-cols) * var(--cell)) calc(var(--atlas-rows) * var(--cell));
 
   position: relative;
   display: grid;
@@ -36,8 +46,6 @@
 
 .cell {
   /* Two layers of the atlas: the cell's own tile (or an empty one) over a floor tile. */
-  --atlas-size: calc(var(--atlas-cols) * var(--cell)) calc(var(--atlas-rows) * var(--cell));
-
   background:
     var(--atlas) calc(var(--tile-col) * var(--cell) * -1) calc(var(--tile-row) * var(--cell) * -1) /
       var(--atlas-size) no-repeat,
@@ -96,10 +104,13 @@
   box-shadow: inset -2px -2px 0 rgb(0 0 0 / 30%);
 }
 
+/* The gem's tile from the atlas (GEM_TILE in maze-tiles.ts), a whole cell in size. */
 .gem::before {
-  background: var(--lapis);
-  transform: rotate(45deg) scale(0.75);
-  box-shadow: inset 2px 2px 0 rgb(255 255 255 / 40%);
+  width: 100%;
+  height: 100%;
+  background: var(--atlas) calc(var(--tile-col) * var(--cell) * -1)
+    calc(var(--tile-row) * var(--cell) * -1) / var(--atlas-size) no-repeat;
+  image-rendering: pixelated;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -10,6 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { GameEvent, GameStatus, Hud } from '../../models';
+import { GEM_TILE } from '../maze-board/maze-tiles';
 
 /** How often the on-screen clock is refreshed between two server updates. */
 const TICK_MILLIS = 250;
@@ -54,13 +55,38 @@ export function compassPoint(degrees: number): string {
   return COMPASS_POINTS[Math.round(wrapped / 45) % 8];
 }
 
+/** The most lives the hero can have (the server caps it at 5), so the HUD shows 5 hearts. */
+export const MAX_LIVES = 5;
+
+/** How fast the heart beats: calmer with more lives, frantic with one left, still at none. */
+export type Danger = 'calm' | 'uneasy' | 'critical' | 'dead';
+
 /**
- * The heads-up display: lives, position, turn, gems, level, a compass arrow towards the nearest
- * exit, the elapsed time, and the Pause / Resume / Restart buttons.
+ * The heart's mood for a number of lives: 4-5 calm, 2-3 uneasy, 1 critical, 0 or less dead.
+ *
+ * @param lives the hero's lives
+ * @returns the danger level the heart animation shows
+ */
+export function dangerFor(lives: number): Danger {
+  if (lives <= 0) {
+    return 'dead';
+  }
+  if (lives === 1) {
+    return 'critical';
+  }
+  return lives <= 3 ? 'uneasy' : 'calm';
+}
+
+/**
+ * The heads-up display: a row of 5 hearts (one per life), a compass to the nearest
+ * exit, time, turn, gems, position, level, the game status, and Pause / Resume / Restart / Quit
+ * icons. Quit asks "Quit this game?" first, so one slip of the mouse cannot throw a game away.
  *
  * It is a presentational ("dumb") component. It shows what the server reported and tells its
  * parent when a button is clicked (through outputs); the parent calls the server. It decides
  * nothing about the game: lives, bearing, status and events all come from the server.
+ *
+ * The art comes from public/sprites/hud-*.png, drawn by client/tools/sprites/hud_sprites.py.
  */
 @Component({
   selector: 'app-hud',
@@ -84,6 +110,14 @@ export class HudComponent {
   readonly resumeClicked = output<void>();
   /** The player clicked Restart. */
   readonly restartClicked = output<void>();
+  /** The player clicked Quit and then confirmed it. */
+  readonly quitClicked = output<void>();
+
+  /** The gem's tile in the board's sprite atlas, so the HUD shows the same gem as the board. */
+  protected readonly gemTile = GEM_TILE;
+
+  /** True while the HUD asks "Quit this game?" in place of its buttons. */
+  protected readonly confirmingQuit = signal(false);
 
   /** Time shown on screen: the server's value on every update, ticking locally in between. */
   protected readonly displayedMillis = signal(0);
@@ -93,8 +127,12 @@ export class HudComponent {
   protected readonly isPaused = computed(() => this.status() === 'PAUSED');
   protected readonly statusLabel = computed(() => STATUS_LABELS[this.status()]);
 
-  /** One entry per life, so the template can draw one heart each. */
-  protected readonly hearts = computed(() => Array.from({ length: Math.max(0, this.hud().lives) }));
+  /** The 5 hearts of the lives row: true for a life the hero still has, false for a lost one. */
+  protected readonly hearts = computed(() =>
+    Array.from({ length: MAX_LIVES }, (_, i) => i < this.hud().lives),
+  );
+  /** How the last red heart beats, from the number of lives. */
+  protected readonly danger = computed(() => dangerFor(this.hud().lives));
 
   protected readonly compassTransform = computed(() => `rotate(${this.hud().bearingDegrees}deg)`);
   protected readonly compassText = computed(() => {
@@ -102,10 +140,29 @@ export class HudComponent {
     return `${compassPoint(bearing)} (${Math.round(bearing)}°)`;
   });
 
-  /** True for a moment after a turn in which a life was lost, to flash the panel red. */
+  /** True for a moment after a turn in which a life was lost: the heart that went dark shakes. */
   protected readonly lifeLostFlash = signal(false);
+  /** True for a moment after a turn in which a gem was collected: the heart that lit up pops. */
+  protected readonly gemPop = signal(false);
+
+  /** The Quit button: asks first. */
+  protected askQuit(): void {
+    this.confirmingQuit.set(true);
+  }
+
+  /** "Quit" in the question: tells the parent, which ends the game. */
+  protected confirmQuit(): void {
+    this.confirmingQuit.set(false);
+    this.quitClicked.emit();
+  }
+
+  /** "Stay" in the question: back to the buttons, nothing happens. */
+  protected cancelQuit(): void {
+    this.confirmingQuit.set(false);
+  }
 
   private flashTimer: ReturnType<typeof setTimeout> | undefined;
+  private popTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
     // Elapsed time: always start from the server's value, and while the game runs keep the
@@ -124,20 +181,33 @@ export class HudComponent {
       }
     });
 
-    // Flash red when the events of a turn contain a LifeLost (observer style: react to what
-    // the server says happened, not to a guess from the numbers).
+    // React to what the server says happened in the turn (observer style), not to a guess from
+    // the numbers: LifeLost makes the heart shake, GemCollected makes it pop.
     effect(() => {
-      if (this.events().some((event) => event.type === 'LifeLost')) {
+      const events = this.events();
+      if (events.some((event) => event.type === 'LifeLost')) {
         this.startFlash();
+      }
+      if (events.some((event) => event.type === 'GemCollected')) {
+        this.startPop();
       }
     });
 
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.flashTimer));
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.flashTimer);
+      clearTimeout(this.popTimer);
+    });
   }
 
   private startFlash(): void {
     clearTimeout(this.flashTimer);
     this.lifeLostFlash.set(true);
     this.flashTimer = setTimeout(() => this.lifeLostFlash.set(false), FLASH_MILLIS);
+  }
+
+  private startPop(): void {
+    clearTimeout(this.popTimer);
+    this.gemPop.set(true);
+    this.popTimer = setTimeout(() => this.gemPop.set(false), FLASH_MILLIS);
   }
 }

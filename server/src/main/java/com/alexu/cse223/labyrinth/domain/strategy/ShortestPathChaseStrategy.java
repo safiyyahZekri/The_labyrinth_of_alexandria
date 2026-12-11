@@ -20,11 +20,11 @@ import java.util.Queue;
  * recorded steps backwards gives the first step of that path.
  *
  * <p>The enemy only walks through cells it is allowed to enter, as defined in one place by
- * {@link Maze#isEnterableByEnemy(Position, Position)}: never walls, wells or the entrance, and a
- * loophole only if the hero stands on it (a hero who just teleported). Neighbours are tried in
+ * {@link Maze#isEnterableByEnemy(Position, Position)}: never walls, wells, loopholes or the
+ * entrance. Neighbours are tried in
  * the fixed order of {@link Maze#enemyNeighbours(Position, Position)}, so when several shortest
- * paths exist, the same one is chosen every time. A hero standing on the entrance is out of
- * reach, so the enemy wanders until the hero leaves it.
+ * paths exist, the same one is chosen every time. A hero standing on the entrance or on a
+ * loophole is out of reach, so the enemy wanders until the hero leaves it.
  *
  * <p>If no such path exists (for example the hero teleported into a part of the maze that only
  * a loophole leads to), the enemy cannot hunt, so it wanders instead: it steps to a uniformly

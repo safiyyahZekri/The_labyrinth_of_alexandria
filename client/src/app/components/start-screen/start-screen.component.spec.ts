@@ -1,7 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { vi } from 'vitest';
+import { MenuMusicService } from '../../services/menu-music.service';
 import { NAME_KEY, PlayerNameService } from '../../services/player-name.service';
+import { SOUND_KEYS, SoundSettingsService } from '../../services/sound-settings.service';
 import { CREDITS, StartScreenComponent } from './start-screen.component';
 import { START_MAZE_MAP } from './start-maze-map';
 import { WANDERER_COUNT } from './wanderers';
@@ -26,6 +28,9 @@ describe('StartScreenComponent', () => {
 
   afterEach(() => {
     localStorage.removeItem(NAME_KEY);
+    for (const key of Object.values(SOUND_KEYS)) {
+      localStorage.removeItem(key);
+    }
   });
 
   async function settle(): Promise<void> {
@@ -53,11 +58,11 @@ describe('StartScreenComponent', () => {
   }
 
   describe('menu', () => {
-    it('opens on the title and two buttons, Start Game and Credits', async () => {
+    it('opens on the title and three buttons, Start Game, Settings and Credits', async () => {
       await openMenu();
 
       const buttons = Array.from(host.querySelectorAll('.menu .menu-btn')).map((b) => b.textContent?.trim());
-      expect(buttons).toEqual(['Start Game', 'Credits']);
+      expect(buttons).toEqual(['Start Game', 'Settings', 'Credits']);
       const lines = Array.from(host.querySelectorAll('.logo-text span')).map((s) => s.textContent?.trim());
       expect(lines.join(' ')).toBe('The Labyrinth of Alexandria');
     });
@@ -163,6 +168,66 @@ describe('StartScreenComponent', () => {
       await submitName();
       expect(localStorage.getItem(NAME_KEY)).toBe('Safiyyah');
       expect(host.querySelector('.playing-as strong')?.textContent).toBe('Safiyyah');
+    });
+  });
+
+  describe('settings', () => {
+    function soundSwitch(group: string): HTMLButtonElement {
+      return button(`.sound-option[data-group="${group}"]`);
+    }
+
+    it('shows a switch for menu music, game sounds and the end screen, all on at first', async () => {
+      await openMenu();
+      await click('.show-settings');
+
+      const switches = Array.from(host.querySelectorAll('.sound-option'));
+      expect(switches.map((s) => s.getAttribute('data-group'))).toEqual(['menu', 'game', 'end']);
+      expect(switches.every((s) => s.getAttribute('aria-checked') === 'true')).toBe(true);
+      expect(switches.every((s) => s.getAttribute('role') === 'switch')).toBe(true);
+      expect(document.activeElement).toBe(button('.settings .back'));
+    });
+
+    it('turns game sounds and end screen sounds off and on, and remembers it', async () => {
+      await openMenu();
+      await click('.show-settings');
+      const settings = TestBed.inject(SoundSettingsService);
+
+      await click('.sound-option[data-group="game"]');
+      await click('.sound-option[data-group="end"]');
+      expect(settings.game()).toBe(false);
+      expect(settings.end()).toBe(false);
+      expect(soundSwitch('game').getAttribute('aria-checked')).toBe('false');
+      expect(soundSwitch('game').querySelector('.switch')?.textContent?.trim()).toBe('Off');
+      expect(localStorage.getItem(SOUND_KEYS.game)).toBe('off');
+
+      await click('.sound-option[data-group="game"]');
+      expect(settings.game()).toBe(true);
+      expect(soundSwitch('game').querySelector('.switch')?.textContent?.trim()).toBe('On');
+    });
+
+    it('turns the menu music off through the music service, like the corner button', async () => {
+      await openMenu();
+      await click('.show-settings');
+      const setOn = vi.spyOn(TestBed.inject(MenuMusicService), 'setOn');
+
+      await click('.sound-option[data-group="menu"]');
+
+      expect(setOn).toHaveBeenCalledWith(false);
+      expect(TestBed.inject(SoundSettingsService).menu()).toBe(false);
+      expect(soundSwitch('menu').getAttribute('aria-checked')).toBe('false');
+    });
+
+    it('goes back to the menu with Back or Escape, focusing the Settings button', async () => {
+      await openMenu();
+      await click('.show-settings');
+      await click('.settings .back');
+
+      expect(host.querySelector('.settings')).toBeNull();
+      expect(document.activeElement).toBe(button('.show-settings'));
+
+      await click('.show-settings');
+      await pressEscape('.settings');
+      expect(host.querySelector('.menu')).not.toBeNull();
     });
   });
 

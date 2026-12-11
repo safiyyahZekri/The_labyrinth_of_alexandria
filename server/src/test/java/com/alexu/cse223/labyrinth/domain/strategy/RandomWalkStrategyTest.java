@@ -64,9 +64,9 @@ public class RandomWalkStrategyTest {
         }
     }
 
-    /** A hero who teleported stands on a loophole; the enemy may step onto it to catch them. */
+    /** A hero who teleported stands on a loophole; the enemy still never steps onto it. */
     @Test
-    public void mayStepOntoTheLoopholeTheHeroStandsOn() {
+    public void neverStepsOntoTheLoopholeTheHeroStandsOn() {
         Maze maze = HardCodedMazes.fromRows("hero-on-loophole",
                 "########",
                 "#S######",
@@ -85,7 +85,7 @@ public class RandomWalkStrategyTest {
             seen.add(new RandomWalkStrategy().nextMove(new Enemy(new Position(2, 3)), new Position(2, 2), maze,
                     random));
         }
-        assertTrue(seen.contains(new Position(2, 2)), "never stepped onto the hero's loophole: " + seen);
+        assertEquals(Set.of(new Position(2, 4)), seen, "the loophole must never be chosen");
     }
 
 }

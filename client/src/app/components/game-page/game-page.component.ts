@@ -1,14 +1,18 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map, switchMap } from 'rxjs';
+import { Observable } from 'rxjs';
 import { Direction } from '../../models/direction';
 import { LifeLost } from '../../models/game-event';
 import { GameState } from '../../models/game-state';
+import { Hud } from '../../models/hud';
 import { MazeLayout } from '../../models/maze';
 import { LifeLossCause } from '../../models/position';
 import { GameService } from '../../services/game.service';
+import { GameSoundsService } from '../../services/game-sounds.service';
 import { EndOutcome, EndScreenComponent } from '../end-screen/end-screen.component';
+import { HudComponent } from '../hud/hud.component';
 import { MazeBoardComponent } from '../maze-board/maze-board.component';
 
 /**
@@ -16,26 +20,38 @@ import { MazeBoardComponent } from '../maze-board/maze-board.component';
  * every move the player asks for to the server. The server alone decides what a move does; the page
  * only shows the state it gets back.
  *
- * When the game is won or lost, the end screen covers the page: Restart plays the same maze again,
- * Quit goes back to the start screen. The HUD and the pause/resume/restart buttons are added to this
- * page by their own components.
+ * It also hosts the HUD: after every answer it fetches the HUD values (GET /hud, which carries the
+ * compass bearing only the server can work out), and it turns the HUD's Pause / Resume / Restart
+ * clicks, and the P key, into calls to the server.
+ *
+ * When the server says the game is WON or LOST, the end screen opens over everything. Its Restart
+ * plays the same maze again (like the HUD's Restart); its Quit, like the HUD's Quit, deletes the
+ * game on the server and goes back to the start screen.
+ *
+ * A player who leaves the page another way (the browser's Back button, for example) leaves the
+ * game on the server, so the page pauses it on the way out: its clock stops, and Forward comes
+ * back to a paused game that Resume continues.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EndScreenComponent, MazeBoardComponent, RouterLink],
+  imports: [EndScreenComponent, HudComponent, MazeBoardComponent, RouterLink],
   selector: 'app-game-page',
   styleUrl: './game-page.component.css',
   templateUrl: './game-page.component.html',
+  host: { '(window:keydown)': 'onKeyDown($event)' },
 })
 export class GamePageComponent {
   private readonly gameService = inject(GameService);
+  private readonly sounds = inject(GameSoundsService);
   private readonly router = inject(Router);
   private readonly gameId = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
 
   protected readonly state = signal<GameState | null>(null);
   protected readonly layout = signal<MazeLayout | null>(null);
+  /** What the HUD shows; null until the first GET /hud has been answered. */
+  protected readonly hud = signal<Hud | null>(null);
 
-  /** True while a move is on its way to the server and back. */
+  /** True while a request that changes the game (move, pause, resume, restart) is on its way. */
   protected readonly moving = signal(false);
 
   /** Why the game could not be loaded; the page cannot continue then. */
@@ -45,24 +61,27 @@ export class GamePageComponent {
   protected readonly notice = signal<string | null>(null);
 
   /**
-   * Lives lost in this game, for the win screen. Counted from the LifeLost events of each move,
+   * Lives lost in this game, for the end screen. Counted from the LifeLost events of each move,
    * because the server sends only the last turn's events; it starts again from 0 on restart.
    */
   protected readonly timesDied = signal(0);
 
-  /** What took the hero's last life (a well or an enemy); the loss screen shows him dying that way. */
+  /** What took the hero's last life (a well or an enemy); the maze loss scene shows him dying that way. */
   protected readonly lastDeath = signal<LifeLossCause>('ENEMY');
+
+  /** How the game ended, which opens the end screen; null while it is still being played. */
+  protected readonly outcome = computed<EndOutcome | null>(() => {
+    const status = this.state()?.status;
+    return status === 'WON' || status === 'LOST' ? status : null;
+  });
+
+  /** True once Quit was clicked, so a second click does not send a second DELETE. */
+  private leaving = false;
 
   /** Moves are accepted while the game runs and no earlier move is still being answered. */
   protected readonly canMove = computed(
     () => this.state()?.status === 'IN_PROGRESS' && !this.moving(),
   );
-
-  /** How the game ended, once it has; the end screen is shown while this is set. */
-  protected readonly outcome = computed<EndOutcome | null>(() => {
-    const status = this.state()?.status;
-    return status === 'WON' || status === 'LOST' ? status : null;
-  });
 
   constructor() {
     this.gameService
@@ -76,9 +95,23 @@ export class GamePageComponent {
         next: ({ state, layout }) => {
           this.state.set(state);
           this.layout.set(layout);
+          this.refreshHud();
         },
         error: (e: unknown) => this.loadError.set(describe(e, 'The game could not be loaded.')),
       });
+    // The dungeon ambience plays while the game is played or paused, not on the end screen.
+    effect(() => {
+      const status = this.state()?.status;
+      if (status === 'IN_PROGRESS' || status === 'PAUSED') {
+        this.sounds.playAmbience();
+      } else {
+        this.sounds.stopAmbience();
+      }
+    });
+    inject(DestroyRef).onDestroy(() => {
+      this.sounds.stopAmbience();
+      this.pauseOnLeave();
+    });
   }
 
   /** Sends a move to the server and shows the state that comes back. */
@@ -86,9 +119,87 @@ export class GamePageComponent {
     if (!this.canMove()) {
       return;
     }
+    this.send(this.gameService.move(this.gameId, direction), moveNotice);
+  }
+
+  /**
+   * Leaving the page without Quit: pause a running game, so its clock stops while nobody plays.
+   * Nothing is shown any more, so a failure is ignored; the game is just left running.
+   */
+  private pauseOnLeave(): void {
+    if (!this.leaving && this.state()?.status === 'IN_PROGRESS') {
+      this.gameService.pause(this.gameId).subscribe({ error: () => undefined });
+    }
+  }
+
+  /** The HUD's Pause button: the server stops the game and its clock. */
+  protected onPause(): void {
+    if (this.state()?.status === 'IN_PROGRESS') {
+      this.send(this.gameService.pause(this.gameId), (e) => describe(e, 'The game could not be paused.'));
+    }
+  }
+
+  /** The HUD's Resume button: the server lets the game and its clock run again. */
+  protected onResume(): void {
+    if (this.state()?.status === 'PAUSED') {
+      this.send(this.gameService.resume(this.gameId), (e) => describe(e, 'The game could not be resumed.'));
+    }
+  }
+
+  /** The HUD's Restart button: the same maze, level and seed from turn 0, in any status. */
+  protected onRestart(): void {
+    this.send(this.gameService.restart(this.gameId), (e) => describe(e, 'The game could not be restarted.'), () => {
+      // A new game: no lives lost yet.
+      this.timesDied.set(0);
+      this.lastDeath.set('ENEMY');
+    });
+  }
+
+  /**
+   * Quit, from the end screen or the HUD: the server forgets the game, and the player goes back
+   * to the start screen. If the delete fails (for example the server is down), the player still leaves: they
+   * asked to quit, and a game left on the server does no harm.
+   */
+  protected onQuit(): void {
+    if (this.leaving) {
+      return;
+    }
+    this.leaving = true;
+    const leave = () => void this.router.navigateByUrl('/');
+    this.gameService.deleteGame(this.gameId).subscribe({ next: leave, error: leave });
+  }
+
+  /**
+   * P pauses a running game and resumes a paused one. Restart has no key on purpose: one wrong
+   * key press must not throw a game away. Arrow keys are left to the board.
+   */
+  protected onKeyDown(event: KeyboardEvent): void {
+    if (event.key.toLowerCase() !== 'p' || event.repeat || event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
+    const status = this.state()?.status;
+    if (status === 'IN_PROGRESS') {
+      event.preventDefault();
+      this.onPause();
+    } else if (status === 'PAUSED') {
+      event.preventDefault();
+      this.onResume();
+    }
+  }
+
+  /**
+   * Sends one request that changes the game, at most one at a time. On success the new state is
+   * shown, the turn's sound plays (a footstep, a teleport or a fall into a well), and the HUD is
+   * refreshed (`done`, if given, runs first); on failure the state stays and the player gets a notice.
+   */
+  private send(request: Observable<GameState>, explain: (error: unknown) => string, done?: () => void): void {
+    if (this.moving()) {
+      return;
+    }
     this.moving.set(true);
-    this.gameService.move(this.gameId, direction).subscribe({
+    request.subscribe({
       next: (state) => {
+        done?.();
         const livesLost = state.events.filter((event): event is LifeLost => event.type === 'LifeLost');
         this.timesDied.update((count) => count + livesLost.length);
         const last = livesLost.at(-1);
@@ -96,32 +207,26 @@ export class GamePageComponent {
           this.lastDeath.set(last.cause);
         }
         this.state.set(state);
+        this.sounds.playFor(state.events);
         this.notice.set(null);
         this.moving.set(false);
+        this.refreshHud();
       },
       error: (e: unknown) => {
-        this.notice.set(moveNotice(e));
+        this.notice.set(explain(e));
         this.moving.set(false);
       },
     });
   }
 
-  /** Starts the same maze over from the end screen; the end screen goes away with the new state. */
-  protected onRestart(): void {
-    this.gameService.restart(this.gameId).subscribe({
-      next: (state) => {
-        this.timesDied.set(0);
-        this.lastDeath.set('ENEMY');
-        this.state.set(state);
-        this.notice.set(null);
+  /** Asks the server for the HUD values. If that fails, the HUD keeps its last values. */
+  private refreshHud(): void {
+    this.gameService.getHud(this.gameId).subscribe({
+      next: (hud) => this.hud.set(hud),
+      error: () => {
+        // The board and the state are still right; the HUD catches up with the next answer.
       },
-      error: (e: unknown) => this.notice.set(describe(e, 'The game could not be restarted.')),
     });
-  }
-
-  /** Leaves the game from the end screen, back to the start screen. */
-  protected onQuit(): void {
-    void this.router.navigate(['/']);
   }
 }
 

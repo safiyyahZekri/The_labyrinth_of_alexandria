@@ -7,10 +7,8 @@ import { GameStatus, LifeLossCause, Position } from '../models/position';
  *
  * `type` is the simple class name and tells the events apart. Because every member of the union
  * has a different `type`, TypeScript narrows the type inside `switch (event.type)`, for example
- * `case 'LifeLost': event.cause` compiles, but `event.from` does not.
- *
- * PENDING (A): the server adds `type` with GameEvent.getType() in week 3. Until then the field
- * is missing at runtime.
+ * `case 'LifeLost': event.cause` compiles, but `event.from` does not. The server fills `type`
+ * from GameEvent.getType().
  */
 export type GameEvent = HeroMoved | LifeLost | GemCollected | Teleported | GameEnded;
 

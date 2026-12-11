@@ -243,12 +243,14 @@ public final class Maze {
      *   <li>the entrance: never, even while the hero stands on it. The hero respawns there
      *       after losing a life, so this keeps the entrance safe and a hero can lose at most
      *       one life per turn;</li>
-     *   <li>loopholes: only the one the hero stands on (a hero who just teleported);</li>
+     *   <li>loopholes: never, even while the hero stands on one. A hero who teleports lands on
+     *       a loophole, so this makes landing safe, as the entrance is after a respawn;</li>
      *   <li>floor and exit cells: always.</li>
      * </ul>
      *
      * @param p    the cell the enemy wants to step onto; must not be {@code null}
-     * @param hero the hero's position, or {@code null} if it is not known
+     * @param hero the hero's position, or {@code null} if it is not known. No cell depends on it
+     *             any more (loopholes used to); it is kept so the strategies need not change
      * @return {@code true} if an enemy may stand on {@code p}
      * @throws NullPointerException if {@code p} is {@code null}
      */
@@ -258,10 +260,7 @@ public final class Maze {
             return false;
         }
         CellType type = cells[p.y()][p.x()].type();
-        if (type == CellType.LOOPHOLE) {
-            return p.equals(hero);
-        }
-        return type != CellType.WELL && type != CellType.ENTRANCE;
+        return type != CellType.WELL && type != CellType.ENTRANCE && type != CellType.LOOPHOLE;
     }
 
     /**

@@ -1,23 +1,51 @@
 <section class="game">
   @if (loadError(); as message) {
-    <p class="error" role="alert">{{ message }}</p>
-    <a routerLink="/">Back to the start</a>
+    <div class="play">
+      <p class="error" role="alert">{{ message }}</p>
+      <a routerLink="/">Back to the start</a>
+    </div>
   } @else if (state(); as game) {
-    @if (layout(); as maze) {
-      <app-maze-board
-        [layout]="maze"
-        [hero]="game.hero"
-        [enemies]="game.enemies"
-        [gems]="game.gems"
-        [disabled]="!canMove()"
-        [fog]="game.status === 'IN_PROGRESS' || game.status === 'PAUSED'"
-        (moveRequested)="onMove($event)"
-      />
-
-      @if (game.status === 'IN_PROGRESS') {
-        <p class="hint">Use the arrow keys to move.</p>
+    <aside class="hud-slot">
+      @if (hud(); as values) {
+        <app-hud
+          [hud]="values"
+          [events]="game.events"
+          [status]="game.status"
+          [elapsedMillis]="game.elapsedMillis"
+          (pauseClicked)="onPause()"
+          (resumeClicked)="onResume()"
+          (restartClicked)="onRestart()"
+          (quitClicked)="onQuit()"
+        />
       }
-    }
+    </aside>
+
+    <div class="play">
+      @if (layout(); as maze) {
+        <app-maze-board
+          [layout]="maze"
+          [hero]="game.hero"
+          [enemies]="game.enemies"
+          [gems]="game.gems"
+          [disabled]="!canMove()"
+          [fog]="game.status === 'IN_PROGRESS' || game.status === 'PAUSED'"
+          (moveRequested)="onMove($event)"
+        />
+
+        @if (game.status === 'IN_PROGRESS') {
+          <p class="hint">Use the arrow keys to move. P pauses.</p>
+        } @else if (game.status === 'PAUSED') {
+          <p class="hint">Paused. Press P or Resume to go on.</p>
+        } @else {
+          <p class="status" role="status">Game over: {{ game.status }}.</p>
+        }
+      }
+      @if (notice(); as text) {
+        <p class="notice" role="status">{{ text }}</p>
+      }
+    </div>
+
+    <!-- The game is over: the end screen opens over the whole page. -->
     @if (outcome(); as result) {
       <app-end-screen
         [outcome]="result"
@@ -30,10 +58,9 @@
         (quit)="onQuit()"
       />
     }
-    @if (notice(); as text) {
-      <p class="notice" role="status">{{ text }}</p>
-    }
   } @else {
-    <p role="status">Loading the labyrinth…</p>
+    <div class="play">
+      <p role="status">Loading the labyrinth…</p>
+    </div>
   }
 </section>

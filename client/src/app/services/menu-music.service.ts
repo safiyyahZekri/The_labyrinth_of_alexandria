@@ -1,8 +1,9 @@
-import { DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { DestroyRef, inject, Injectable } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
 import { StartMusic } from './menu-music';
+import { SoundSettingsService } from './sound-settings.service';
 
 /**
  * The music of the menu pages (the start screen and the maze browser), shared by the whole app so
@@ -11,17 +12,21 @@ import { StartMusic } from './menu-music';
  *
  * Browsers only let sound start after the player has clicked or pressed a key, so the app frame
  * calls wake() on every click and key press; the first one starts the music if it is wanted.
+ *
+ * Whether it is wanted is the "menu" choice of SoundSettingsService, which the ♪ button and the
+ * settings panel both change through toggle() and setOn().
  */
 @Injectable({ providedIn: 'root' })
 export class MenuMusicService {
   private readonly music = new StartMusic();
-  private readonly on = signal(this.music.enabled);
+  private readonly settings = inject(SoundSettingsService);
+  private readonly on = this.settings.menu;
 
   /** False while a game is on screen. */
   private onMenu = true;
 
   /** Whether the player wants the music; remembered between visits. */
-  readonly soundOn = this.on.asReadonly();
+  readonly soundOn = this.on;
 
   constructor() {
     inject(Router)
@@ -51,9 +56,12 @@ export class MenuMusicService {
 
   /** Turns the music on or off, and remembers the choice. */
   toggle(): void {
-    const on = !this.on();
-    this.on.set(on);
-    this.music.enabled = on;
+    this.setOn(!this.on());
+  }
+
+  /** Turns the music on or off as the player chose, and remembers the choice. */
+  setOn(on: boolean): void {
+    this.settings.set('menu', on);
     if (on && this.onMenu) {
       this.music.start();
     } else {

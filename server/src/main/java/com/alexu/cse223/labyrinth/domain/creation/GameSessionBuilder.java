@@ -8,12 +8,15 @@ import com.alexu.cse223.labyrinth.domain.model.GameSession;
 import com.alexu.cse223.labyrinth.domain.model.Gem;
 import com.alexu.cse223.labyrinth.domain.model.Hero;
 import com.alexu.cse223.labyrinth.domain.model.Maze;
+import com.alexu.cse223.labyrinth.domain.model.MazeValidator;
 import com.alexu.cse223.labyrinth.domain.model.Position;
 import com.alexu.cse223.labyrinth.domain.strategy.EnemyMovementStrategy;
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -53,6 +56,9 @@ public class GameSessionBuilder {
      */
     public static final int DEFAULT_SAFE_DISTANCE = 5;
 
+    /** How many sets of enemy start cells are drawn at most before a failing {@link StartCheck} is ignored. */
+    public static final int MAX_START_DRAWS = 20;
+
     private String id;
     private Maze maze;
     private String levelName;
@@ -64,6 +70,7 @@ public class GameSessionBuilder {
     private int enemyCount = DEFAULT_ENEMY_COUNT;
     private int safeDistance = DEFAULT_SAFE_DISTANCE;
     private Clock clock;
+    private StartCheck startCheck;
 
     /**
      * Creates a builder that will use the given factory to create enemies and gems.
@@ -208,6 +215,21 @@ public class GameSessionBuilder {
     }
 
     /**
+     * Adds a test that the enemies' start cells must pass. While it fails, the enemies' start
+     * cells are drawn again, up to {@link #MAX_START_DRAWS} times; after that the first draw is
+     * used, so a game always starts. Optional: without a check the first draw is always used.
+     * The draws come from the seed, so the same seed still gives the same game.
+     *
+     * @param check the test, such as {@link WinnableStartCheck}; must not be {@code null}
+     * @return this builder, for chaining
+     * @throws NullPointerException if {@code check} is {@code null}
+     */
+    public GameSessionBuilder startCheck(StartCheck check) {
+        this.startCheck = Objects.requireNonNull(check, "check");
+        return this;
+    }
+
+    /**
      * Assembles the session: an id (random unless set with {@link #id(String)}), the hero
      * standing on the entrance, the requested number of enemies and a random handful of initial
      * gems.
@@ -219,6 +241,15 @@ public class GameSessionBuilder {
      * <p>Enemies only start on cells at least {@link #safeDistance(int) safeDistance} away from
      * the entrance. If a small maze has fewer such cells than enemies, the safe zone is dropped
      * and any free FLOOR cell is used, so a valid maze can always be played.
+     *
+     * <p>Enemies never start where they would cut the hero off from every exit: the hero cannot
+     * walk past an enemy, so an enemy cell is like a wall at the start. A drawn cell that, together
+     * with the enemies already placed, would block every route is skipped and another one is drawn.
+     * Only if every remaining cell would block (a maze with a single route) is such a cell used,
+     * so the game can still start. The same seed still gives the same placement.
+     *
+     * <p>If a {@link #startCheck(StartCheck) start check} is set, the start cells must also pass
+     * it; otherwise they are drawn again (see {@link #startCheck(StartCheck)}).
      *
      * @return a new, playable session
      * @throws IllegalStateException if the factory, the maze, the level name or the strategy
@@ -280,13 +311,58 @@ public class GameSessionBuilder {
             spawnCells = new ArrayList<>(freeCells); // small maze: no room for a safe zone
         }
 
+        List<Position> starts = drawStarts(new ArrayList<>(spawnCells), random);
+        if (startCheck != null && !startCheck.accepts(maze, starts)) {
+            List<Position> firstDraw = starts;
+            starts = null;
+            for (int draw = 2; draw <= MAX_START_DRAWS && starts == null; draw++) {
+                List<Position> again = drawStarts(new ArrayList<>(spawnCells), random);
+                if (startCheck.accepts(maze, again)) {
+                    starts = again;
+                }
+            }
+            if (starts == null) {
+                starts = firstDraw; // no draw passed: start the game anyway
+            }
+        }
+
         List<Enemy> enemies = new ArrayList<>(enemyCount);
-        for (int i = 0; i < enemyCount; i++) {
-            Position spot = takeRandom(spawnCells, random);
+        for (Position spot : starts) {
             freeCells.remove(spot); // so no gem is placed on an enemy
             enemies.add(factory.createEnemy(spot));
         }
         return enemies;
+    }
+
+    /** One draw of enemy start cells, skipping cells that would block every route (see build()). */
+    private List<Position> drawStarts(List<Position> spawnCells, RandomSource random) {
+        List<Position> starts = new ArrayList<>(enemyCount);
+        Set<Position> taken = new HashSet<>();
+        List<Position> blocking = new ArrayList<>(); // drawn cells that would cut off every exit
+        for (int i = 0; i < enemyCount; i++) {
+            Position spot = null;
+            while (spot == null && !spawnCells.isEmpty()) {
+                Position candidate = takeRandom(spawnCells, random);
+                if (leavesAnExitReachable(taken, candidate)) {
+                    spot = candidate;
+                } else {
+                    blocking.add(candidate);
+                }
+            }
+            if (spot == null) {
+                spot = blocking.remove(0); // every cell left would block: start the game anyway
+            }
+            taken.add(spot);
+            starts.add(spot);
+        }
+        return starts;
+    }
+
+    /** True if, with enemies on the taken cells and on the candidate, the hero can still reach an exit. */
+    private boolean leavesAnExitReachable(Set<Position> taken, Position candidate) {
+        Set<Position> blocked = new HashSet<>(taken);
+        blocked.add(candidate);
+        return MazeValidator.anyExitReachableAvoiding(maze, blocked);
     }
 
     private List<Gem> createInitialGems(List<Position> freeCells, RandomSource random) {

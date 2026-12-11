@@ -9,7 +9,7 @@
   font-display: swap;
 }
 
-/* The end screen's display face: Dungeon. */
+/* The end screen's face: Dungeon (public/fonts/DungeonFont.ttf). */
 @font-face {
   font-family: 'Dungeon';
   src: url('/fonts/DungeonFont.ttf') format('truetype');
@@ -114,4 +114,24 @@
   .wanderer .eye {
     animation: none;
   }
+}
+
+/*
+ * Page basics. STUB background (plum glow fading to void) until the team decides on a final one;
+ * it uses the shared palette above, so it matches the board, the HUD and the start screen.
+ */
+html,
+body {
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  color: var(--linen);
+  background: radial-gradient(ellipse at center, var(--plum) 0%, var(--void) 70%) fixed;
+  font-family: system-ui, sans-serif;
+}
+
+a {
+  color: var(--gold);
 }
