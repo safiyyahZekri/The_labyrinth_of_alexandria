@@ -210,7 +210,7 @@ describe('EndScreenComponent', () => {
       await render('WON');
 
       const sound = audio();
-      expect(sound.src).toBe('sounds/end-screen.mp3');
+      expect(sound.src).toBe('sounds/end-of-an-era.ogg');
       expect(sound.playCalls).toBe(1);
       expect(sound.volume).toBe(0.6);
       expect(sound.muted).toBe(false);

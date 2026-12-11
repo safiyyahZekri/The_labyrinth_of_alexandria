@@ -6,7 +6,7 @@ export type EndOutcome = 'WON' | 'LOST';
 
 /** The sound for each outcome, served from public/sounds/. */
 const OUTCOME_SOUNDS: Readonly<Record<EndOutcome, string>> = {
-  WON: 'sounds/end-screen.mp3',
+  WON: 'sounds/end-of-an-era.ogg',
   LOST: 'sounds/alphix-game-over-417465.mp3',
 };
 

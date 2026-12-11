@@ -11,10 +11,14 @@ const GEM: GameEvent = { type: 'GemCollected', turnNumber: 1, position: { x: 2, 
 const WON: GameEvent = { type: 'GameEnded', turnNumber: 1, status: 'WON' };
 
 describe('soundOfTurn', () => {
-  it('is a footstep when the hero only walked, even onto a gem or the exit', () => {
+  it('is a footstep when the hero only walked, even onto the exit', () => {
     expect(soundOfTurn([MOVED])).toBe('footstep');
-    expect(soundOfTurn([MOVED, GEM])).toBe('footstep');
     expect(soundOfTurn([MOVED, WON])).toBe('footstep');
+  });
+
+  it('is the gem sound when the hero picked up a gem, also at the 5-life cap', () => {
+    expect(soundOfTurn([MOVED, GEM])).toBe('gem');
+    expect(soundOfTurn([MOVED, { ...GEM, lives: 5 } as GameEvent])).toBe('gem');
   });
 
   it('is the teleport sound when the hero teleported', () => {
@@ -25,8 +29,12 @@ describe('soundOfTurn', () => {
     expect(soundOfTurn([MOVED, FELL, MOVED])).toBe('well');
   });
 
-  it('is silent when an enemy caught the hero, and for pause, resume and restart', () => {
-    expect(soundOfTurn([MOVED, CAUGHT, MOVED])).toBeNull();
+  it('is the ghost sound when an enemy caught the hero, even after a gem', () => {
+    expect(soundOfTurn([MOVED, CAUGHT, MOVED])).toBe('ghost');
+    expect(soundOfTurn([MOVED, GEM, CAUGHT, MOVED])).toBe('ghost');
+  });
+
+  it('is silent for pause, resume and restart', () => {
     expect(soundOfTurn([])).toBeNull();
   });
 });
@@ -88,11 +96,14 @@ describe('GameSoundsService', () => {
     sounds.playFor([MOVED, TELEPORTED]);
     sounds.playFor([MOVED, FELL, MOVED]);
     sounds.playFor([MOVED, CAUGHT, MOVED]);
+    sounds.playFor([MOVED, GEM]);
     await flush();
 
     expect(played(GAME_SOUND_URLS.footstep)).toBe(1);
     expect(played(GAME_SOUND_URLS.teleport)).toBe(1);
     expect(played(GAME_SOUND_URLS.well)).toBe(1);
+    expect(played(GAME_SOUND_URLS.ghost)).toBe(1);
+    expect(played(GAME_SOUND_URLS.gem)).toBe(1);
   });
 
   it('loops the ambience while asked, and stops it', async () => {

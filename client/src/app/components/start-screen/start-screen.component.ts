@@ -22,7 +22,7 @@ export type StartView = 'menu' | 'settings' | 'credits';
 /** The sound switches of the settings panel, in the order shown. */
 export const SOUND_OPTIONS: readonly { group: SoundGroup; name: string; where: string }[] = [
   { group: 'menu', name: 'Menu music', where: 'Start screen and maze browser' },
-  { group: 'game', name: 'Game sounds', where: 'Footsteps, teleports, wells and the dungeon' },
+  { group: 'game', name: 'Game sounds', where: 'Steps, gems, teleports, wells, ghosts and the dungeon' },
   { group: 'end', name: 'End screen', where: 'Win and game-over sounds' },
 ];
 

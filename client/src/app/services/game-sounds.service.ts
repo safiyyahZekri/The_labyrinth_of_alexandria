@@ -5,37 +5,49 @@ import { SoundSettingsService } from './sound-settings.service';
 /** The sounds of a game, served from public/sounds/. */
 export const GAME_SOUND_URLS = {
   footstep: '/sounds/footstep-concrete-1.ogg',
-  well: '/sounds/well-fall.mp3',
+  well: '/sounds/well-fall.wav',
+  ghost: '/sounds/ghost-kill.wav',
   teleport: '/sounds/teleport.wav',
+  gem: '/sounds/gem-collect.wav',
   ambient: '/sounds/dungeon-ambient.ogg',
 } as const;
 
 /** One of the short sounds a turn can make. */
-export type TurnSound = 'footstep' | 'well' | 'teleport';
+export type TurnSound = 'footstep' | 'well' | 'ghost' | 'teleport' | 'gem';
 
 /** How loud each sound plays, from 0 to 1. The ambience stays well under the effects. */
 const VOLUME: Readonly<Record<TurnSound | 'ambient', number>> = {
   footstep: 0.5,
   well: 0.7,
+  ghost: 0.7,
   teleport: 0.6,
+  gem: 0.6,
   ambient: 0.3,
 };
 
 /**
- * The sound a turn makes, from its events, or null for a silent one:
+ * The sound a turn makes, from its events, or null for a silent one. A turn makes one sound only;
+ * when several things happened, the first of these wins:
  *  - falling into a well: the well sound;
+ *  - being caught by a ghost (an enemy): the ghost sound;
  *  - teleporting: the teleport sound;
+ *  - picking up a gem, whether or not it gave a life (at 5 lives it does not): the gem sound;
  *  - a plain walk (the hero moved, nothing else happened to them): a footstep. One turn is one
  *    step onto the next cell, so one footstep, not two.
- * Being caught by an enemy has no sound of its own. Pause, resume and restart answer with no
- * events, so they are silent.
+ * Pause, resume and restart answer with no events, so they are silent.
  */
 export function soundOfTurn(events: readonly GameEvent[]): TurnSound | null {
   if (events.some((e) => e.type === 'LifeLost' && e.cause === 'WELL')) {
     return 'well';
   }
+  if (events.some((e) => e.type === 'LifeLost' && e.cause === 'ENEMY')) {
+    return 'ghost';
+  }
   if (events.some((e) => e.type === 'Teleported')) {
     return 'teleport';
+  }
+  if (events.some((e) => e.type === 'GemCollected')) {
+    return 'gem';
   }
   if (events.some((e) => e.type === 'HeroMoved') && !events.some((e) => e.type === 'LifeLost')) {
     return 'footstep';
