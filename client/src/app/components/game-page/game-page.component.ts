@@ -42,6 +42,12 @@ export class GamePageComponent {
   /** A note about the last move, such as a wall in the way; cleared by the next move that works. */
   protected readonly notice = signal<string | null>(null);
 
+  /**
+   * Lives lost in this game, for the win screen. Counted from the LifeLost events of each move,
+   * because the server sends only the last turn's events; it starts again from 0 on restart.
+   */
+  protected readonly timesDied = signal(0);
+
   /** Moves are accepted while the game runs and no earlier move is still being answered. */
   protected readonly canMove = computed(
     () => this.state()?.status === 'IN_PROGRESS' && !this.moving(),
@@ -78,6 +84,8 @@ export class GamePageComponent {
     this.moving.set(true);
     this.gameService.move(this.gameId, direction).subscribe({
       next: (state) => {
+        const livesLost = state.events.filter((event) => event.type === 'LifeLost').length;
+        this.timesDied.update((count) => count + livesLost);
         this.state.set(state);
         this.notice.set(null);
         this.moving.set(false);
@@ -93,6 +101,7 @@ export class GamePageComponent {
   protected onRestart(): void {
     this.gameService.restart(this.gameId).subscribe({
       next: (state) => {
+        this.timesDied.set(0);
         this.state.set(state);
         this.notice.set(null);
       },

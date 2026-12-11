@@ -19,7 +19,14 @@
       }
     }
     @if (outcome(); as result) {
-      <app-end-screen [outcome]="result" (restart)="onRestart()" (quit)="onQuit()" />
+      <app-end-screen
+        [outcome]="result"
+        [turns]="game.turn"
+        [gems]="game.gemsCollected"
+        [timesDied]="timesDied()"
+        (restart)="onRestart()"
+        (quit)="onQuit()"
+      />
     }
     @if (notice(); as text) {
       <p class="notice" role="status">{{ text }}</p>

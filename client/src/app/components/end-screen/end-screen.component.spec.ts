@@ -1,5 +1,13 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { EndOutcome, EndScreenComponent } from './end-screen.component';
+import {
+  COUNT_DURATION,
+  COUNT_GAP,
+  COUNT_START_DELAY,
+  EndOutcome,
+  EndScreenComponent,
+  HERO_TIMELINE,
+  STOP_AT,
+} from './end-screen.component';
 
 /** Stands in for the browser's Audio so tests never make real sound, and records what the component does with it. */
 class FakeAudio {
@@ -79,11 +87,15 @@ describe('EndScreenComponent', () => {
   });
 
   describe('text', () => {
-    it('shows the "Game Over" title for both outcomes', async () => {
-      for (const outcome of ['WON', 'LOST'] as const) {
-        const el = await render(outcome);
-        expect(el.querySelector('.title')?.textContent?.trim()).toBe('Game Over');
-      }
+    it('shows the "Game Over" title on a loss', async () => {
+      const el = await render('LOST');
+      expect(el.querySelector('.title')?.textContent?.trim()).toBe('Game Over');
+    });
+
+    it('has no "Game Over" title on a win', async () => {
+      const el = await render('WON');
+      expect(el.querySelector('.title')).toBeNull();
+      expect(el.textContent).not.toContain('Game Over');
     });
 
     it('shows "You Lost", "Try again" and "Quit" after a loss', async () => {
@@ -165,6 +177,12 @@ describe('EndScreenComponent', () => {
       expect(dialog.getAttribute('aria-modal')).toBe('true');
       const labelId = dialog.getAttribute('aria-labelledby')!;
       expect(el.querySelector(`#${labelId}`)?.textContent?.trim()).toBe('Game Over');
+    });
+
+    it('is labelled by "You Won" on a win', async () => {
+      const el = await render('WON');
+      const labelId = el.querySelector('[role="dialog"]')!.getAttribute('aria-labelledby')!;
+      expect(messageText(el.querySelector<HTMLElement>(`#${labelId}`)!.parentElement!)).toBe('You Won');
     });
 
     it('uses real buttons that do not submit forms', async () => {
@@ -328,6 +346,112 @@ describe('EndScreenComponent', () => {
       fixture.destroy();
 
       expect(sound.paused).toBe(true);
+    });
+  });
+
+  describe('win stats', () => {
+    /** Milliseconds for one card to count up and the pause after it (the count rounds up to whole steps). */
+    const PER_CARD = COUNT_DURATION + 60 + COUNT_GAP;
+
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    async function renderWin(): Promise<HTMLElement> {
+      fixture.componentRef.setInput('turns', 42);
+      fixture.componentRef.setInput('gems', 7);
+      fixture.componentRef.setInput('timesDied', 2);
+      return render('WON');
+    }
+
+    function values(el: HTMLElement): string[] {
+      return Array.from(el.querySelectorAll('.stat-value')).map((v) => v.textContent!.trim());
+    }
+
+    function shown(el: HTMLElement): number {
+      return el.querySelectorAll('.stat.shown').length;
+    }
+
+    async function advance(ms: number): Promise<void> {
+      vi.advanceTimersByTime(ms);
+      fixture.detectChanges();
+    }
+
+    it('shows turns, gems and times died cards on a win', async () => {
+      const el = await renderWin();
+      const labels = Array.from(el.querySelectorAll('.stat-label')).map((l) => l.textContent!.trim());
+      expect(labels).toEqual(['Turns', 'Gems', 'Times died']);
+      expect(values(el)).toEqual(['0', '0', '0']);
+      expect(shown(el)).toBe(0);
+    });
+
+    it('has no stats and no escape scene on a loss', async () => {
+      const el = await render('LOST');
+      expect(el.querySelector('.stats')).toBeNull();
+      expect(el.querySelector('.scene')).toBeNull();
+    });
+
+    it('plays the escape: run, look back, run on, rest, realise, then cheer for good', async () => {
+      const el = await renderWin();
+      const phase = () => el.querySelector('.runner')!.getAttribute('data-phase');
+      expect(phase()).toBe('run');
+
+      let now = 0;
+      for (const [name, at] of HERO_TIMELINE.slice(1)) {
+        await advance(at - now - 1);
+        expect(phase()).not.toBe(name);
+        await advance(1);
+        expect(phase()).toBe(name);
+        now = at;
+      }
+      await advance(60_000);
+      expect(phase()).toBe('cheer');
+    });
+
+    it('shows the title, cards and buttons only once the hero stops running', async () => {
+      const el = await renderWin();
+      const panel = el.querySelector('.panel')!;
+      expect(panel.classList).not.toContain('revealed');
+
+      await advance(STOP_AT - 1);
+      expect(panel.classList).not.toContain('revealed');
+      expect(shown(el)).toBe(0);
+
+      await advance(1);
+      expect(panel.classList).toContain('revealed');
+    });
+
+    it('counts each card up from 0 in turn after the hero stops', async () => {
+      const el = await renderWin();
+
+      await advance(COUNT_START_DELAY + COUNT_DURATION / 2);
+      expect(shown(el)).toBe(1);
+      const halfway = Number(values(el)[0]);
+      expect(halfway).toBeGreaterThan(0);
+      expect(halfway).toBeLessThan(42);
+      expect(values(el).slice(1)).toEqual(['0', '0']);
+
+      await advance(COUNT_DURATION / 2 + 60 + COUNT_GAP);
+      expect(values(el)[0]).toBe('42');
+      expect(shown(el)).toBe(2);
+
+      await advance(PER_CARD);
+      expect(values(el)[1]).toBe('7');
+
+      await advance(PER_CARD);
+      expect(values(el)).toEqual(['42', '7', '2']);
+      expect(shown(el)).toBe(3);
+    });
+
+    it('names each card with its final number for screen readers', async () => {
+      const el = await renderWin();
+      const names = Array.from(el.querySelectorAll('.stat')).map((s) => s.getAttribute('aria-label'));
+      expect(names).toEqual(['Turns: 42', 'Gems: 7', 'Times died: 2']);
+    });
+
+    it('stops counting when the screen goes away', async () => {
+      await renderWin();
+      fixture.destroy();
+      expect(vi.getTimerCount()).toBe(0);
     });
   });
 });

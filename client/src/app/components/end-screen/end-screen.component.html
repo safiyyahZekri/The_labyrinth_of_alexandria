@@ -1,8 +1,55 @@
 <div class="backdrop" [class.won]="outcome() === 'WON'">
-  <section class="panel" role="dialog" aria-modal="true" aria-labelledby="end-title">
+  @if (outcome() === 'WON') {
+    <!-- The escape: the dungeon behind, the hero running out of it towards us. -->
+    <div class="scene" aria-hidden="true">
+      <div class="scene-box">
+        <!-- The storm breaks the moment the door slams: clouds roll over, lightning strikes. -->
+        <div class="blood-moon"></div>
+        <div class="blood-moon-glow"></div>
+        <!-- The hall's eye watches the hero run, then glares when he wins. -->
+        <div class="hall-eye"></div>
+        <div class="storm-dim"></div>
+        <div class="hall-eye-glow"></div>
+        <div class="clouds"></div>
+        <div class="bolt b1"></div>
+        <div class="bolt b2"></div>
+        <div class="bolt b3"></div>
+        <div class="torch-glow left"></div>
+        <div class="torch-glow right"></div>
+        <!-- Fire bursts into the doorway behind the hero, then a steel door slams down on it. -->
+        <div class="door-glow"></div>
+        <div class="doorway">
+          <div class="door-fire"></div>
+          <div class="steel-door"></div>
+        </div>
+        <span class="dust left"></span>
+        <span class="dust right"></span>
+        <div class="runner" [attr.data-phase]="phase()">
+          <div class="hero-shadow"></div>
+          <div class="hero-jump">
+            <div class="hero-sprite"></div>
+          </div>
+          <span class="exclaim">!</span>
+          <span class="sparkle s1"></span>
+          <span class="sparkle s2"></span>
+          <span class="sparkle s3"></span>
+          <span class="sparkle s4"></span>
+        </div>
+        <div class="flash b1"></div>
+        <div class="flash b2"></div>
+        <div class="flash b3"></div>
+      </div>
+    </div>
+  }
+
+  <section class="panel" [class.revealed]="revealed()" role="dialog" aria-modal="true"
+    [attr.aria-labelledby]="outcome() === 'WON' ? 'end-message' : 'end-title'">
     <header class="heading">
-      <h1 id="end-title" class="title">Game Over</h1>
-      <p class="message">
+      <!-- A win needs no "Game Over": the hero got out. -->
+      @if (outcome() === 'LOST') {
+        <h1 id="end-title" class="title">Game Over</h1>
+      }
+      <p id="end-message" class="message">
         @for (char of message().split(''); track $index) {
           <span class="letter" [class.blood-source]="!!dripAt($index)"
             >{{ char === ' ' ? '\u00a0' : char }}@if (dripAt($index); as drip) {
@@ -49,6 +96,21 @@
         }
       </p>
     </header>
+
+    @if (outcome() === 'WON') {
+      <div class="win-body">
+        <ul class="stats" aria-label="Your game">
+          @for (stat of stats(); track stat.label; let i = $index) {
+            <li class="stat" [class.shown]="i < cardsShown()" [attr.aria-label]="stat.label + ': ' + stat.value">
+              <img class="stat-icon" [class.gem]="stat.label === 'Gems'" [src]="stat.icon" alt="" aria-hidden="true" />
+              <span class="stat-label" aria-hidden="true">{{ stat.label }}</span>
+              <span class="stat-value" aria-hidden="true">{{ counts()[i] }}</span>
+            </li>
+          }
+        </ul>
+
+      </div>
+    }
 
     <div class="actions">
       <button type="button" class="btn" (click)="restart.emit()">{{ restartLabel() }}</button>
