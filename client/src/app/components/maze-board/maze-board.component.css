@@ -1,8 +1,9 @@
 /*
  * The terrain is drawn from a sprite atlas, public/sprites/maze-tiles.png, baked from the artist's
  * sheet by client/tools/sprites/bake.py. maze-tiles.ts picks each cell's tiles and passes them in as
- * --floor, --tile-col and --tile-row; the fog of war adds data-fog and --light. Gems are drawn from
- * the same atlas (GEM_TILE); the hero and enemies are still plain CSS shapes.
+ * --floor, --tile-col and --tile-row; the fog of war adds data-fog. Gems are drawn from
+ * the same atlas (GEM_TILE). The hero, the hooded enemies, his torchlight and the exits' glow look
+ * as they do in the end screen's maze scenes (maze-death-scene), with the same sprites.
  * Colours come from one palette ("Torchlit Catacomb"), set as custom properties on :host.
  */
 :host {
@@ -20,28 +21,59 @@
   --atlas-rows: 6;
 }
 
-.board {
+/*
+ * The camera, as in the end screen's maze scenes: a window onto the maze, close up, that keeps the
+ * hero in the middle and slides after him as he moves. At the maze's edges it stops, so it never
+ * shows past the outer wall; a maze smaller than the window sits in its middle.
+ * The page around the board may set (they inherit in) the window's size, --board-max-width and
+ * --board-max-height; how close up it is, --board-rows-in-view; and its frame's width,
+ * --board-frame. Without them the defaults below apply.
+ */
+.viewport {
+  --view-w: var(--board-max-width, min(92vw, 64rem));
+  --view-h: var(--board-max-height, min(80vh, 42rem));
   /*
-   * --cols and --rows are set from the layout; the cell shrinks so wide mazes still fit the screen.
-   * The page around the board may set --board-max-cell, --board-max-width and --board-max-height
-   * (they inherit into the board); without them the defaults below apply.
+   * Close up: about five and a half rows of the maze in the window unless the page says otherwise,
+   * as in the cutscenes. Whole pixels, so no hairline shows between two tiles.
    */
-  --cell: min(
-    var(--board-max-cell, 2rem),
-    calc(var(--board-max-width, min(92vw, 55rem)) / var(--cols)),
-    calc(var(--board-max-height, 100vh) / var(--rows))
+  --cell: round(
+    down,
+    min(calc(var(--view-h) / var(--board-rows-in-view, 5.5)), calc(var(--view-w) / 9)),
+    1px
   );
-  /* The whole atlas scaled so that one of its tiles is one cell. */
-  --atlas-size: calc(var(--atlas-cols) * var(--cell)) calc(var(--atlas-rows) * var(--cell));
 
   position: relative;
+  width: min(var(--view-w), calc(var(--cols) * var(--cell)));
+  height: min(var(--view-h), calc(var(--rows) * var(--cell)));
+  overflow: hidden;
+  background: var(--void);
+  border: var(--board-frame, 4px) solid var(--stone-light);
+  box-shadow: 0 0 0 var(--board-frame, 4px) var(--void);
+}
+
+.board {
+  /* The whole atlas scaled so that one of its tiles is one cell. */
+  --atlas-size: calc(var(--atlas-cols) * var(--cell)) calc(var(--atlas-rows) * var(--cell));
+  /* How much of the window the maze leaves over in each direction (negative when it is bigger). */
+  --spare-x: calc(min(var(--view-w), var(--cols) * var(--cell)) - var(--cols) * var(--cell));
+  --spare-y: calc(min(var(--view-h), var(--rows) * var(--cell)) - var(--rows) * var(--cell));
+
+  position: absolute;
+  left: 0;
+  top: 0;
   display: grid;
   grid-template-columns: repeat(var(--cols), var(--cell));
   grid-auto-rows: var(--cell);
   width: fit-content;
   background: var(--void);
-  border: 4px solid var(--stone-light);
-  box-shadow: 0 0 0 4px var(--void);
+  /*
+   * The hero in the middle of the window, but never showing past the maze's edges; on whole
+   * pixels, so the joins between tiles stay sharp.
+   */
+  translate:
+    round(clamp(var(--spare-x), calc(min(var(--view-w), var(--cols) * var(--cell)) / 2 - (var(--hx) + 0.5) * var(--cell)), 0px), 1px)
+    round(clamp(var(--spare-y), calc(min(var(--view-h), var(--rows) * var(--cell)) / 2 - (var(--hy) + 0.5) * var(--cell)), 0px), 1px);
+  transition: translate 220ms ease-out;
 }
 
 .cell {
@@ -51,13 +83,12 @@
       var(--atlas-size) no-repeat,
     var(--atlas) calc(var(--floor) * var(--cell) * -1) 0 / var(--atlas-size) no-repeat;
   image-rendering: pixelated;
-  filter: brightness(var(--light, 1));
   transition: filter 200ms ease-out;
 }
 
 /* Fog of war (fog.ts): seen before is dim and grey; never seen is the void. */
 .cell[data-fog='remembered'] {
-  filter: brightness(0.35) saturate(0.4);
+  filter: brightness(0.75) saturate(0.7);
 }
 
 .cell[data-fog='hidden'] {
@@ -89,19 +120,132 @@
   height: 64%;
 }
 
-.hero::before {
-  background: var(--linen);
-  box-shadow:
-    0 0 0 2px var(--turquoise),
-    inset -2px -2px 0 rgb(0 0 0 / 25%);
+/*
+ * The hero and the enemies are sprites exactly one cell in size, so two of them in cells next to
+ * each other never overlap (in the cutscenes they stand a little taller than their cell).
+ */
+.hero::before,
+.enemy::before {
+  content: none;
 }
 
-.enemy::before {
-  background:
-    linear-gradient(var(--linen), var(--linen)) 25% 35% / 18% 18% no-repeat,
-    linear-gradient(var(--linen), var(--linen)) 75% 35% / 18% 18% no-repeat,
-    var(--crimson);
-  box-shadow: inset -2px -2px 0 rgb(0 0 0 / 30%);
+.hero-sprite,
+.enemy-sprite {
+  position: absolute;
+  inset: 0;
+  image-rendering: pixelated;
+}
+
+/* From the front, holding up his flickering torch (hero.png: 6 frames)... */
+.hero-sprite {
+  background: url('/sprites/hero.png') 0 0 / 600% 100% no-repeat;
+  animation: frames-6 0.9s steps(6) infinite;
+}
+
+/* ...turned to the left... */
+.hero[data-facing='left'] .hero-sprite {
+  scale: -1 1;
+}
+
+/* ...or from behind, going up the maze (hero-maze.png row 0, standing). */
+.hero[data-facing='up'] .hero-sprite {
+  background: url('/sprites/hero-maze.png') 33.333% 0 / 400% 200% no-repeat;
+  animation: none;
+}
+
+@keyframes frames-6 {
+  from { background-position-x: 0; }
+  to { background-position-x: 120%; }
+}
+
+/* A hooded enemy, swaying (maze-enemy.png: 3 frames; its second row is the eyes alone). */
+.enemy-sprite {
+  background: url('/sprites/maze-enemy.png') 0 0 / 300% 200% no-repeat;
+  animation: enemy-sway 0.6s steps(2) infinite;
+}
+
+@keyframes enemy-sway {
+  from { background-position-x: 0; }
+  to { background-position-x: 100%; }
+}
+
+/*
+ * His torchlight: the dark of the maze everywhere but round him, flickering. Past the edge of his
+ * sight the dark is deep, but cells he has seen still show faintly through it.
+ */
+.torchlight {
+  position: absolute;
+  left: calc((var(--x) + 0.5) * var(--cell));
+  top: calc((var(--y) + 0.5) * var(--cell));
+  /* Big enough to darken the whole board from any corner of it. */
+  width: calc(var(--cell) * 2 * max(var(--cols), var(--rows)) + var(--cell) * 2);
+  height: calc(var(--cell) * 2 * max(var(--cols), var(--rows)) + var(--cell) * 2);
+  translate: -50% -50%;
+  background: radial-gradient(
+    circle closest-side,
+    rgb(6 5 10 / 0%) 0,
+    rgb(6 5 10 / 0%) calc(var(--cell) * 1.4),
+    rgb(6 5 10 / 35%) calc(var(--cell) * 2.8),
+    rgb(6 5 10 / 70%) calc(var(--cell) * var(--sight)),
+    rgb(6 5 10 / 80%) calc(var(--cell) * (var(--sight) + 2))
+  );
+  pointer-events: none;
+  transition:
+    left 120ms steps(3),
+    top 120ms steps(3);
+  animation: torch-flicker 0.28s ease-in-out infinite alternate;
+}
+
+@keyframes torch-flicker {
+  from { scale: 0.97; }
+  to { scale: 1.03; }
+}
+
+/* Lights over the dark, each centred on its cell. */
+.glow {
+  position: absolute;
+  left: calc(var(--x) * var(--cell));
+  top: calc(var(--y) * var(--cell));
+  width: var(--cell);
+  height: var(--cell);
+  pointer-events: none;
+}
+
+/* An exit's light, seen from far off through the dark. */
+.exit-light::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--cell) * 3);
+  height: calc(var(--cell) * 3);
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgb(255 246 220 / 50%) 0,
+    rgb(255 236 190 / 30%) 14%,
+    rgb(255 220 150 / 12%) 36%,
+    rgb(255 220 150 / 0%) 66%
+  );
+  mix-blend-mode: screen;
+  animation: exit-pulse 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes exit-pulse {
+  from { scale: 0.92; }
+  to { scale: 1.06; }
+}
+
+/* An enemy's eyes, glowing red over the dark; they move with it. */
+.eyes {
+  transition:
+    left 120ms steps(3),
+    top 120ms steps(3);
+}
+
+.eyes .enemy-sprite {
+  background-position-y: 100%;
 }
 
 /* The gem's tile from the atlas (GEM_TILE in maze-tiles.ts), a whole cell in size. */
@@ -113,9 +257,27 @@
   image-rendering: pixelated;
 }
 
+/* A jump (a restart, back to the entrance, a loophole): everything is put in place at once. */
+.viewport.jumped .board,
+.viewport.jumped .entity,
+.viewport.jumped .torchlight,
+.viewport.jumped .eyes {
+  transition: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .board,
   .entity,
-  .cell {
+  .cell,
+  .torchlight,
+  .eyes {
     transition: none;
+  }
+
+  .hero-sprite,
+  .enemy-sprite,
+  .torchlight,
+  .exit-light::before {
+    animation: none;
   }
 }

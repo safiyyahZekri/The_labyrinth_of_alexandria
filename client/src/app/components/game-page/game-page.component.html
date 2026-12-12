@@ -8,6 +8,7 @@
     <aside class="hud-slot">
       @if (hud(); as values) {
         <app-hud
+          layout="overlay"
           [hud]="values"
           [events]="game.events"
           [status]="game.status"
@@ -25,6 +26,7 @@
         <app-maze-board
           [layout]="maze"
           [hero]="game.hero"
+          [turn]="game.turn"
           [enemies]="game.enemies"
           [gems]="game.gems"
           [disabled]="!canMove()"

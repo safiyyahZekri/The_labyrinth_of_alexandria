@@ -8,7 +8,9 @@ import {
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { GameEvent, GameStatus, Hud } from '../../models';
 import { GEM_TILE } from '../maze-board/maze-tiles';
 
@@ -55,6 +57,22 @@ export function compassPoint(degrees: number): string {
   return COMPASS_POINTS[Math.round(wrapped / 45) % 8];
 }
 
+/**
+ * How the HUD is laid out: 'panel', a box with every value and the buttons; or 'overlay', a few
+ * values spread over the edges of a full-window board (compass and position top middle, time top
+ * right, lives and gems bottom middle), with no buttons (P still pauses).
+ */
+export type HudLayout = 'panel' | 'overlay';
+
+/**
+ * The colour the screen's edges pulse with for what just happened (overlay layout): 'hurt' (red)
+ * for a lost life, 'gem' (green) for a gem, 'life' (light blue) for a gem that also gave a life.
+ */
+export type Pulse = 'hurt' | 'gem' | 'life';
+
+/** How long the screen's edges pulse, in milliseconds. */
+const PULSE_MILLIS = 700;
+
 /** The most lives the hero can have (the server caps it at 5), so the HUD shows 5 hearts. */
 export const MAX_LIVES = 5;
 
@@ -89,6 +107,7 @@ export function dangerFor(lives: number): Danger {
  * The art comes from public/sprites/hud-*.png, drawn by client/tools/sprites/hud_sprites.py.
  */
 @Component({
+  imports: [NgTemplateOutlet],
   selector: 'app-hud',
   styleUrl: './hud.component.css',
   templateUrl: './hud.component.html',
@@ -103,6 +122,8 @@ export class HudComponent {
   readonly status = input<GameStatus>('IN_PROGRESS');
   /** Elapsed time as of the last server response, in milliseconds (GameState.elapsedMillis). */
   readonly elapsedMillis = input(0);
+  /** A panel (the default), or values spread over a full-window board (see HudLayout). */
+  readonly layout = input<HudLayout>('panel');
 
   /** The player clicked Pause. */
   readonly pauseClicked = output<void>();
@@ -145,6 +166,14 @@ export class HudComponent {
   /** True for a moment after a turn in which a gem was collected: the heart that lit up pops. */
   protected readonly gemPop = signal(false);
 
+  /**
+   * The pulse of the screen's edges for the last turn, while it lasts; `id` is new for every
+   * pulse, so two pulses of the same colour in a row each play.
+   */
+  protected readonly pulse = signal<{ kind: Pulse; id: number } | null>(null);
+  private pulseCount = 0;
+  private pulseTimer: ReturnType<typeof setTimeout> | undefined;
+
   /** The Quit button: asks first. */
   protected askQuit(): void {
     this.confirmingQuit.set(true);
@@ -167,8 +196,12 @@ export class HudComponent {
   constructor() {
     // Elapsed time: always start from the server's value, and while the game runs keep the
     // clock moving locally. The effect re-runs (and the old interval is cleared) whenever a
-    // new server value or status arrives, so the screen can never drift away from the server.
+    // new server value, status, game state (its events) or set of HUD values arrives, so the screen
+    // can never drift away from the server. A restart sends the same 0 as the start of a game did,
+    // so the clock also starts again with every new state, at once, before the HUD values follow.
     effect((onCleanup) => {
+      this.hud();
+      this.events();
       const serverMillis = this.elapsedMillis();
       this.displayedMillis.set(serverMillis);
       if (this.isRunning()) {
@@ -185,17 +218,28 @@ export class HudComponent {
     // the numbers: LifeLost makes the heart shake, GemCollected makes it pop.
     effect(() => {
       const events = this.events();
-      if (events.some((event) => event.type === 'LifeLost')) {
+      const lostLife = events.some((event) => event.type === 'LifeLost');
+      const gem = events.find((event) => event.type === 'GemCollected');
+      if (lostLife) {
         this.startFlash();
       }
-      if (events.some((event) => event.type === 'GemCollected')) {
+      if (gem) {
         this.startPop();
+      }
+      // The screen's edges: red for a lost life; for a gem, light blue if it raised the lives
+      // (the HUD still shows the lives from before the turn), green if they were already full.
+      if (lostLife) {
+        this.startPulse('hurt');
+      } else if (gem) {
+        const livesBefore = untracked(() => this.hud().lives);
+        this.startPulse(gem.lives > livesBefore ? 'life' : 'gem');
       }
     });
 
     inject(DestroyRef).onDestroy(() => {
       clearTimeout(this.flashTimer);
       clearTimeout(this.popTimer);
+      clearTimeout(this.pulseTimer);
     });
   }
 
@@ -203,6 +247,12 @@ export class HudComponent {
     clearTimeout(this.flashTimer);
     this.lifeLostFlash.set(true);
     this.flashTimer = setTimeout(() => this.lifeLostFlash.set(false), FLASH_MILLIS);
+  }
+
+  private startPulse(kind: Pulse): void {
+    clearTimeout(this.pulseTimer);
+    this.pulse.set({ kind, id: ++this.pulseCount });
+    this.pulseTimer = setTimeout(() => this.pulse.set(null), PULSE_MILLIS);
   }
 
   private startPop(): void {

@@ -66,7 +66,7 @@ export class GamePageComponent {
    */
   protected readonly timesDied = signal(0);
 
-  /** What took the hero's last life (a well or an enemy); the maze loss scene shows him dying that way. */
+  /** What took the hero's last life (a well or an enemy); the loss scene shows him dying that way. */
   protected readonly lastDeath = signal<LifeLossCause>('ENEMY');
 
   /** How the game ended, which opens the end screen; null while it is still being played. */
@@ -148,11 +148,16 @@ export class GamePageComponent {
 
   /** The HUD's Restart button: the same maze, level and seed from turn 0, in any status. */
   protected onRestart(): void {
-    this.send(this.gameService.restart(this.gameId), (e) => describe(e, 'The game could not be restarted.'), () => {
-      // A new game: no lives lost yet.
-      this.timesDied.set(0);
-      this.lastDeath.set('ENEMY');
-    });
+    this.send(
+      this.gameService.restart(this.gameId),
+      (e) => describe(e, 'The game could not be restarted.'),
+      () => {
+        // A new game: no lives lost yet.
+        this.timesDied.set(0);
+        this.lastDeath.set('ENEMY');
+      },
+      true,
+    );
   }
 
   /**
@@ -191,14 +196,27 @@ export class GamePageComponent {
    * Sends one request that changes the game, at most one at a time. On success the new state is
    * shown, the turn's sound plays (a footstep, a teleport or a fall into a well), and the HUD is
    * refreshed (`done`, if given, runs first); on failure the state stays and the player gets a notice.
+   *
+   * A restart (`always`) goes even while another request is on its way, so it answers at once,
+   * however fast the player moves or clicks; only the answer to the newest request is shown, so a
+   * move answered late cannot undo it.
    */
-  private send(request: Observable<GameState>, explain: (error: unknown) => string, done?: () => void): void {
-    if (this.moving()) {
+  private send(
+    request: Observable<GameState>,
+    explain: (error: unknown) => string,
+    done?: () => void,
+    always = false,
+  ): void {
+    if (this.moving() && !always) {
       return;
     }
+    const sent = ++this.requestsSent;
     this.moving.set(true);
     request.subscribe({
       next: (state) => {
+        if (sent !== this.requestsSent) {
+          return; // a newer request was sent since: its answer counts
+        }
         done?.();
         const livesLost = state.events.filter((event): event is LifeLost => event.type === 'LifeLost');
         this.timesDied.update((count) => count + livesLost.length);
@@ -213,16 +231,29 @@ export class GamePageComponent {
         this.refreshHud();
       },
       error: (e: unknown) => {
+        if (sent !== this.requestsSent) {
+          return;
+        }
         this.notice.set(explain(e));
         this.moving.set(false);
       },
     });
   }
 
+  /** How many requests that change the game have been sent; the newest one's answer is shown. */
+  private requestsSent = 0;
+  /** The same for the HUD values, so a late answer does not show old values. */
+  private hudRequestsSent = 0;
+
   /** Asks the server for the HUD values. If that fails, the HUD keeps its last values. */
   private refreshHud(): void {
+    const sent = ++this.hudRequestsSent;
     this.gameService.getHud(this.gameId).subscribe({
-      next: (hud) => this.hud.set(hud),
+      next: (hud) => {
+        if (sent === this.hudRequestsSent) {
+          this.hud.set(hud);
+        }
+      },
       error: () => {
         // The board and the state are still right; the HUD catches up with the next answer.
       },

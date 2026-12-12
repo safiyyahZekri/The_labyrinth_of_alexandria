@@ -1,3 +1,70 @@
+@if (layout() === 'overlay') {
+  <!-- Over a full-window board: each value at its own edge, on the dark of the maze. -->
+  <section class="hud-overlay" [class.flash]="lifeLostFlash()" [class.pop]="gemPop()" aria-label="Game status">
+    <!-- The screen's edges pulse: red for a lost life, green for a gem, light blue for a gem that gave a life. -->
+    @if (pulse(); as p) {
+      @for (id of [p.id]; track id) {
+        <div class="pulse" [attr.data-kind]="p.kind" aria-hidden="true"></div>
+      }
+    }
+
+    <!-- Top middle: the compass to the nearest exit, and where he is, small, under it. -->
+    <div class="corner top-middle">
+      <div class="stat compass" role="img" [attr.aria-label]="'Nearest exit: ' + compassText()">
+        <span class="dial" aria-hidden="true">
+          <span class="arrow" [style.transform]="compassTransform()"></span>
+        </span>
+      </div>
+      <span class="position" [attr.aria-label]="'Position ' + hud().position.x + ', ' + hud().position.y">
+        ({{ hud().position.x }}, {{ hud().position.y }})
+      </span>
+    </div>
+
+    <!-- Top left: Pause / Resume, Restart and Quit (which asks first). -->
+    <div class="corner top-left footer">
+      <ng-container [ngTemplateOutlet]="controls" />
+    </div>
+
+    <!-- Top right: the time, and under it the turn and the difficulty. -->
+    <div class="corner top-right">
+      <div class="time" [attr.aria-label]="'Time ' + timeText()">{{ timeText() }}</div>
+      <div class="game-info">
+        <span class="turn">Turn <span class="value">{{ hud().turn }}</span></span>
+        <span class="level"><span class="value badge" [attr.data-level]="hud().level">{{ hud().level }}</span></span>
+      </div>
+    </div>
+
+    <!-- Bottom middle: the lives, and the gems collected to their right. -->
+    <div class="corner bottom-middle">
+      <div
+        class="lives"
+        role="img"
+        [attr.aria-label]="hud().lives + ' lives left'"
+        [attr.data-danger]="danger()"
+      >
+        @for (full of hearts(); track $index) {
+          <span
+            class="heart"
+            aria-hidden="true"
+            [class.full]="full"
+            [class.current]="$index === hud().lives - 1"
+            [class.lost]="lifeLostFlash() && $index === hud().lives"
+            [class.gained]="gemPop() && $index === hud().lives - 1"
+          ></span>
+        }
+      </div>
+      <div class="gems" [attr.aria-label]="hud().gemsCollected + ' gems collected'">
+        <span
+          class="gem-icon"
+          aria-hidden="true"
+          [style.--tile-col]="gemTile.col"
+          [style.--tile-row]="gemTile.row"
+        ></span>
+        <span class="value">{{ hud().gemsCollected }}</span>
+      </div>
+    </div>
+  </section>
+} @else {
 <section
   class="hud"
   [class.flash]="lifeLostFlash()"
@@ -64,6 +131,13 @@
   </div>
 
   <div class="footer">
+    <ng-container [ngTemplateOutlet]="controls" />
+  </div>
+</section>
+}
+
+<!-- The status and the buttons, or the "Quit this game?" question: in both layouts. -->
+<ng-template #controls>
     @if (confirmingQuit()) {
       <div class="confirm" role="group" aria-label="Quit this game?">
         <span class="question">Quit this game?</span>
@@ -95,5 +169,4 @@
         </button>
       </div>
     }
-  </div>
-</section>
+</ng-template>

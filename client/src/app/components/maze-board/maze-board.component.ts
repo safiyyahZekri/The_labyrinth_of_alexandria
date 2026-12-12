@@ -24,6 +24,9 @@ import { GEM_TILE, tilesOf } from './maze-tiles';
  * earlier stay on the map, dimmed, with the gems seen there but not the enemies. The board remembers
  * what was seen until it is given a different layout.
  */
+/** Which way the hero faces on the board. */
+export type Facing = 'up' | 'down' | 'left' | 'right';
+
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(window:keydown)': 'onKeyDown($event)' },
@@ -53,6 +56,12 @@ export class MazeBoardComponent {
   /** Whether to hide what the hero cannot see. Turn it off to show the whole maze, as at game end. */
   readonly fog = input(true);
 
+  /**
+   * The game's turn, if the page knows it: at turn 0 (a new or restarted game) the hero faces the
+   * player, whichever way he last went.
+   */
+  readonly turn = input<number | null>(null);
+
   /** How far the hero sees, in cells. */
   readonly sightRadius = input(DEFAULT_SIGHT_RADIUS);
 
@@ -63,35 +72,72 @@ export class MazeBoardComponent {
 
   /** Every cell seen so far on this layout; it starts empty again when the layout changes. */
   private readonly explored = linkedSignal<
-    { layout: MazeLayout; sight: ReadonlySet<number> | null },
+    { layout: MazeLayout; sight: ReadonlySet<number> | null; turn: number | null },
     ReadonlySet<number>
   >({
-    source: () => ({ layout: this.layout(), sight: this.sight() }),
-    computation: ({ layout, sight }, previous) => {
-      const seen = new Set(previous?.source.layout === layout ? previous.value : []);
+    source: () => ({ layout: this.layout(), sight: this.sight(), turn: this.turn() }),
+    computation: ({ layout, sight, turn }, previous) => {
+      // A new layout, or turn 0 of a restarted game, starts with nothing seen yet.
+      const keep = previous?.source.layout === layout && turn !== 0;
+      const seen = new Set(keep ? previous.value : []);
       sight?.forEach((cell) => seen.add(cell));
       return seen;
     },
   });
 
-  /** The sprite tiles of every cell, in row order, with how the fog shows it. */
-  protected readonly cells = computed(() => {
-    const { width } = this.layout();
-    const hero = this.hero();
-    const radius = this.sightRadius();
-    return tilesOf(this.layout()).map((tile, i) => {
-      const fog = this.fogAt(i);
-      const distance = Math.hypot((i % width) - hero.x, Math.floor(i / width) - hero.y);
-      // Like torchlight: full light at the hero, fading towards the edge of sight.
-      const light = fog === 'visible' && this.fog() ? 1 - 0.45 * (distance / radius) ** 2 : 1;
-      return { ...tile, fog, light };
-    });
-  });
+  /**
+   * The sprite tiles of every cell, in row order, with how the fog shows it. The light itself is
+   * one smooth circle round the hero (the torchlight, in the template), not cell by cell.
+   */
+  protected readonly cells = computed(() =>
+    tilesOf(this.layout()).map((tile, i) => ({ ...tile, fog: this.fogAt(i) })),
+  );
 
   /** The enemies the hero can see. */
   protected readonly shownEnemies = computed(() =>
     this.enemies().filter((e) => this.fogAt(this.indexOf(e)) === 'visible'),
   );
+
+  /**
+   * Which way the hero faces: the way he last moved ('down' at first, and again at turn 0 of a
+ * restarted game, towards the player). Moving
+   * up shows his back; left and right show him from the front, turned that way.
+   */
+  protected readonly facing = linkedSignal<{ layout: MazeLayout; hero: Position; turn: number | null }, Facing>({
+    source: () => ({ layout: this.layout(), hero: this.hero(), turn: this.turn() }),
+    computation: ({ layout, hero, turn }, previous) => {
+      if (!previous || previous.source.layout !== layout || turn === 0) {
+        return 'down';
+      }
+      const from = previous.source.hero;
+      const dx = hero.x - from.x;
+      const dy = hero.y - from.y;
+      // Only a single step shows which way he went; a teleport or a fresh start keeps the old facing.
+      if (Math.abs(dx) + Math.abs(dy) !== 1) {
+        return previous.value;
+      }
+      return dx > 0 ? 'right' : dx < 0 ? 'left' : dy > 0 ? 'down' : 'up';
+    },
+  });
+
+  /**
+   * True when the hero's last move was a jump rather than a step (a restart, being sent back to
+   * the entrance after a lost life, a loophole): he and the camera are put there at once instead
+   * of sliding across the maze.
+   */
+  protected readonly jumped = linkedSignal<Position, boolean>({
+    source: () => this.hero(),
+    computation: (hero, previous) =>
+      !!previous && Math.abs(hero.x - previous.source.x) + Math.abs(hero.y - previous.source.y) > 1,
+  });
+
+  /** The exits the hero can see or has seen: their light shows through the dark. */
+  protected readonly shownExits = computed(() => {
+    const { cells } = this.layout();
+    return cells
+      .flatMap((row, y) => row.map((type, x) => ({ type, x, y })))
+      .filter(({ type, x, y }) => type === 'EXIT' && this.fogAt(this.indexOf({ x, y })) !== 'hidden');
+  });
 
   /** The atlas tile every gem is drawn with. */
   protected readonly gemTile = GEM_TILE;
