@@ -14,6 +14,14 @@ import java.util.Objects;
 public class RandomWalkStrategy implements EnemyMovementStrategy {
 
     /**
+     * Creates the strategy. It holds no state (the randomness comes in with each call), so one
+     * instance can move every enemy of every game.
+     */
+    public RandomWalkStrategy() {
+        // nothing to set up
+    }
+
+    /**
      * Picks a uniformly random neighbour the enemy may enter, as defined by
      * {@link Maze#isEnterableByEnemy(Position, Position)}: never a wall, well, loophole or the
      * entrance. If there is no such neighbour, the enemy's

@@ -34,6 +34,14 @@ import java.util.Queue;
 public class ShortestPathChaseStrategy implements EnemyMovementStrategy {
 
     /**
+     * Creates the strategy. It holds no state (each call searches the maze afresh), so one
+     * instance can move every enemy of every game.
+     */
+    public ShortestPathChaseStrategy() {
+        // nothing to set up
+    }
+
+    /**
      * Proposes the first step of a shortest path from the enemy to the hero.
      *
      * <p>While the hero is reachable, the move is fully deterministic and {@code random} is not

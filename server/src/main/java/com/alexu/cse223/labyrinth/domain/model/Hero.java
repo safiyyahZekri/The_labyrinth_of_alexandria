@@ -26,23 +26,37 @@ public class Hero {
         this.gemsCollected = 0;
     }
 
-    /** @return current hero position */
+    /**
+     * Where the hero stands now: the entrance at the start and after every lost life.
+     *
+     * @return current hero position
+     */
     public Position getPosition() {
         return position;
     }
 
-    /** @return remaining lives */
+    /**
+     * How many lives the hero has left: 3 at the start, never below 0 or above {@link #MAX_LIVES}.
+     *
+     * @return remaining lives
+     */
     public int getLives() {
         return lives;
     }
 
-    /** @return total gems collected */
+    /**
+     * How many gems the hero has picked up this game, including those that gave no life
+     * because the hero already had {@link #MAX_LIVES} lives.
+     *
+     * @return total gems collected
+     */
     public int getGemsCollected() {
         return gemsCollected;
     }
 
     /**
-     * Updates the hero's position.
+     * Puts the hero on a cell. It applies no rule: the engine checks the move and the effects of
+     * the cell (well, loophole, gem, exit) itself.
      *
      * @param p target position
      */
@@ -69,7 +83,11 @@ public class Hero {
         this.gemsCollected++;
     }
 
-    /** @return {@code true} if the hero still has at least one life */
+    /**
+     * Tells whether the hero can still play; at 0 lives the game is lost.
+     *
+     * @return {@code true} if the hero still has at least one life
+     */
     public boolean isAlive() {
         return this.lives > 0;
     }
