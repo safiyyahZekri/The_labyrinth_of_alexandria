@@ -26,8 +26,8 @@ interface Wanderer {
 }
 
 /**
- * Placeholder enemies (red blocks with eyes, until they get their art) that walk the corridors of
- * the start screen's background maze. They live in a stage the size of the background picture,
+ * The game's hooded enemies (public/sprites/maze-enemy.png, as on the game board), walking the
+ * corridors of the start screen's background maze, whose exit glows as it does in the game. They live in a stage the size of the background picture,
  * scaled the way `background-size: cover` scales the picture, so they stay on its corridors at any
  * window size. Everything is plain DOM moved from requestAnimationFrame, outside Angular's change
  * detection.
@@ -63,7 +63,6 @@ export class Wanderers {
       const [x, y] = floors.splice(Math.floor(random() * floors.length), 1)[0];
       const el = document.createElement('div');
       el.className = 'wanderer';
-      el.innerHTML = '<span class="eye"></span><span class="eye"></span>';
       el.style.width = el.style.height = `${cell}px`;
       this.stage.appendChild(el);
       const w: Wanderer = { el, x, y, dir: 'down', progress: 0, speed: 1.3 + random() * 1.2 };
@@ -72,6 +71,7 @@ export class Wanderers {
       this.place(w);
     }
 
+    this.lightExit();
     this.fit();
     window.addEventListener('resize', this.fit);
 
@@ -89,6 +89,17 @@ export class Wanderers {
     this.last = 0;
     window.removeEventListener('resize', this.fit);
     this.wanderers.splice(0).forEach((w) => w.el.remove());
+    this.stage.querySelector('.exit-glow')?.remove();
+  }
+
+  /** The exit arch's light, over the picture, as the game board shows an exit through the dark. */
+  private lightExit(): void {
+    const { cell, offsetX, offsetY, exit } = START_MAZE_MAP;
+    const glow = document.createElement('div');
+    glow.className = 'exit-glow';
+    glow.style.width = glow.style.height = `${cell}px`;
+    glow.style.transform = `translate(${(exit.x + offsetX) * cell}px, ${(exit.y + offsetY) * cell}px)`;
+    this.stage.prepend(glow);
   }
 
   /** Scales and centres the stage over the backdrop, as `background-size: cover` does the picture. */

@@ -54,6 +54,7 @@ export class StartScreenComponent {
 
   protected readonly credits = CREDITS;
   protected readonly soundOptions = SOUND_OPTIONS;
+
   protected readonly nameMaxLength = NAME_MAX_LENGTH;
 
   /** The name saved in the browser (shared with other pages); '' until the player has given one. */
