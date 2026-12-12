@@ -16,8 +16,6 @@ Writes public/backgrounds/escape-dungeon.png    (480x270, shown at any size with
        public/sprites/escape-eye.png            (7 frames of the hall's eye, 19x19 at 371,57: watching, then mad)
        public/sprites/escape-blood-moon.png     (the moon turned red, 31x31, laid over the moon at 213,21)
        public/sprites/hero-escape.png           (4x4 frames of 32x32, see ROWS below)
-       public/sprites/hero-escape-lost.png      (the same, disheveled; row 3 is relief and being grabbed)
-       public/sprites/escape-torch.png          (the torch he drops when the magic seizes him)
 
 Every frame is built from the original hero so the face, sweater and torch stay the same; only the
 legs, arms, head and mouth change per pose. The seed is fixed, so running it again gives the same art.
@@ -33,8 +31,6 @@ HERE = Path(__file__).resolve().parent
 CLIENT = HERE.parent.parent
 HERO_IN = CLIENT / "public" / "sprites" / "hero.png"
 HERO_OUT = CLIENT / "public" / "sprites" / "hero-escape.png"
-HERO_LOST_OUT = CLIENT / "public" / "sprites" / "hero-escape-lost.png"
-TORCH_OUT = CLIENT / "public" / "sprites" / "escape-torch.png"
 BG_OUT = CLIENT / "public" / "backgrounds" / "escape-dungeon.png"
 DOOR_OUT = CLIENT / "public" / "sprites" / "escape-steel-door.png"
 FIRE_OUT = CLIENT / "public" / "sprites" / "escape-fire.png"
@@ -366,61 +362,9 @@ def build_hero():
     sheet.save(HERO_OUT)
 
 
-# ---------------------------------------------------------------- the loss: disheveled hero
+# ------------------------------------------------- turned to us, for the maze loss (maze-death-scene.py)
 
 HAIRS = {HAIR_D, HAIR, HAIR_L, hexc("2f190e"), hexc("381b0d"), hexc("552b17"), hexc("6a3921"), hexc("775b39")}
-SWEATER = {SW_O, SW_D, SW, SW_L, hexc("0f0f7e"), hexc("121295"), hexc("5e5595"), hexc("10104c"), hexc("817595")}
-PANTS = {P, P_S, P_E, hexc("000000"), hexc("262626")}
-SKINS = {SKIN, SKIN_S, SKIN_D, hexc("f2d8c9"), hexc("f6dcb9")}
-
-
-# A few real tears in the sweater: a dark edge with skin showing through.
-RIPS = {
-    (8, 16): SW_O, (9, 17): SKIN_S, (9, 18): SW_O,          # left sleeve
-    (13, 14): SW_O, (14, 15): SKIN_S, (15, 15): SKIN_S, (16, 16): SW_O,   # across the chest
-    (17, 19): SW_O, (18, 19): SKIN_D, (18, 20): SW_O,       # low on the right
-    (23, 15): SW_O, (24, 16): SKIN_S,                       # torch arm
-}
-
-
-def dishevel(frame):
-    """
-    Roughs up one frame of hero.png: hair sticking up, holes and a ripped hem in the sweater,
-    a torn knee, dust on the clothes and dirt on the face. Done to the source frames, so every
-    pose built from them is roughed up the same way.
-    """
-    img = frame.copy()
-    src = frame.load()
-    out = img.load()
-    for y in range(T):
-        for x in range(T):
-            p = src[x, y]
-            if not p[3]:
-                continue
-            k = hash((x * 7, y * 13)) % 29
-            if p in HAIRS and y > 0 and not src[x, y - 1][3] and x % 3 == 1:
-                out[x, y - 1] = HAIR  # tufts sticking up
-                if x % 6 == 1 and y > 1:
-                    out[x, y - 2] = HAIR_D
-            elif p in SWEATER:
-                if (x, y) in RIPS:
-                    out[x, y] = RIPS[(x, y)]
-                elif k in (3, 4):
-                    out[x, y] = hexc("23224a")  # dust
-                below = src[x, y + 1] if y + 1 < T else CLEAR
-                if below in PANTS and x % 3 == 0:
-                    out[x, y + 1] = SW_D  # ragged hem hanging down
-            elif p in PANTS and 26 <= y <= 28 and x in (12, 13, 19):
-                out[x, y] = SKIN_S  # torn knee
-            elif p in PANTS and k in (6, 7):
-                out[x, y] = hexc("4a4038")  # mud
-            elif p in SKINS and k in (8, 9):
-                out[x, y] = hexc("9c7a66")  # dirt
-    # A scratch on the cheek.
-    for x, y in ((18, 8), (19, 9)):
-        if src[x, y][3]:
-            out[x, y] = hexc("b0443c")
-    return img
 
 
 def relief_frame(src):
@@ -437,7 +381,7 @@ def relief_frame(src):
 
 
 def grabbed_frame(src, i):
-    """Seized by the magic: eyes wide, mouth open in a scream, arm flung up, body jerking, torch dropped."""
+    """Screaming: eyes wide, mouth open, arm flung up, body jerking, no torch (cornered in the maze)."""
     img = blank()
     lean = (0, 1, -1)[i % 3]
     leg(img, 11, 25, 31)
@@ -470,22 +414,6 @@ def grabbed_frame(src, i):
     put(img, 17 + lean, 9, MOUTH)
     return img
 
-
-
-def build_hero_lost():
-    strip = Image.open(HERO_IN).convert("RGBA")
-    flames = [dishevel(strip.crop((f * T, 0, f * T + T, T))) for f in range(6)]
-    sheet = Image.new("RGBA", (4 * T, ROWS * T), CLEAR)
-    frames = [
-        [run_frame(flames[i], i, False) for i in range(4)],
-        [run_frame(flames[(i + 2) % 6], i, True) for i in range(4)],
-        [crouch_frame(flames[0], 0), crouch_frame(flames[3], 1), stand_frame(flames[1]), stand_frame(flames[4])],
-        [relief_frame(flames[2])] + [grabbed_frame(flames[(i * 2) % 6], i) for i in range(3)],
-    ]
-    for r, frs in enumerate(frames):
-        for c, fr in enumerate(frs):
-            sheet.paste(fr, (c * T, r * T), fr)
-    sheet.save(HERO_LOST_OUT)
 
 
 # ---------------------------------------------------------------- background
@@ -1198,8 +1126,6 @@ def build_eye():
 
 if __name__ == "__main__":
     build_hero()
-    build_hero_lost()
-    Image.open(HERO_IN).convert("RGBA").crop((22, 0, 32, 13)).save(TORCH_OUT)  # the torch he drops
     bg, sky_only = build_background()
     build_door()
     build_fire()

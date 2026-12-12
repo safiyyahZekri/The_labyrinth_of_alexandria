@@ -7,6 +7,8 @@
   --message-color: #b3261e;
   position: fixed;
   inset: 0;
+  /* Over everything on the game page, the HUD and its hints included. */
+  z-index: 10;
   display: grid;
   place-items: center;
   background: #000;
@@ -319,8 +321,9 @@
 }
 
 /*
- * The whole picture is 640x270 pixels and the screen shows a 480-wide frame of it, x 0-479.
- * Every overlay below is placed in % of this 640-wide world, so it moves with the picture.
+ * The whole picture is 640x270 pixels and the screen shows a 480-wide frame of it: x 0-479 on a
+ * win, x 140-619 on a loss, which centres the hall. Every overlay below is placed in % of this
+ * 640-wide world, so it moves with the picture.
  */
 .world {
   position: absolute;
@@ -714,10 +717,11 @@
   animation: frames-4 0.44s steps(4) infinite;
 }
 
-/* Hands on knees, breathing hard. */
+/* Hands on knees, breathing hard: in (up), out (down, mouth open), in time with the breathing
+   recording (sounds/breathing.mp3, a breath every 0.96s). */
 .runner[data-phase='rest'] .hero-sprite {
   background-position-y: 66.667%;
-  animation: frames-2 0.8s steps(2) infinite;
+  animation: frames-2 0.96s steps(2) infinite;
 }
 
 /* Stands up: "I made it!" */
@@ -900,8 +904,8 @@
 }
 
 /*
- * On a loss "You Lost", the stats and the buttons sit together in the middle of the screen, over
- * the dimmed maze where he died.
+ * On a loss the camera has zoomed in on the shut door: "You Lost", the stats and the buttons sit
+ * together in the middle of the screen, over the darkened door.
  */
 .backdrop.lost .panel.panel {
   padding: 4vh 5vw;

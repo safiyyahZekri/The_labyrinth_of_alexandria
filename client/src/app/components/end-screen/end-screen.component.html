@@ -1,36 +1,40 @@
 <div class="backdrop" [class.won]="outcome() === 'WON'" [class.lost]="outcome() === 'LOST'">
   @if (outcome() === 'LOST') {
     <!-- A loss: he runs through the maze to the exit and dies there, the way his last life was lost. -->
-    <app-maze-death-scene [cause]="deathCause()" />
+    <!-- His footsteps and his breathing go with its animations. -->
+    <app-maze-death-scene [cause]="deathCause()" (animationstart)="onMazeDeathAnimation($event)" />
   } @else if (prelude()) {
     <!-- A win opens in the maze: he runs into the exit and light bursts over the screen. -->
-    <app-maze-death-scene [escape]="true" />
+    <!-- His footsteps as he runs out, and his breath of relief at the exit, go with its animations. -->
+    <app-maze-death-scene [escape]="true" (animationstart)="onPreludeAnimation($event)" />
   } @else {
     <!--
       A win: the hero runs out of the dungeon towards us and celebrates.
       .world is the whole 640-pixel-wide picture; the win shows x 0-479 of it.
     -->
     <div class="scene" aria-hidden="true">
-      <div class="scene-box">
+      <!-- Its shakes are the steel door slamming: each one plays the slam. -->
+      <div class="scene-box" (animationstart)="onSceneAnimation($event)">
         <div class="world">
           <div class="blood-moon"></div>
           <div class="blood-moon-glow"></div>
           <!-- The hall's eye watches the hero run, then glares. -->
           <div class="hall-eye"></div>
-          <!-- The storm breaks the moment the door slams: clouds roll over, lightning strikes. -->
+          <!-- The storm breaks the moment the door slams: clouds roll over, lightning strikes (with thunder). -->
           <div class="storm-dim"></div>
           <div class="hall-eye-glow"></div>
           <div class="clouds"></div>
-          <div class="bolt b1"></div>
-          <div class="bolt b2"></div>
-          <div class="bolt b3"></div>
+          <div class="bolt b1" (animationstart)="onStrike()" (animationiteration)="onStrike()"></div>
+          <div class="bolt b2" (animationstart)="onStrike()" (animationiteration)="onStrike()"></div>
+          <div class="bolt b3" (animationstart)="onStrike()" (animationiteration)="onStrike()"></div>
           <div class="torch-glow left"></div>
           <div class="torch-glow right"></div>
           <!-- Fire bursts into the doorway behind the hero, then a steel door slams down on it. -->
           <div class="door-glow"></div>
           <div class="doorway">
             <div class="door-fire"></div>
-            <div class="steel-door"></div>
+            <!-- As it starts to drop, it slides down with a scraping rattle (the slam comes as it lands). -->
+            <div class="steel-door" (animationstart)="onDoorAnimation($event)"></div>
           </div>
           <span class="dust left"></span>
           <span class="dust right"></span>
@@ -49,9 +53,9 @@
           <div class="flash b2"></div>
           <div class="flash b3"></div>
         </div>
+        <!-- It comes in out of the maze opening's burst of light. -->
+        <div class="light-fade"></div>
       </div>
-      <!-- It comes in out of the maze's burst of light. -->
-      <div class="light-fade"></div>
     </div>
   }
 

@@ -95,9 +95,9 @@
     maze-facing 4s linear;
 }
 
-/* Turned to us (hero-escape-lost.png row 3: relieved, then screaming). */
+/* Turned to us (hero-maze-front.png: relieved, then screaming), his clothes whole. */
 .hero-front {
-  background: url('/sprites/hero-escape-lost.png') 0 100% / 400% 400% no-repeat;
+  background: url('/sprites/hero-maze-front.png') 0 0 / 400% 100% no-repeat;
   animation: hidden-until 4.4s step-end both;
 }
 

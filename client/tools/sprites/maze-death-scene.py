@@ -10,6 +10,7 @@ Reads  public/sprites/maze-tiles.png            (the board's tile atlas, so the 
        tools/sprites/enemy-hooded.png           (the game's hooded enemy, two frames of 32x32)
 Writes public/backgrounds/maze-death.png        (480x640: the maze, 15x20 cells of 32 pixels)
        public/sprites/hero-maze.png             (4x2 frames of 32x32: running away from us; the same looking back)
+       public/sprites/hero-maze-front.png       (4 frames of 32x32 turned to us: relieved, then screaming)
        public/sprites/maze-enemy.png            (3 frames of 32x32: sway, sway, lunge; row 2 is the eyes alone)
 
 It also prints the CSS keyframes for his run, the enemy that chases him, and the camera, which
@@ -27,6 +28,7 @@ CLIENT = HERE.parent.parent
 ATLAS_IN = CLIENT / "public" / "sprites" / "maze-tiles.png"
 MAZE_OUT = CLIENT / "public" / "backgrounds" / "maze-death.png"
 HERO_OUT = CLIENT / "public" / "sprites" / "hero-maze.png"
+HERO_FRONT_OUT = CLIENT / "public" / "sprites" / "hero-maze-front.png"
 ENEMY_OUT = CLIENT / "public" / "sprites" / "maze-enemy.png"
 ENEMY_IN = HERE / "enemy-hooded.png"
 
@@ -153,14 +155,22 @@ def back_frame(src, i, looking):
 
 
 def build_hero():
+    # His clothes are whole in the maze.
     strip = Image.open(esc.HERO_IN).convert("RGBA")
-    flames = [esc.dishevel(strip.crop((f * T, 0, f * T + T, T))) for f in range(6)]
+    flames = [strip.crop((f * T, 0, f * T + T, T)) for f in range(6)]
     sheet = Image.new("RGBA", (4 * T, 2 * T), CLEAR)
     for r, looking in enumerate((False, True)):
         for c in range(4):
             fr = back_frame(flames[(c + 2 * r) % 6], c, looking)
             sheet.paste(fr, (c * T, r * T), fr)
     sheet.save(HERO_OUT)
+
+    # Turned to us, the same clean clothes: relieved, then the three frames of his scream.
+    front = Image.new("RGBA", (4 * T, T), CLEAR)
+    frames = [esc.relief_frame(flames[2])] + [esc.grabbed_frame(flames[(i * 2) % 6], i) for i in range(3)]
+    for c, fr in enumerate(frames):
+        front.paste(fr, (c * T, 0), fr)
+    front.save(HERO_FRONT_OUT)
 
 
 # The game's enemy: a hooded figure in a crimson cloak with red eyes (enemy-hooded.png, two frames).
