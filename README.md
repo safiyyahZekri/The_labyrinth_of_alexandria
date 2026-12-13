@@ -5,6 +5,8 @@ to an exit while enemies hunt them. Wells cost a life, loopholes teleport the he
 partner, and gems give an extra life. The game runs on a Spring Boot server (Java 21); the player
 uses an Angular client in the browser.
 
+**Presentation video:** _link added at submission_
+
 ## Repository layout
 
 | Folder | What is in it |
@@ -12,7 +14,11 @@ uses an Angular client in the browser.
 | `server/` | Spring Boot server: domain model, game engine, enemy strategies, REST API |
 | `server/mazes/` | Maze files (`.txt` / `.json`), loaded when the server starts |
 | `client/` | Angular 22 client |
-| `docs/uml/` | Use-case, class and sequence diagrams (draw.io) |
+| `scripts/` | The helpers behind `npm run build`, `npm start` and `npm test` |
+| `docs/uml/` | Use-case, class and sequence diagrams: draw.io sources with PNG and PDF exports |
+| `docs/javadoc/` | The server's generated Javadoc (open `index.html`) |
+| `docs/coverage/` | The JaCoCo coverage report of the server tests (open `index.html`) |
+| `docs/report.pdf` | The project report, with the pattern table and the contribution statement |
 
 ## Running it
 
@@ -39,7 +45,16 @@ cd client && npm install && npm start          # terminal 2: game on http://loca
 In development the Angular dev server forwards every `/api/...` request to port 8080
 (`client/proxy.conf.json`), so no CORS setup is needed.
 
-Tests: `cd server && ./mvnw test` (JUnit 6, the version Spring Boot manages) and `cd client && npx ng test --watch=false` (Vitest).
+## Tests, coverage and Javadoc
+
+| Command | What it does |
+|---|---|
+| `cd server && ./mvnw test` | Runs the server tests (JUnit 6, the version Spring Boot manages; Mockito; MockMvc for the controllers) and writes the coverage report to `server/target/site/jacoco/index.html` |
+| `cd client && npx ng test --watch=false` | Runs the client tests (Vitest) |
+| `cd server && ./mvnw javadoc:javadoc` | Generates the Javadoc into `server/target/reports/apidocs/` |
+
+Server line coverage is **98.9%** (JaCoCo; nothing excluded). The copies in `docs/coverage/` and
+`docs/javadoc/` were generated from the submitted commit.
 
 ## REST API
 
@@ -62,10 +77,11 @@ Every error has the same JSON shape: `{status, error, message}`.
 
 | Page | What happens |
 |---|---|
-| `/` start screen | Asks your name on the first visit (kept in the browser), then Play |
+| `/` start screen | Asks your name on the first visit (kept in the browser), then Start Game, Settings and Credits. Settings turns the menu music, the game sounds and the end-screen sounds on or off one by one, and can play the intro again |
+| `/intro` intro story | Shown the first time you start a game: the hero (named after you) is about to submit the Programming II project at 23:41 when the submission office turns out to be in the basement, and runs into the labyrinth. Skip jumps to the maze browser |
 | `/mazes` maze browser | A picture of every maze; pick one and a difficulty to start a game |
-| `/game/{id}` game page | The board in the middle and the HUD on the left: hearts, compass to the nearest exit, time, turn, gems, position, level, and Pause / Resume / Restart. Arrow keys move, `P` pauses and resumes |
-| end screen | Opens over the game page when you win or lose. Restart plays the same maze again; Quit deletes the game and goes back to `/` |
+| `/game/{id}` game page | The board in the middle and the HUD on the left: hearts, compass to the nearest exit, time, turn, gems, position, level, and Pause / Resume / Restart / Quit. Arrow keys move, `P` pauses and resumes. The board follows the hero and shows the maze in fog of war |
+| end screen | Opens over the game page when you win or lose. It replays the hero's last steps, then shows the submission office stamping the project in on a win, or the deadline passing at the hero's desk on a loss, then the score: turns, gems, times died and time. Skip (or Space / Enter / Esc) jumps to the score. Restart plays the same maze again; Quit deletes the game and goes back to `/` |
 
 ## Maze files
 
@@ -76,6 +92,29 @@ Put a `.txt` or `.json` file in `server/mazes/`. The file name is the maze id
 `{"rows": ["...", "..."]}`. Size: 8 to 40 cells per side. A broken file stops the server at
 start-up with an error that names the problem. The built-in mazes `catacomb-1` and `catacomb-2`
 are always available as well.
+
+## Assumptions
+
+Where the specification is silent, this is what we assumed:
+
+- **Turn-based only.** No real-time mode: nothing moves until the player moves.
+- **Fog of war.** The hero sees about 4.5 cells around them, and not through walls. Cells seen
+  earlier stay drawn, dimmed, with any gem on them; enemies show only while in sight. The fog is drawn by the
+  client only and changes no rule: the server still sends the whole maze and every enemy.
+- **The compass** points along a straight line to the nearest exit, not along a path.
+- **Gems and enemies.** A gem may appear with probability 0.15 per turn, at most 3 on the board
+  at once; every game has 2 enemies. These are the builder's defaults (`GameSessionBuilder`) and
+  can be changed there.
+- **The seed is optional.** `POST /api/games` without a `seed` gets a random one from the server;
+  the same seed and the same moves replay the same game. The client never sends a seed.
+- **The story is only presentation.** The intro, the hero's name, the 23:43 clock and the end
+  scenes are drawn by the client from the events and the elapsed time the server sends. The
+  client decides no rule: it never decides that a life was lost or that the game was won.
+- **No persistence.** Games live in memory (`GameRegistry`) and are gone when the server
+  restarts. The player's name, the sound settings and whether the intro was seen are kept in the
+  browser (`localStorage`).
+- **The HUD is pulled after each move** (`GET /api/games/{id}/hud`), not pushed: the server's
+  `HudProjector` observer has already updated it from the turn's events by then.
 
 ## Team design decisions
 
