@@ -10,7 +10,13 @@ import { Direction, directionForKey } from '../../models/direction';
 import { MazeLayout } from '../../models/maze';
 import { Position } from '../../models/position';
 import { cellsInSight, DEFAULT_SIGHT_RADIUS, FogState } from './fog';
-import { GEM_TILE, tilesOf } from './maze-tiles';
+import { tilesOf } from './maze-tiles';
+
+/**
+ * How long one loop of the gem's sparkle lasts, in milliseconds: eight 100 ms frames of glint, then
+ * a 3.5 s rest. It must match @keyframes gem-sparkle in the CSS and the frames of gem.gif.
+ */
+export const GEM_SPARKLE_MS = 4300;
 
 /**
  * Draws a maze with the hero, the enemies and the gems on it, and turns the arrow keys into move
@@ -93,9 +99,6 @@ export class MazeBoardComponent {
     this.enemies().filter((e) => this.fogAt(this.indexOf(e)) === 'visible'),
   );
 
-  /** The atlas tile every gem is drawn with. */
-  protected readonly gemTile = GEM_TILE;
-
   /** The gems the hero can see or has seen. */
   protected readonly shownGems = computed(() =>
     this.gems().filter((g) => this.fogAt(this.indexOf(g)) !== 'hidden'),
@@ -106,6 +109,16 @@ export class MazeBoardComponent {
     const { id, width, height } = this.layout();
     return `Maze ${id}, ${width} by ${height} cells`;
   });
+
+  /**
+   * How far into its sparkle loop a gem starts, as a CSS delay (negative, so it is already
+   * mid-loop when drawn). It depends only on where the gem lies, so gems apart do not glint all at
+   * once, and a gem keeps its rhythm when the board is redrawn.
+   */
+  protected sparkleDelay(gem: Position): string {
+    const hash = (Math.imul(gem.x, 73856093) ^ Math.imul(gem.y, 19349663)) >>> 0;
+    return `${-(hash % GEM_SPARKLE_MS)}ms`;
+  }
 
   private fogAt(index: number): FogState {
     const sight = this.sight();
