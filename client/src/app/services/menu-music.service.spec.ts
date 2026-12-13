@@ -23,6 +23,7 @@ describe('MenuMusicService', () => {
           { path: '', component: BlankPage },
           { path: 'mazes', component: BlankPage },
           { path: 'game/:id', component: BlankPage },
+          { path: 'intro', component: BlankPage },
         ]),
       ],
     });
@@ -66,6 +67,19 @@ describe('MenuMusicService', () => {
     expect(play).toHaveBeenCalledTimes(1);
 
     await go('/');
+    expect(play).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves the intro to the dungeon ambience', async () => {
+    const music = TestBed.inject(MenuMusicService);
+    await go('/');
+    music.wake(new Event('pointerdown'));
+    await vi.runAllTimersAsync();
+
+    await go('/intro');
+    expect(pause).toHaveBeenCalled();
+
+    await go('/mazes');
     expect(play).toHaveBeenCalledTimes(2);
   });
 
