@@ -52,6 +52,7 @@ In development the Angular dev server forwards every `/api/...` request to port 
 | `cd server && ./mvnw test` | Runs the server tests (JUnit 6, the version Spring Boot manages; Mockito; MockMvc for the controllers) and writes the coverage report to `server/target/site/jacoco/index.html` |
 | `cd client && npx ng test --watch=false` | Runs the client tests (Vitest) |
 | `cd server && ./mvnw javadoc:javadoc` | Generates the Javadoc into `server/target/reports/apidocs/` |
+| `npm run docs` | Does both of the server ones and copies the reports into `docs/coverage/` and `docs/javadoc/` |
 
 Server line coverage is **98.9%** (JaCoCo; nothing excluded). The copies in `docs/coverage/` and
 `docs/javadoc/` were generated from the submitted commit.
