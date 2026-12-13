@@ -55,6 +55,35 @@
   transition: filter 200ms ease-out;
 }
 
+/*
+ * The loophole's swirl turns slowly. loophole-swirl.png is the round middle of the loophole tile,
+ * cut out by client/tools/sprites/loophole_swirl.py; spinning it over the tile covers the tile's own
+ * swirl at every angle, so only the swirl moves and the stone ring stays still.
+ */
+.cell[data-type='LOOPHOLE'] {
+  position: relative;
+}
+
+.cell[data-type='LOOPHOLE']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url('/sprites/loophole-swirl.png') center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  animation: loophole-swirl 12s linear infinite;
+}
+
+/* Hidden by the fog: nothing of the loophole shows, its swirl included. */
+.cell[data-fog='hidden']::after {
+  display: none;
+}
+
+@keyframes loophole-swirl {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
 /* Fog of war (fog.ts): seen before is dim and grey; never seen is the void. */
 .cell[data-fog='remembered'] {
   filter: brightness(0.35) saturate(0.4);
@@ -117,5 +146,9 @@
   .entity,
   .cell {
     transition: none;
+  }
+
+  .cell[data-type='LOOPHOLE']::after {
+    animation: none;
   }
 }
