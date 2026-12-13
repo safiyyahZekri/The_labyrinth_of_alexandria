@@ -23,6 +23,14 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class GameConfig {
 
+    /**
+     * Creates the configuration. Spring creates it at start-up and calls its {@code @Bean} methods
+     * to build the shared objects.
+     */
+    public GameConfig() {
+        // nothing to set up
+    }
+
     private static final Logger LOG = LoggerFactory.getLogger(GameConfig.class);
 
     /**

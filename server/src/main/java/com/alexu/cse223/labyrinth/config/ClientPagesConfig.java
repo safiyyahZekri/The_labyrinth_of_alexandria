@@ -23,6 +23,14 @@ import org.springframework.web.servlet.resource.PathResourceResolver;
 @Configuration
 public class ClientPagesConfig implements WebMvcConfigurer {
 
+    /**
+     * Creates the configuration. Spring creates it at start-up and then calls
+     * {@link #addResourceHandlers(ResourceHandlerRegistry)} once.
+     */
+    public ClientPagesConfig() {
+        // nothing to set up
+    }
+
     private static final String LOCATION = "classpath:/static/";
 
     @Override

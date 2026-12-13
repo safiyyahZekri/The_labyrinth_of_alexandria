@@ -8,7 +8,14 @@ package com.alexu.cse223.labyrinth.domain.model;
  * not exist in this game.
  */
 public enum Direction {
-    UP(0, -1), DOWN(0, 1), LEFT(-1, 0), RIGHT(1, 0);
+    /** One row up: y decreases by 1. */
+    UP(0, -1),
+    /** One row down: y increases by 1. */
+    DOWN(0, 1),
+    /** One column left: x decreases by 1. */
+    LEFT(-1, 0),
+    /** One column right: x increases by 1. */
+    RIGHT(1, 0);
 
     private final int dx;
     private final int dy;

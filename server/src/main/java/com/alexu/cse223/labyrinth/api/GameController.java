@@ -38,7 +38,8 @@ public class GameController {
     }
 
     /**
-     * Starts a new game.
+     * Starts a new game on the chosen maze and level. Without a seed the server picks one, so
+     * every game differs; with a seed the game replays identically.
      *
      * @param r the player name, maze id, level and optional seed
      * @return the initial state of the new game, with status 201
@@ -117,7 +118,7 @@ public class GameController {
     }
 
     /**
-     * Deletes a game.
+     * Deletes a game, finished or not; afterwards every request for this id gets 404.
      *
      * @param id the game id
      * @return an empty response with status 204

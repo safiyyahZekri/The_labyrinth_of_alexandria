@@ -13,6 +13,13 @@ import java.util.List;
  */
 public class EventLog implements GameEventListener {
 
+    /**
+     * Creates an empty log. Register it with an {@link EventPublisher} to start recording.
+     */
+    public EventLog() {
+        // nothing to set up
+    }
+
     private final List<GameEvent> entries = new ArrayList<>();
 
     /**

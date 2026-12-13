@@ -80,6 +80,7 @@ public final class GameRegistry implements GameRepository {
      * Adds a maze to the catalogue, replacing any maze with the same id.
      *
      * @param maze the maze to add; must not be {@code null}
+     * @throws NullPointerException if {@code maze} is {@code null}
      */
     public void registerMaze(Maze maze) {
         Objects.requireNonNull(maze, "maze");
@@ -91,6 +92,7 @@ public final class GameRegistry implements GameRepository {
      * {@link MazeSource} interface; the outer layer decides which adapters (text, JSON, ...) to pass.
      *
      * @param sources the maze sources to load; must not be {@code null}
+     * @throws NullPointerException if {@code sources} is {@code null}
      * @throws com.alexu.cse223.labyrinth.domain.model.InvalidMazeException if a source holds an
      *         invalid maze
      * @throws java.io.UncheckedIOException if a source cannot be read
@@ -103,7 +105,7 @@ public final class GameRegistry implements GameRepository {
     }
     
     /**
-     * Number of games currently stored.
+     * Number of games currently stored, finished ones included until they are deleted.
      *
      * @return the count, 0 or more
      */

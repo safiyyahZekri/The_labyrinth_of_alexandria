@@ -17,7 +17,9 @@ import java.util.Objects;
  * Cells are stored row by row: the cell at position (x, y) is {@code cells[y][x]}.
  */
 public final class Maze {
+    /** The smallest width or height a maze may have, from the assignment (8 cells). */
     public static final int MIN_SIZE = 8;
+    /** The largest width or height a maze may have, from the assignment (40 cells). */
     public static final int MAX_SIZE = 40;
 
     private final String id;

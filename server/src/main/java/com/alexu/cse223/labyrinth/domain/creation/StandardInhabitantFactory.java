@@ -10,6 +10,13 @@ import com.alexu.cse223.labyrinth.domain.model.Position;
  */
 public class StandardInhabitantFactory implements InhabitantFactory {
 
+    /**
+     * Creates the factory. It holds no state, so one instance can serve every game.
+     */
+    public StandardInhabitantFactory() {
+        // nothing to set up
+    }
+
     /** {@inheritDoc} */
     @Override
     public Enemy createEnemy(Position p) {
