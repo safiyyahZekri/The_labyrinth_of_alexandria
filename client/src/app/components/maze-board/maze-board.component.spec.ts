@@ -155,14 +155,15 @@ describe('MazeBoardComponent', () => {
       expect(figure('hero').style.getPropertyValue('--flip')).toBe('-1');
     });
 
-    it('keeps the hero facing the same way when it jumps instead of stepping', async () => {
+    it('stands the hero as at the start when a loophole throws him across the maze', async () => {
       fixture.componentRef.setInput('hero', { x: 2, y: 1 });
       await settle();
-      fixture.componentRef.setInput('hero', { x: 1, y: 2 });
+      expect(figure('hero').getAttribute('data-facing')).toBe('RIGHT');
+      fixture.componentRef.setInput('hero', { x: 1, y: 2 }); // not a neighbour: a jump
       await settle();
 
-      expect(figure('hero').getAttribute('data-facing')).toBe('RIGHT');
-      expect(figure('hero').getAttribute('data-step')).toBe('1');
+      expect(figure('hero').getAttribute('data-facing')).toBe('DOWN');
+      expect(figure('hero').hasAttribute('data-step')).toBe(false);
     });
 
     it('stands the hero as at the start when a lost life sends him back to the entrance', async () => {
