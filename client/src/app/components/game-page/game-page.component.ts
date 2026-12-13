@@ -8,12 +8,13 @@ import { LifeLost } from '../../models/game-event';
 import { GameState } from '../../models/game-state';
 import { Hud } from '../../models/hud';
 import { MazeLayout } from '../../models/maze';
-import { LifeLossCause } from '../../models/position';
+import { LifeLossCause, Position } from '../../models/position';
 import { GameService } from '../../services/game.service';
 import { GameSoundsService } from '../../services/game-sounds.service';
 import { EndOutcome, EndScreenComponent } from '../end-screen/end-screen.component';
 import { HudComponent } from '../hud/hud.component';
 import { MazeBoardComponent } from '../maze-board/maze-board.component';
+import { nextTrail } from './hero-trail';
 
 /**
  * The page of one running game. It loads the game and its maze, shows them on the board, and sends
@@ -69,6 +70,9 @@ export class GamePageComponent {
   /** What took the hero's last life (a well or an enemy); the loss scene shows him dying that way. */
   protected readonly lastDeath = signal<LifeLossCause>('ENEMY');
 
+  /** His last cells in the life he is on (hero-trail.ts): the end screen replays how the game ended. */
+  protected readonly trail = signal<Position[]>([]);
+
   /** How the game ended, which opens the end screen; null while it is still being played. */
   protected readonly outcome = computed<EndOutcome | null>(() => {
     const status = this.state()?.status;
@@ -93,6 +97,7 @@ export class GamePageComponent {
       )
       .subscribe({
         next: ({ state, layout }) => {
+          this.trail.set([state.hero]);
           this.state.set(state);
           this.layout.set(layout);
           this.refreshHud();
@@ -224,6 +229,7 @@ export class GamePageComponent {
         if (last) {
           this.lastDeath.set(last.cause);
         }
+        this.trail.update((trail) => nextTrail(trail, state));
         this.state.set(state);
         this.sounds.playFor(state.events);
         this.notice.set(null);

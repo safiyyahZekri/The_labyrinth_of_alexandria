@@ -1,4 +1,4 @@
-import { CLICK_AT, CLICK_MILLIS, CURSOR_MOVE_FROM, CURSOR_MOVE_MILLIS, dormFrame, drawDorm } from './dorm-scene';
+import { CLICK_AT, CLICK_MILLIS, CURSOR_MOVE_FROM, CURSOR_MOVE_MILLIS, DEADLINE_AT, deadlineFrame, dormFrame, drawDorm } from './dorm-scene';
 
 describe('dorm scene', () => {
   it('rests the cursor, then takes it to Submit, presses, and shows the upload trying', () => {
@@ -39,5 +39,24 @@ describe('dorm scene', () => {
         expect(() => drawDorm(fake(), fake(), dormFrame(step, millis, millis))).not.toThrow();
       }
     }
+  });
+});
+
+describe('the deadline at the desk', () => {
+  it('shows 23:59, then midnight and the project past due', () => {
+    const before = deadlineFrame(DEADLINE_AT - 1, 0);
+    expect(before.clock).toBe('23:59');
+    expect(before.pastDue).toBe(false);
+    expect(before.cursor).toBeNull();
+
+    const after = deadlineFrame(DEADLINE_AT, 0);
+    expect(after.clock).toBe('00:00');
+    expect(after.pastDue).toBe(true);
+  });
+
+  it('blinks the colon until midnight, then holds it', () => {
+    expect(deadlineFrame(0, 0).colon).toBe(true);
+    expect(deadlineFrame(0, 500).colon).toBe(false);
+    expect(deadlineFrame(DEADLINE_AT, 500).colon).toBe(true);
   });
 });
