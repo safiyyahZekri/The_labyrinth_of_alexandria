@@ -9,6 +9,9 @@ import { drawText, textWidth } from './pixel-font';
  * It is drawn on a small canvas (ROOM_WIDTH x ROOM_HEIGHT) that the page scales up with square
  * pixels, so it looks like the game's sprites. dormFrame says where everything is at a moment;
  * drawDorm draws that moment.
+ *
+ * The end screen draws the same desk when the hero lost: no one at the laptop, the clock running
+ * out to 00:00 and the project going past due (deadlineFrame).
  */
 
 /** The canvas's own size, in its pixels. */
@@ -57,8 +60,8 @@ export const CLICK_MILLIS = 250;
 
 /** One moment of the scene. */
 export interface DormFrame {
-  /** Where the cursor's tip is, in canvas pixels. */
-  readonly cursor: { readonly x: number; readonly y: number };
+  /** Where the cursor's tip is, in canvas pixels; null hides it. */
+  readonly cursor: { readonly x: number; readonly y: number } | null;
   /** The Submit button is held down. */
   readonly pressed: boolean;
   /** The Submit button shows it is trying to upload. */
@@ -69,6 +72,31 @@ export interface DormFrame {
   readonly colon: boolean;
   /** Milliseconds since the scene started drawing, for the steam and the loading dots. */
   readonly now: number;
+  /** The time on the clock (23:41 unless given). */
+  readonly clock?: string;
+  /** The deadline has passed: the project is past due on the page. */
+  readonly pastDue?: boolean;
+}
+
+/** When the deadline passes in the end screen's version of the scene, in milliseconds from its start. */
+export const DEADLINE_AT = 1_800;
+
+/**
+ * The desk after the hero lost: the clock at 23:59, its colon blinking, until DEADLINE_AT, when it
+ * turns 00:00 and the project goes past due.
+ */
+export function deadlineFrame(millis: number, now: number): DormFrame {
+  const passed = millis >= DEADLINE_AT;
+  return {
+    cursor: null,
+    pressed: false,
+    loading: false,
+    popup: false,
+    colon: passed || Math.floor(now / 500) % 2 === 0,
+    now,
+    clock: passed ? '00:00' : '23:59',
+    pastDue: passed,
+  };
 }
 
 /**
@@ -361,8 +389,9 @@ function drawLights(ctx: CanvasRenderingContext2D, frame: DormFrame): void {
   rect(ctx, '#fff1bd', 70, 74, 18, 4);
   rect(ctx, '#ffffff', 76, 75, 8, 2);
   // 23:41, in red, the colon blinking.
-  const digits = frame.colon ? '23:41' : '23 41';
-  drawText(ctx, digits, 435 - Math.floor(textWidth('23:41', 2) / 2), 122, '#ff4b3e', 2);
+  const clock = frame.clock ?? '23:41';
+  const digits = frame.colon ? clock : clock.replace(':', ' ');
+  drawText(ctx, digits, 435 - Math.floor(textWidth(clock, 2) / 2), 122, '#ff4b3e', 2);
   // Steam, drifting.
   const drift = Math.floor(frame.now / 300) % 3;
   ctx.fillStyle = 'rgb(220 220 230 / 35%)';
@@ -404,9 +433,9 @@ function drawPage(ctx: CanvasRenderingContext2D, frame: DormFrame): void {
   rect(ctx, '#e7ebf2', X + 8, Y + 35, W - 16, 10);
   rect(ctx, '#5b9be8', X + 9, Y + 36, 62, 8);
   rect(ctx, '#d8e7fb', X + 10, Y + 37, 60, 6);
-  drawText(ctx, 'Upcoming 7', X + 20, Y + 38, '#1d64c8');
+  drawText(ctx, frame.pastDue ? 'Upcoming 6' : 'Upcoming 7', X + 20, Y + 38, '#1d64c8');
   drawText(ctx, 'Finished 0', X + 84, Y + 38, '#6b7280');
-  drawText(ctx, 'Past Due 0', X + 148, Y + 38, '#6b7280');
+  drawText(ctx, frame.pastDue ? 'Past Due 1' : 'Past Due 0', X + 148, Y + 38, frame.pastDue ? '#dc2626' : '#6b7280');
   drawText(ctx, 'Submitted 52', X + 206, Y + 38, '#6b7280');
 
   // The table's blue header.
@@ -421,13 +450,19 @@ function drawPage(ctx: CanvasRenderingContext2D, frame: DormFrame): void {
   if (frame.popup) {
     drawPopup(ctx);
   }
-  drawCursor(ctx, frame.cursor.x, frame.cursor.y);
+  if (frame.cursor) {
+    drawCursor(ctx, frame.cursor.x, frame.cursor.y);
+  }
   ctx.restore();
 }
 
 const URGENCY_COLOR = { late: '#dc2626', soon: '#c2410c', fine: '#15803d' } as const;
 
 function drawRow(ctx: CanvasRenderingContext2D, a: Assignment, top: number, frame: DormFrame | null): void {
+  // Past due: the project's row turns red.
+  if (frame?.pastDue) {
+    rect(ctx, '#fde2e2', SCREEN.x + 8, top, SCREEN.w - 16, ROW_HEIGHT - 1);
+  }
   drawText(ctx, a.name, COLUMN.name, top + 3, '#111827');
   drawText(ctx, a.course, COLUMN.name, top + 10, '#6b7280');
 
@@ -448,7 +483,9 @@ function drawRow(ctx: CanvasRenderingContext2D, a: Assignment, top: number, fram
   }
 
   drawText(ctx, a.due, COLUMN.due, top + 3, '#111827');
-  drawText(ctx, a.left, COLUMN.due, top + 10, URGENCY_COLOR[a.urgency]);
+  // At the deadline the clock says 23:59, so the time left is none.
+  const left = frame?.pastDue ? '! PAST DUE' : frame?.clock ? '! 0m left' : a.left;
+  drawText(ctx, left, COLUMN.due, top + 10, URGENCY_COLOR[a.urgency]);
 
   // Status: the red "not done" mark, then a grey tick.
   rect(ctx, '#ef4444', COLUMN.status, top + 4, 10, 10);

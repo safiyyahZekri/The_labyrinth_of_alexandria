@@ -1,63 +1,33 @@
-<div class="backdrop" [class.won]="outcome() === 'WON'" [class.lost]="outcome() === 'LOST'">
-  @if (outcome() === 'LOST') {
-    <!-- A loss: he runs through the maze to the exit and dies there, the way his last life was lost. -->
-    <!-- His footsteps and his breathing go with its animations. -->
-    <app-maze-death-scene [cause]="deathCause()" (animationstart)="onMazeDeathAnimation($event)" />
-  } @else if (prelude()) {
-    <!-- A win opens in the maze: he runs into the exit and light bursts over the screen. -->
-    <!-- His footsteps as he runs out, and his breath of relief at the exit, go with its animations. -->
-    <app-maze-death-scene [escape]="true" (animationstart)="onPreludeAnimation($event)" />
-  } @else {
-    <!--
-      A win: the hero runs out of the dungeon towards us and celebrates.
-      .world is the whole 640-pixel-wide picture; the win shows x 0-479 of it.
-    -->
-    <div class="scene" aria-hidden="true">
-      <!-- Its shakes are the steel door slamming: each one plays the slam. -->
-      <div class="scene-box" (animationstart)="onSceneAnimation($event)">
-        <div class="world">
-          <div class="blood-moon"></div>
-          <div class="blood-moon-glow"></div>
-          <!-- The hall's eye watches the hero run, then glares. -->
-          <div class="hall-eye"></div>
-          <!-- The storm breaks the moment the door slams: clouds roll over, lightning strikes (with thunder). -->
-          <div class="storm-dim"></div>
-          <div class="hall-eye-glow"></div>
-          <div class="clouds"></div>
-          <div class="bolt b1" (animationstart)="onStrike()" (animationiteration)="onStrike()"></div>
-          <div class="bolt b2" (animationstart)="onStrike()" (animationiteration)="onStrike()"></div>
-          <div class="bolt b3" (animationstart)="onStrike()" (animationiteration)="onStrike()"></div>
-          <div class="torch-glow left"></div>
-          <div class="torch-glow right"></div>
-          <!-- Fire bursts into the doorway behind the hero, then a steel door slams down on it. -->
-          <div class="door-glow"></div>
-          <div class="doorway">
-            <div class="door-fire"></div>
-            <!-- As it starts to drop, it slides down with a scraping rattle (the slam comes as it lands). -->
-            <div class="steel-door" (animationstart)="onDoorAnimation($event)"></div>
-          </div>
-          <span class="dust left"></span>
-          <span class="dust right"></span>
-          <div class="runner" [attr.data-phase]="phase()">
-            <div class="hero-shadow"></div>
-            <div class="hero-jump">
-              <div class="hero-sprite"></div>
-            </div>
-            <span class="exclaim">!</span>
-            <span class="sparkle s1"></span>
-            <span class="sparkle s2"></span>
-            <span class="sparkle s3"></span>
-            <span class="sparkle s4"></span>
-          </div>
-          <div class="flash b1"></div>
-          <div class="flash b2"></div>
-          <div class="flash b3"></div>
-        </div>
-        <!-- It comes in out of the maze opening's burst of light. -->
-        <div class="light-fade"></div>
+<div class="backdrop" [class.won]="outcome() === 'WON'" [class.lost]="outcome() === 'LOST'" [class.revealed]="revealed()">
+  <div class="story" [attr.data-scene]="scene()">
+    @if (scene() === 'maze' && layout(); as maze) {
+      <!-- His last cells, on the game's own board: into the green door, or into what took his last life. -->
+      <div
+        class="replay"
+        aria-hidden="true"
+        [class.running]="running()"
+        [class.fell]="death() === 'fell'"
+        [class.caught]="death() === 'caught'"
+        [class.fading]="fading()"
+      >
+        <app-maze-board [layout]="maze" [hero]="replayHero()" [enemies]="ghosts()" [disabled]="true" />
       </div>
-    </div>
-  }
+    } @else {
+      <!-- The office (a win) or the desk (a loss), in pixel art. -->
+      <canvas #art class="art" [width]="artWidth" [height]="artHeight" aria-hidden="true"></canvas>
+      <p class="visually-hidden">{{ sceneText() }}</p>
+    }
+
+    <!-- The group chat on the phone, as the ending sinks in. -->
+    <ul class="toasts" aria-label="Group chat" aria-live="polite">
+      @for (toast of toasts().slice(0, toastsShown()); track $index) {
+        <li class="toast" [class.mine]="toast.mine">
+          <span class="toast-app" aria-hidden="true">Prog 2 project 😭</span>
+          <span class="toast-text"><span class="toast-from">{{ toast.from }}:</span> {{ toast.text }}</span>
+        </li>
+      }
+    </ul>
+  </div>
 
   <section class="panel" [class.revealed]="revealed()" role="dialog" aria-modal="true" aria-labelledby="end-message">
     <header class="heading">

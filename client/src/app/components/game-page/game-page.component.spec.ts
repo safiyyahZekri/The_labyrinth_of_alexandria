@@ -453,7 +453,7 @@ describe('GamePageComponent', () => {
       expect(endScreen()).toBeNull();
     });
 
-    it('opens with "You Won" when a move wins the game', async () => {
+    it('opens with "Submitted!" when a move wins the game', async () => {
       await open();
       pressKey('ArrowRight');
       moveRequest().flush({ ...START, status: 'WON', turn: 1, hero: { x: 2, y: 1 } });
@@ -461,17 +461,17 @@ describe('GamePageComponent', () => {
       await answerHud();
 
       expect(endScreen()).not.toBeNull();
-      expect(host.querySelector('app-end-screen .message')?.textContent?.replace(/\s/g, '')).toBe('YouWon');
+      expect(host.querySelector('app-end-screen .message')?.textContent?.replace(/\s/g, '')).toBe('Submitted!');
     });
 
-    it('opens with "You Lost" when the page opens on a lost game', async () => {
+    it('opens with "Past Due" when the page opens on a lost game', async () => {
       await open({ ...START, status: 'LOST', lives: 0 });
 
-      expect(host.querySelector('app-end-screen .message')?.textContent?.replace(/\s/g, '')).toBe('YouLost');
+      expect(host.querySelector('app-end-screen .message')?.textContent?.replace(/\s/g, '')).toBe('PastDue');
       expect(endButton('Try again')).toBeDefined();
     });
 
-    it('shows the maze loss, the way his last life was lost', async () => {
+    it('replays his last run on the real maze, into the way his last life was lost', async () => {
       await open();
       pressKey('ArrowRight');
       moveRequest().flush({
@@ -484,8 +484,8 @@ describe('GamePageComponent', () => {
       await settle();
       await answerHud();
 
-      const scene = host.querySelector('app-end-screen .maze-scene');
-      expect(scene?.classList).toContain('well');
+      expect(host.querySelector('app-end-screen .replay app-maze-board')).not.toBeNull();
+      expect(host.querySelector('app-end-screen .replay .entity.hero')).not.toBeNull();
     });
 
     it('restarts the game from the end screen and closes it', async () => {
