@@ -165,6 +165,20 @@ describe('MazeBoardComponent', () => {
       expect(figure('hero').getAttribute('data-step')).toBe('1');
     });
 
+    it('stands the hero as at the start when a lost life sends him back to the entrance', async () => {
+      fixture.componentRef.setInput('hero', { x: 2, y: 1 });
+      await settle();
+      fixture.componentRef.setInput('hero', { x: 3, y: 1 });
+      await settle();
+      expect(figure('hero').getAttribute('data-facing')).toBe('RIGHT');
+
+      fixture.componentRef.setInput('hero', { x: 1, y: 1 }); // two cells away: sent back, not a step
+      await settle();
+
+      expect(figure('hero').getAttribute('data-facing')).toBe('DOWN');
+      expect(figure('hero').hasAttribute('data-step')).toBe(false);
+    });
+
     it('turns each enemy towards the hero, whichever way it steps, and still walks', async () => {
       fixture.componentRef.setInput('fog', false);
       fixture.componentRef.setInput('enemies', [{ x: 3, y: 1 }]);

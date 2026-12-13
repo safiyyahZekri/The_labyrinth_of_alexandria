@@ -116,13 +116,24 @@ export class MazeBoardComponent {
   );
 
   /**
-   * Which way the hero faces and how many steps it has taken, updated with each new position. At
-   * turn 0 (a new or restarted game) it starts again, facing the player.
+   * Which way the hero faces and how many steps it has taken, updated with each new position. He
+   * starts again, facing the player, at turn 0 (a new or restarted game) and when he is sent back
+   * to the entrance after a lost life (a jump that lands on the entrance), as if just lowered in.
+   * A loophole is a jump too, but never lands on the entrance: through one he keeps his facing.
    */
   private readonly heroMotion = linkedSignal<{ hero: Position; turn: number | null }, Motion>({
     source: () => ({ hero: this.hero(), turn: this.turn() }),
-    computation: ({ hero, turn }, previous) =>
-      previous && turn !== 0 ? nextMotion(previous.value, previous.source.hero, hero) : START_MOTION,
+    computation: ({ hero, turn }, previous) => {
+      if (!previous || turn === 0) {
+        return START_MOTION;
+      }
+      const from = previous.source.hero;
+      const jumped = Math.abs(hero.x - from.x) + Math.abs(hero.y - from.y) > 1;
+      if (jumped && this.layout().cells[hero.y]?.[hero.x] === 'ENTRANCE') {
+        return START_MOTION;
+      }
+      return nextMotion(previous.value, from, hero);
+    },
   });
 
   /**
