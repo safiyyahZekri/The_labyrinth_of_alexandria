@@ -128,6 +128,68 @@ describe('MazeBoardComponent', () => {
     });
   });
 
+  describe('figures', () => {
+    function figure(kind: string, n = 0): HTMLElement {
+      return fixture.nativeElement.querySelectorAll(`.entity.${kind}`)[n] as HTMLElement;
+    }
+
+    it('starts the hero facing the player, idling, with the rows of that pose', () => {
+      const hero = figure('hero');
+
+      expect(hero.getAttribute('data-facing')).toBe('DOWN');
+      expect(hero.hasAttribute('data-step')).toBe(false);
+      expect(hero.style.getPropertyValue('--idle-row')).toBe('3');
+      expect(hero.style.getPropertyValue('--walk-row')).toBe('0');
+    });
+
+    it('turns the hero the way it stepped and plays a walk for each step', async () => {
+      fixture.componentRef.setInput('hero', { x: 2, y: 1 });
+      await settle();
+      expect(figure('hero').getAttribute('data-facing')).toBe('RIGHT');
+      expect(figure('hero').getAttribute('data-step')).toBe('1');
+
+      fixture.componentRef.setInput('hero', { x: 1, y: 1 });
+      await settle();
+      expect(figure('hero').getAttribute('data-facing')).toBe('LEFT');
+      expect(figure('hero').getAttribute('data-step')).toBe('0');
+      expect(figure('hero').style.getPropertyValue('--flip')).toBe('-1');
+    });
+
+    it('keeps the hero facing the same way when it jumps instead of stepping', async () => {
+      fixture.componentRef.setInput('hero', { x: 2, y: 1 });
+      await settle();
+      fixture.componentRef.setInput('hero', { x: 1, y: 2 });
+      await settle();
+
+      expect(figure('hero').getAttribute('data-facing')).toBe('RIGHT');
+      expect(figure('hero').getAttribute('data-step')).toBe('1');
+    });
+
+    it('turns each enemy towards the hero, whichever way it steps, and still walks', async () => {
+      fixture.componentRef.setInput('fog', false);
+      fixture.componentRef.setInput('enemies', [{ x: 3, y: 1 }]);
+      await settle();
+      fixture.componentRef.setInput('enemies', [{ x: 3, y: 2 }]); // steps down; the hero is left
+      await settle();
+
+      expect(figure('enemy').getAttribute('data-facing')).toBe('LEFT');
+      expect(figure('enemy').getAttribute('data-step')).toBe('1');
+      expect(figure('enemy').style.getPropertyValue('--idle-row')).toBe('3');
+    });
+
+    it('keeps the enemies facing the hero as the hero moves', async () => {
+      fixture.componentRef.setInput('fog', false);
+      fixture.componentRef.setInput('enemies', [{ x: 2, y: 2 }]);
+      await settle();
+      expect(figure('enemy').getAttribute('data-facing')).toBe('LEFT'); // diagonal: sideways
+
+      fixture.componentRef.setInput('hero', { x: 2, y: 1 });
+      await settle();
+      expect(figure('enemy').getAttribute('data-facing')).toBe('UP');
+      expect(figure('enemy').hasAttribute('data-step')).toBe(false); // it turned, it did not walk
+    });
+  });
+
   describe('arrow keys', () => {
     it('requests the direction of each arrow key', () => {
       pressKey('ArrowUp');

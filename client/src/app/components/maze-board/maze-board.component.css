@@ -2,7 +2,7 @@
  * The terrain is drawn from a sprite atlas, public/sprites/maze-tiles.png, baked from the artist's
  * sheet by client/tools/sprites/bake.py. maze-tiles.ts picks each cell's tiles and passes them in as
  * --floor, --tile-col and --tile-row; the fog of war adds data-fog and --light. Gems are an
- * animated sprite (gem-sparkle.png); the hero and enemies are still plain CSS shapes.
+ * animated sprite (gem-sparkle.png); the hero and enemies are animated sprite sheets (sprites.ts).
  * Colours come from one palette ("Torchlit Catacomb"), set as custom properties on :host.
  */
 :host {
@@ -10,9 +10,6 @@
 
   --void: #0f0c14;
   --stone-light: #6e6585;
-  --linen: #f1e6c8;
-  --turquoise: #3fd0c9;
-  --crimson: #d9433b;
 
   /* The atlas's size in tiles, as bake.py lays it out. */
   --atlas: url('/sprites/maze-tiles.png');
@@ -118,19 +115,84 @@
   height: 64%;
 }
 
-.hero::before {
-  background: var(--linen);
-  box-shadow:
-    0 0 0 2px var(--turquoise),
-    inset -2px -2px 0 rgb(0 0 0 / 25%);
+/*
+ * The hero and the enemies are sprite sheets of 32 x 32 frames, one animation per row. sprites.ts
+ * sets the custom properties on each figure: the sheet's size (--sheet-cols, --sheet-rows), and the
+ * row, frame count and frame time of its idle and walk for the way it faces (--idle-*, --walk-*),
+ * plus --flip (-1 to mirror). A background position of p% puts frame p / 100 * (cols - 1) in view,
+ * so frame c of row r is at (c / (cols - 1) * 100%, r / (rows - 1) * 100%).
+ *
+ * The idle loops forever. data-step (0 or 1) changes with every step; each value starts one of two
+ * identical walks, which plays once over the idle (the later animation in the list wins) and then
+ * lets the idle show again.
+ */
+.hero {
+  --sheet: url('/sprites/hero.png');
 }
 
-.enemy::before {
-  background:
-    linear-gradient(var(--linen), var(--linen)) 25% 35% / 18% 18% no-repeat,
-    linear-gradient(var(--linen), var(--linen)) 75% 35% / 18% 18% no-repeat,
-    var(--crimson);
-  box-shadow: inset -2px -2px 0 rgb(0 0 0 / 30%);
+.enemy {
+  --sheet: url('/sprites/enemy-ghost.png');
+}
+
+.sprite::before {
+  --idle-y: calc(var(--idle-row) / (var(--sheet-rows) - 1) * 100%);
+  --walk-y: calc(var(--walk-row) / (var(--sheet-rows) - 1) * 100%);
+  /*
+   * Only the timings go in custom properties; each animation's name is written out in the
+   * `animation` rules below. Angular renames this component's @keyframes (so they cannot clash with
+   * other components') and rewrites the names it finds in `animation` rules, but not a name inside a
+   * custom property, which would then point at keyframes that no longer exist.
+   */
+  --idle-timing: calc(var(--idle-frames) * var(--idle-ms)) steps(var(--idle-frames)) infinite;
+  --walk-timing: calc(var(--walk-frames) * var(--walk-ms)) steps(var(--walk-frames)) 1;
+
+  width: 100%;
+  height: 100%;
+  background: var(--sheet) 0 var(--idle-y) / calc(var(--sheet-cols) * 100%)
+    calc(var(--sheet-rows) * 100%) no-repeat;
+  image-rendering: pixelated;
+  transform: scaleX(var(--flip, 1));
+  animation: sprite-idle var(--idle-timing);
+}
+
+.sprite[data-step='0']::before {
+  animation:
+    sprite-idle var(--idle-timing),
+    sprite-walk-a var(--walk-timing);
+}
+
+.sprite[data-step='1']::before {
+  animation:
+    sprite-idle var(--idle-timing),
+    sprite-walk-b var(--walk-timing);
+}
+
+@keyframes sprite-idle {
+  from {
+    background-position: 0% var(--idle-y);
+  }
+  to {
+    background-position: calc(var(--idle-frames) / (var(--sheet-cols) - 1) * 100%) var(--idle-y);
+  }
+}
+
+@keyframes sprite-walk-a {
+  from {
+    background-position: 0% var(--walk-y);
+  }
+  to {
+    background-position: calc(var(--walk-frames) / (var(--sheet-cols) - 1) * 100%) var(--walk-y);
+  }
+}
+
+/* The same walk as sprite-walk-a, under another name so that the next step restarts it. */
+@keyframes sprite-walk-b {
+  from {
+    background-position: 0% var(--walk-y);
+  }
+  to {
+    background-position: calc(var(--walk-frames) / (var(--sheet-cols) - 1) * 100%) var(--walk-y);
+  }
 }
 
 /*
@@ -201,5 +263,11 @@
   .gem::before {
     animation: none;
     background-position: 100% 0;
+  }
+
+  /* Figures stand on the first frame of their idle, still facing the way they went. */
+  .sprite::before,
+  .sprite[data-step]::before {
+    animation: none;
   }
 }
