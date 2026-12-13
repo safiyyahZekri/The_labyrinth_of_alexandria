@@ -8,15 +8,14 @@ export const MUSIC_URL = '/sounds/startmenumusic.mp3';
 const VOLUME = 0.5;
 
 /**
- * The menu music (public/sounds/startmenumusic.mp3, looped and faded in and out), and a short
- * click for the menu buttons made with the Web Audio API. MenuMusicService owns the one player.
+ * The menu music (public/sounds/startmenumusic.mp3, looped and faded in and out). MenuMusicService
+ * owns the one player. (Button clicks are ClickSoundService's, on every page.)
  *
  * Browsers only let sound start after the player has interacted with the page, so start() must be
  * called from a click or key press. Where there is no audio (as in tests) it does nothing.
  */
 export class StartMusic {
   private audio: HTMLAudioElement | null = null;
-  private ctx: AudioContext | null = null;
   private fade: ReturnType<typeof setInterval> | null = null;
   private on = false;
 
@@ -46,10 +45,6 @@ export class StartMusic {
       return;
     }
     this.on = true;
-    if (typeof AudioContext !== 'undefined') {
-      this.ctx ??= new AudioContext();
-      void this.ctx.resume();
-    }
     const audio = (this.audio ??= Object.assign(new Audio(MUSIC_URL), { loop: true, volume: 0 }));
     Promise.resolve()
       .then(() => audio.play())
@@ -68,33 +63,9 @@ export class StartMusic {
     this.fadeTo(0, 400, () => this.audio?.pause());
   }
 
-  /** Stops for good and lets the browser free the audio. */
+  /** Stops for good. */
   dispose(): void {
     this.stop();
-    const ctx = this.ctx;
-    this.ctx = null;
-    if (ctx) {
-      setTimeout(() => void ctx.close(), 600);
-    }
-  }
-
-  /** A short wooden click for menu buttons; silent until the music has been started once. */
-  click(): void {
-    const ctx = this.ctx;
-    if (!ctx || !this.enabled) {
-      return;
-    }
-    const t = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'square';
-    osc.frequency.setValueAtTime(520, t);
-    osc.frequency.exponentialRampToValueAtTime(260, t + 0.08);
-    gain.gain.setValueAtTime(0.08, t);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start(t);
-    osc.stop(t + 0.12);
   }
 
   /** Moves the music's volume to the target over the given time, then calls done. */

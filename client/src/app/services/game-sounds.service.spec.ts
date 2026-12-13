@@ -106,6 +106,30 @@ describe('GameSoundsService', () => {
     expect(played(GAME_SOUND_URLS.gem)).toBe(1);
   });
 
+  it('plays a single sound on request, as the intro does for steps and chat messages', async () => {
+    const sounds = TestBed.inject(GameSoundsService);
+
+    sounds.play('message');
+    sounds.play('message');
+    sounds.play('footstep');
+    await flush();
+
+    expect(played(GAME_SOUND_URLS.message)).toBe(2);
+    expect(played(GAME_SOUND_URLS.footstep)).toBe(1);
+  });
+
+  it('plays the running recording from part-way in, and stops it', async () => {
+    const sounds = TestBed.inject(GameSoundsService);
+
+    sounds.play('running', 0.2);
+    await flush();
+    const running = audios.find((a) => a.src === GAME_SOUND_URLS.running)!;
+    expect(running.plays).toBe(1);
+
+    sounds.stop('running');
+    expect(running.pauses).toBe(1);
+  });
+
   it('loops the ambience while asked, and stops it', async () => {
     const sounds = TestBed.inject(GameSoundsService);
 

@@ -1,0 +1,411 @@
+/*
+ * The intro's three scenes. The room is pixel art drawn on a canvas (dorm-scene.ts); the chat
+ * shows the board's own pictures: the ghost (enemy-ghost.png, 16 x 8 frames), the sparkling gem,
+ * tiles of the board's atlas (maze-tiles.png, 8 x 6 tiles), the HUD's hearts; the basement is the
+ * game's own maze board, with the HUD's compass.
+ *
+ * Sheet frames by background position: with a sheet of C columns drawn C times its box wide,
+ * column c shows at c / (C - 1) * 100%, so stepping through all C columns runs from 0% to
+ * C / (C - 1) * 100%.
+ */
+:host {
+  display: block;
+}
+
+/* The scene fills the screen; the caption sits under it. */
+.intro {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 4.5rem 1rem 2rem;
+  box-sizing: border-box;
+  color: var(--linen);
+  background: radial-gradient(circle at 50% 40%, #1c1626 0%, var(--void) 70%);
+  overflow: hidden;
+}
+
+.set {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  width: 100%;
+  min-height: 0;
+  animation: fade-in 0.6s ease-out both;
+}
+
+/* Each scene fades in as it starts (the stage is redrawn per scene). */
+.dorm,
+.phone,
+.basement {
+  animation: fade-in 0.7s ease-out both;
+}
+
+.caption {
+  margin: 0;
+  min-height: 2.6em;
+  max-width: 44rem;
+  font-family: 'New Rocker', serif;
+  font-size: clamp(1.1rem, 2.4vw, 1.6rem);
+  text-align: center;
+  text-shadow: 0 2px 0 var(--void);
+}
+
+/* The hero's own words. */
+.speaker {
+  color: var(--gold);
+}
+
+.skip {
+  position: fixed;
+  top: 1.25rem;
+  right: 1.25rem;
+  z-index: 1;
+  padding: 0.5rem 1rem;
+  font: inherit;
+  font-weight: bold;
+  color: var(--linen);
+  background: var(--plum);
+  border: 3px solid var(--stone-light);
+  box-shadow: 0 0 0 3px var(--void);
+  cursor: pointer;
+}
+
+.skip:hover,
+.skip:focus-visible {
+  border-color: var(--gold);
+  outline: none;
+}
+
+/* Read by screen readers, not shown. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Sprites from the game's sheets, in the chat ---------- */
+
+.sprite {
+  display: block;
+  width: var(--s, 56px);
+  height: var(--s, 56px);
+  image-rendering: pixelated;
+}
+
+/* The ghost floating on its front idle: row 0 of 8, 16 frames of 130 ms. */
+.ghost {
+  background: url('/sprites/enemy-ghost.png') 0 0 / 1600% 800% no-repeat;
+  animation: ghost-frames 2.08s steps(16) infinite;
+}
+
+@keyframes ghost-frames {
+  from { background-position-x: 0%; }
+  to { background-position-x: 106.667%; }
+}
+
+/* The coffee: the board's sparkling gem (gem-sparkle.png, 9 frames side by side). */
+.gem {
+  background: url('/sprites/gem-sparkle.png') 0 0 / 900% 100% no-repeat;
+  animation: gem-frames 0.9s steps(9) infinite;
+}
+
+@keyframes gem-frames {
+  from { background-position-x: 0%; }
+  to { background-position-x: 112.5%; }
+}
+
+/* Tiles of the board's atlas, first row: pit, swirl, office (exit). */
+.tile {
+  --t: 56px;
+
+  display: block;
+  position: relative;
+  width: var(--t);
+  height: var(--t);
+  background: url('/sprites/maze-tiles.png') calc(var(--col) * var(--t) * -1) 0 / calc(8 * var(--t))
+    calc(6 * var(--t)) no-repeat;
+  image-rendering: pixelated;
+}
+
+.tile[data-tile='well'] { --col: 2; }
+.tile[data-tile='loophole'] { --col: 3; }
+.tile[data-tile='exit'] { --col: 5; }
+
+/* The loophole's swirl turns, as on the board. */
+.swirl {
+  position: absolute;
+  inset: 0;
+  background: url('/sprites/loophole-swirl.png') center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  animation: spin 6s linear infinite reverse;
+}
+
+/* The HUD's hearts (hud-heart.png: a full heart, then an empty one). */
+.hearts {
+  display: flex;
+  gap: 2px;
+}
+
+/* Three fit side by side in a 64 px icon box. */
+.heart {
+  width: 18px;
+  height: 18px;
+  background: url('/sprites/hud-heart.png') 0 0 / 200% 100% no-repeat;
+  image-rendering: pixelated;
+}
+
+/* ---------- Scene 1: the desk, in pixel art ---------- */
+
+.dorm {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+
+/* The canvas's small picture, scaled up as large as fits, its pixels kept square and sharp. */
+.room {
+  width: min(100%, calc((100vh - 11rem) * 16 / 9));
+  aspect-ratio: 16 / 9;
+  image-rendering: pixelated;
+  border: 4px solid var(--stone-light);
+  box-shadow: 0 0 0 4px var(--void);
+}
+
+/* ---------- Scene 2: the group chat ---------- */
+
+.phone {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  width: min(25rem, 92vw);
+  height: min(36rem, 68vh);
+  font-family: system-ui, sans-serif;
+  background: #16121d;
+  border: 10px solid #2a2433;
+  border-radius: 28px;
+  box-shadow: 0 20px 60px rgb(0 0 0 / 60%);
+  overflow: hidden;
+}
+
+.phone-head {
+  display: grid;
+  padding: 0.7rem 1rem;
+  background: #231c2e;
+  border-bottom: 1px solid #3a3147;
+}
+
+.group {
+  font-weight: bold;
+}
+
+.members {
+  font-size: 0.75rem;
+  color: var(--stone-light);
+}
+
+/* The newest message at the bottom; older ones scroll off the top. */
+.messages {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0.8rem;
+  list-style: none;
+  overflow: hidden;
+}
+
+.message {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  animation: pop-in 0.35s ease-out both;
+}
+
+.icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  background: var(--void);
+  border: 2px solid #3a3147;
+  border-radius: 10px;
+}
+
+.bubble {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.5rem 0.7rem;
+  font-size: 0.9rem;
+  line-height: 1.3;
+  background: #2d2440;
+  border-radius: 12px 12px 12px 2px;
+}
+
+.from {
+  font-size: 0.72rem;
+  font-weight: bold;
+  color: var(--gold);
+}
+
+/* Mansour's own message, on the right, in another colour. */
+.message.mine {
+  justify-content: flex-end;
+}
+
+.mine .bubble {
+  background: #2f5f45;
+  border-radius: 12px 12px 2px 12px;
+}
+
+.mine .from {
+  color: #b8f0c8;
+}
+
+/* ---------- Scene 3: the run through the basement ---------- */
+
+/*
+ * The game's board, close up, as in a game: the camera follows him, and his torchlight is all
+ * that lights the maze. Closer than in a game, so the run fills the screen.
+ */
+.basement {
+  --board-max-width: min(92vw, 60rem);
+  --board-max-height: calc(100vh - 12rem);
+  --board-rows-in-view: 4.5;
+  --stride: 290ms;
+
+  position: relative;
+}
+
+/*
+ * While he runs, he and the camera glide from cell to cell at his pace instead of the game's
+ * quick hops, and his legs go faster than his walk (6 frames in 0.3 s), with a bob in his stride.
+ */
+.basement.running ::ng-deep .board {
+  transition: translate var(--stride) linear;
+}
+
+.basement.running ::ng-deep .entity.hero,
+.basement.running ::ng-deep .torchlight {
+  transition:
+    left var(--stride) linear,
+    top var(--stride) linear;
+}
+
+.basement.running ::ng-deep .entity.hero {
+  animation: run-bob 145ms ease-in-out infinite alternate;
+}
+
+.basement.running ::ng-deep .hero::before {
+  --run-timing: 300ms steps(6) infinite;
+
+  animation: run-legs var(--run-timing);
+}
+
+/* Standing at the door, he only breathes (his idle), never a walk. */
+.basement:not(.running) ::ng-deep .hero::before {
+  --rest-timing: calc(var(--idle-frames) * var(--idle-ms)) steps(var(--idle-frames)) infinite;
+
+  animation: rest var(--rest-timing);
+}
+
+@keyframes run-legs {
+  from { background-position: 0% var(--walk-y); }
+  to { background-position: calc(6 / (var(--sheet-cols) - 1) * 100%) var(--walk-y); }
+}
+
+@keyframes rest {
+  from { background-position: 0% var(--idle-y); }
+  to { background-position: calc(var(--idle-frames) / (var(--sheet-cols) - 1) * 100%) var(--idle-y); }
+}
+
+@keyframes run-bob {
+  from { translate: 0 0; }
+  to { translate: 0 -6%; }
+}
+
+/* Through the door: the maze goes dark. */
+.basement.gone ::ng-deep app-maze-board {
+  animation: into-the-dark 1.4s ease-in forwards;
+}
+
+@keyframes into-the-dark {
+  to { filter: brightness(0); }
+}
+
+/* The HUD's compass, in the corner of the view, as in a game. */
+.compass {
+  position: absolute;
+  left: 0.75rem;
+  bottom: 0.75rem;
+  animation: fade-in 0.4s ease-out both;
+}
+
+.dial {
+  position: relative;
+  display: block;
+  width: 80px;
+  height: 80px;
+  background: url('/sprites/hud-compass-dial.png') center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+}
+
+/* The needle spins, then settles towards the office. */
+.needle {
+  position: absolute;
+  inset: 0;
+  background: url('/sprites/hud-compass-needle.png') center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  animation: find-north 1.6s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+
+@keyframes find-north {
+  from { rotate: 0deg; }
+  to { rotate: 852deg; }
+}
+
+/* ---------- Shared animations ---------- */
+
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+}
+
+@keyframes spin {
+  to { rotate: 360deg; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .set,
+  .dorm,
+  .phone,
+  .basement,
+  .message,
+  .compass,
+  .sprite,
+  .swirl,
+  .needle {
+    animation: none;
+  }
+
+  .needle {
+    rotate: 132deg;
+  }
+
+  .basement.running ::ng-deep .entity.hero {
+    animation: none;
+  }
+}

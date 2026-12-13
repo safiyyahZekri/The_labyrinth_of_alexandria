@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { vi } from 'vitest';
+import { INTRO_KEY, IntroService } from '../../services/intro.service';
 import { MenuMusicService } from '../../services/menu-music.service';
 import { NAME_KEY, PlayerNameService } from '../../services/player-name.service';
 import { SOUND_KEYS, SoundSettingsService } from '../../services/sound-settings.service';
@@ -28,6 +29,7 @@ describe('StartScreenComponent', () => {
 
   afterEach(() => {
     localStorage.removeItem(NAME_KEY);
+    localStorage.removeItem(INTRO_KEY);
     for (const key of Object.values(SOUND_KEYS)) {
       localStorage.removeItem(key);
     }
@@ -73,7 +75,15 @@ describe('StartScreenComponent', () => {
       expect(host.querySelector('.backdrop')?.getAttribute('aria-hidden')).toBe('true');
     });
 
-    it('opens the maze browser from Start Game', async () => {
+    it('plays the intro story from Start Game the first time', async () => {
+      await openMenu();
+      await click('.start-game');
+
+      expect(navigate).toHaveBeenCalledWith(['/intro']);
+    });
+
+    it('opens the maze browser from Start Game once the intro has been seen', async () => {
+      TestBed.inject(IntroService).markSeen();
       await openMenu();
       await click('.start-game');
 
@@ -228,6 +238,15 @@ describe('StartScreenComponent', () => {
       await click('.show-settings');
       await pressEscape('.settings');
       expect(host.querySelector('.menu')).not.toBeNull();
+    });
+
+    it('plays the intro again from Watch the intro, even after it has been seen', async () => {
+      TestBed.inject(IntroService).markSeen();
+      await openMenu();
+      await click('.show-settings');
+      await click('.watch-intro');
+
+      expect(navigate).toHaveBeenCalledWith(['/intro']);
     });
   });
 
