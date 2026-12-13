@@ -6,7 +6,8 @@
     "postinstall": "npm --prefix client install",
     "build": "npm --prefix client run build && node scripts/mvnw.mjs package -DskipTests",
     "start": "node scripts/start.mjs",
-    "test": "node scripts/mvnw.mjs test && npm --prefix client test -- --watch=false"
+    "test": "node scripts/mvnw.mjs test && npm --prefix client test -- --watch=false",
+    "docs": "node scripts/docs.mjs"
   },
   "engines": {
     "node": "^22.22.0 || ^24.15.0 || >=26.0.0"
