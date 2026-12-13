@@ -28,19 +28,25 @@
       [style.--sparkle-delay]="sparkleDelay(gem)"
     ></div>
   }
-  @for (enemy of shownEnemies(); track $index) {
+  @for (enemy of shownEnemies(); track enemy.index) {
     <div
-      class="entity enemy"
-      [attr.data-x]="enemy.x"
-      [attr.data-y]="enemy.y"
-      [style.--x]="enemy.x"
-      [style.--y]="enemy.y"
+      class="entity sprite enemy"
+      [attr.data-x]="enemy.position.x"
+      [attr.data-y]="enemy.position.y"
+      [attr.data-facing]="enemy.sprite.facing"
+      [attr.data-step]="enemy.sprite.step"
+      [style]="enemy.sprite.vars"
+      [style.--x]="enemy.position.x"
+      [style.--y]="enemy.position.y"
     ></div>
   }
   <div
-    class="entity hero"
+    class="entity sprite hero"
     [attr.data-x]="hero().x"
     [attr.data-y]="hero().y"
+    [attr.data-facing]="heroSprite().facing"
+    [attr.data-step]="heroSprite().step"
+    [style]="heroSprite().vars"
     [style.--x]="hero().x"
     [style.--y]="hero().y"
   ></div>

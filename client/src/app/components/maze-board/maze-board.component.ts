@@ -11,6 +11,17 @@ import { MazeLayout } from '../../models/maze';
 import { Position } from '../../models/position';
 import { cellsInSight, DEFAULT_SIGHT_RADIUS, FogState } from './fog';
 import { tilesOf } from './maze-tiles';
+import {
+  facingToward,
+  GHOST_SHEET,
+  HERO_SHEET,
+  Motion,
+  nextMotion,
+  SpriteSheet,
+  spriteVars,
+  START_MOTION,
+  walkStep,
+} from './sprites';
 
 /**
  * How long one loop of the gem's sparkle lasts, in milliseconds: eight 100 ms frames of glint, then
@@ -29,6 +40,10 @@ export const GEM_SPARKLE_MS = 4300;
  * While `fog` is on, the board shows only what the hero can see (see fog.ts). Cells the hero saw
  * earlier stay on the map, dimmed, with the gems seen there but not the enemies. The board remembers
  * what was seen until it is given a different layout.
+ *
+ * The hero and the enemies are animated sprites (see sprites.ts): each plays its walk once per
+ * step. The hero faces the way it last stepped; the enemies always face the hero. The board works
+ * out the steps by comparing each new position with the one before.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -94,10 +109,41 @@ export class MazeBoardComponent {
     });
   });
 
-  /** The enemies the hero can see. */
-  protected readonly shownEnemies = computed(() =>
-    this.enemies().filter((e) => this.fogAt(this.indexOf(e)) === 'visible'),
-  );
+  /** Which way the hero faces and how many steps it has taken, updated with each new position. */
+  private readonly heroMotion = linkedSignal<Position, Motion>({
+    source: this.hero,
+    computation: (to, previous) =>
+      previous ? nextMotion(previous.value, previous.source, to) : START_MOTION,
+  });
+
+  /** The motion of each enemy, matched by its place in the list (the server keeps the order). */
+  private readonly enemyMotions = linkedSignal<readonly Position[], readonly Motion[]>({
+    source: this.enemies,
+    computation: (positions, previous) =>
+      positions.map((to, i) => {
+        const from = previous?.source[i];
+        return from ? nextMotion(previous.value[i], from, to) : START_MOTION;
+      }),
+  });
+
+  /** How to draw the hero's sprite. */
+  protected readonly heroSprite = computed(() => this.sprite(HERO_SHEET, this.heroMotion()));
+
+  /**
+   * The enemies the hero can see, each with how to draw its sprite. An enemy always faces the hero,
+   * whichever way it steps; its steps still play its walk.
+   */
+  protected readonly shownEnemies = computed(() => {
+    const motions = this.enemyMotions();
+    const hero = this.hero();
+    return this.enemies()
+      .map((position, index) => {
+        const motion = motions[index];
+        const facing = facingToward(position, hero, motion.facing);
+        return { index, position, sprite: this.sprite(GHOST_SHEET, { ...motion, facing }) };
+      })
+      .filter((e) => this.fogAt(this.indexOf(e.position)) === 'visible');
+  });
 
   /** The gems the hero can see or has seen. */
   protected readonly shownGems = computed(() =>
@@ -118,6 +164,10 @@ export class MazeBoardComponent {
   protected sparkleDelay(gem: Position): string {
     const hash = (Math.imul(gem.x, 73856093) ^ Math.imul(gem.y, 19349663)) >>> 0;
     return `${-(hash % GEM_SPARKLE_MS)}ms`;
+  }
+
+  private sprite(sheet: SpriteSheet, motion: Motion) {
+    return { facing: motion.facing, step: walkStep(motion), vars: spriteVars(sheet, motion) };
   }
 
   private fogAt(index: number): FogState {

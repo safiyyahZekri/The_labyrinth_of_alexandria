@@ -1,0 +1,64 @@
+{
+  "frame_size": [
+    32,
+    32
+  ],
+  "animations": {
+    "idle_front": {
+      "row": 0,
+      "y": 0,
+      "frames": 16,
+      "frame_ms": 130,
+      "loop": true
+    },
+    "idle_back": {
+      "row": 1,
+      "y": 32,
+      "frames": 16,
+      "frame_ms": 130,
+      "loop": true
+    },
+    "idle_right": {
+      "row": 2,
+      "y": 64,
+      "frames": 16,
+      "frame_ms": 130,
+      "loop": true
+    },
+    "idle_left": {
+      "row": 3,
+      "y": 96,
+      "frames": 16,
+      "frame_ms": 130,
+      "loop": true
+    },
+    "move_front": {
+      "row": 4,
+      "y": 128,
+      "frames": 12,
+      "frame_ms": 120,
+      "loop": true
+    },
+    "move_back": {
+      "row": 5,
+      "y": 160,
+      "frames": 12,
+      "frame_ms": 120,
+      "loop": true
+    },
+    "move_right": {
+      "row": 6,
+      "y": 192,
+      "frames": 3,
+      "frame_ms": 150,
+      "loop": true
+    },
+    "move_left": {
+      "row": 7,
+      "y": 224,
+      "frames": 3,
+      "frame_ms": 150,
+      "loop": true
+    }
+  }
+}
