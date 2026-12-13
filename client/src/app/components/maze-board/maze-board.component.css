@@ -1,8 +1,8 @@
 /*
  * The terrain is drawn from a sprite atlas, public/sprites/maze-tiles.png, baked from the artist's
  * sheet by client/tools/sprites/bake.py. maze-tiles.ts picks each cell's tiles and passes them in as
- * --floor, --tile-col and --tile-row; the fog of war adds data-fog and --light. Gems are drawn from
- * the same atlas (GEM_TILE); the hero and enemies are still plain CSS shapes.
+ * --floor, --tile-col and --tile-row; the fog of war adds data-fog and --light. Gems are an
+ * animated sprite (gem-sparkle.png); the hero and enemies are still plain CSS shapes.
  * Colours come from one palette ("Torchlit Catacomb"), set as custom properties on :host.
  */
 :host {
@@ -133,13 +133,59 @@
   box-shadow: inset -2px -2px 0 rgb(0 0 0 / 30%);
 }
 
-/* The gem's tile from the atlas (GEM_TILE in maze-tiles.ts), a whole cell in size. */
+/*
+ * The gem sparkles: gem-sparkle.png holds the 9 frames of tools/sprites/gem.gif side by side
+ * (baked by tools/sprites/gem_strip.py), and the keyframes step through them. The component gives
+ * each gem its own --sparkle-delay so they do not all glint at once.
+ */
 .gem::before {
   width: 100%;
   height: 100%;
-  background: var(--atlas) calc(var(--tile-col) * var(--cell) * -1)
-    calc(var(--tile-row) * var(--cell) * -1) / var(--atlas-size) no-repeat;
+  background: url('/sprites/gem-sparkle.png') 0 0 / 900% 100% no-repeat;
   image-rendering: pixelated;
+  animation: gem-sparkle 4300ms step-end infinite;
+  animation-delay: var(--sparkle-delay, 0ms);
+}
+
+/* A gem only remembered through the fog stays still, on the plain frame. */
+.gem.remembered::before {
+  animation: none;
+  background-position: 100% 0;
+}
+
+/*
+ * One loop is GEM_SPARKLE_MS (4300 ms): frames 0-7 show 100 ms each (100 / 4300 = 2.3256% of the
+ * loop), then frame 8 rests for the remaining 3500 ms. step-end holds each frame until the next.
+ */
+@keyframes gem-sparkle {
+  0% {
+    background-position: 0% 0;
+  }
+  2.3256% {
+    background-position: 12.5% 0;
+  }
+  4.6512% {
+    background-position: 25% 0;
+  }
+  6.9767% {
+    background-position: 37.5% 0;
+  }
+  9.3023% {
+    background-position: 50% 0;
+  }
+  11.6279% {
+    background-position: 62.5% 0;
+  }
+  13.9535% {
+    background-position: 75% 0;
+  }
+  16.2791% {
+    background-position: 87.5% 0;
+  }
+  18.6047%,
+  100% {
+    background-position: 100% 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -150,5 +196,10 @@
 
   .cell[data-type='LOOPHOLE']::after {
     animation: none;
+  }
+
+  .gem::before {
+    animation: none;
+    background-position: 100% 0;
   }
 }

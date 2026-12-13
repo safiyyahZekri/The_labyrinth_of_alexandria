@@ -131,16 +131,15 @@
 }
 
 /*
- * The same gem as on the board: its tile in the board's sprite atlas (8 x 6 tiles). The template
- * passes the tile's column and row from GEM_TILE in maze-tiles.ts as --tile-col and --tile-row.
+ * The same gem as on the board, standing still: the last (resting) frame of the board's sparkle
+ * strip, gem-sparkle.png, which holds 9 frames side by side.
  */
 .gem-icon {
   --size: 1.1rem;
 
   width: var(--size);
   height: var(--size);
-  background: url('/sprites/maze-tiles.png') calc(var(--tile-col) * var(--size) * -1)
-    calc(var(--tile-row) * var(--size) * -1) / calc(8 * var(--size)) calc(6 * var(--size)) no-repeat;
+  background: url('/sprites/gem-sparkle.png') 100% 0 / 900% 100% no-repeat;
   image-rendering: pixelated;
 }
 

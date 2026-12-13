@@ -25,8 +25,7 @@
       [attr.data-y]="gem.y"
       [style.--x]="gem.x"
       [style.--y]="gem.y"
-      [style.--tile-col]="gemTile.col"
-      [style.--tile-row]="gemTile.row"
+      [style.--sparkle-delay]="sparkleDelay(gem)"
     ></div>
   }
   @for (enemy of shownEnemies(); track $index) {

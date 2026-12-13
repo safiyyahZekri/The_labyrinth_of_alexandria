@@ -10,7 +10,6 @@ import {
   signal,
 } from '@angular/core';
 import { GameEvent, GameStatus, Hud } from '../../models';
-import { GEM_TILE } from '../maze-board/maze-tiles';
 
 /** How often the on-screen clock is refreshed between two server updates. */
 const TICK_MILLIS = 250;
@@ -112,9 +111,6 @@ export class HudComponent {
   readonly restartClicked = output<void>();
   /** The player clicked Quit and then confirmed it. */
   readonly quitClicked = output<void>();
-
-  /** The gem's tile in the board's sprite atlas, so the HUD shows the same gem as the board. */
-  protected readonly gemTile = GEM_TILE;
 
   /** True while the HUD asks "Quit this game?" in place of its buttons. */
   protected readonly confirmingQuit = signal(false);

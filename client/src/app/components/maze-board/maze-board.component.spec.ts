@@ -1,8 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Direction } from '../../models/direction';
 import { MazeLayout } from '../../models/maze';
-import { MazeBoardComponent } from './maze-board.component';
-import { GEM_TILE } from './maze-tiles';
+import { GEM_SPARKLE_MS, MazeBoardComponent } from './maze-board.component';
 
 /** A 4 x 3 maze: the entrance is at (1, 1) and the exit at (3, 1). */
 const LAYOUT: MazeLayout = {
@@ -101,13 +100,22 @@ describe('MazeBoardComponent', () => {
       expect(entities('gem')).toEqual([{ x: '1', y: '2' }]);
     });
 
-    it('draws each gem with the gem tile of the atlas', async () => {
-      fixture.componentRef.setInput('gems', [{ x: 1, y: 2 }]);
+    it('starts the sparkle of gems lying apart at different points of the loop', async () => {
+      fixture.componentRef.setInput('gems', [
+        { x: 1, y: 2 },
+        { x: 2, y: 1 },
+      ]);
       await settle();
 
-      const gem = fixture.nativeElement.querySelector('.gem') as HTMLElement;
-      expect(gem.style.getPropertyValue('--tile-col')).toBe(String(GEM_TILE.col));
-      expect(gem.style.getPropertyValue('--tile-row')).toBe(String(GEM_TILE.row));
+      const gems = fixture.nativeElement.querySelectorAll('.gem') as NodeListOf<HTMLElement>;
+      const delays = Array.from(gems).map((g) =>
+        parseFloat(g.style.getPropertyValue('--sparkle-delay')),
+      );
+      expect(delays[0]).not.toBe(delays[1]);
+      for (const delay of delays) {
+        expect(delay).toBeLessThanOrEqual(0);
+        expect(delay).toBeGreaterThan(-GEM_SPARKLE_MS);
+      }
     });
 
     it('removes a gem once it is no longer in the input', async () => {

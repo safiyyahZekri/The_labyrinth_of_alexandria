@@ -1,6 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { GameEvent, GameStatus, Hud } from '../../models';
-import { GEM_TILE } from '../maze-board/maze-tiles';
 import { HudComponent, compassPoint, dangerFor, formatElapsed } from './hud.component';
 
 const BASE_HUD: Hud = {
@@ -61,11 +60,11 @@ describe('HudComponent', () => {
       expect(text(fixture, '.level .value')).toBe('MEDIUM');
     });
 
-    it('shows the same gem tile as the board next to the gem count', () => {
+    it('shows a gem icon, hidden from screen readers, next to the gem count', () => {
       const icon = root(createHud()).querySelector('.gems .gem-icon') as HTMLElement;
 
-      expect(icon.style.getPropertyValue('--tile-col')).toBe(String(GEM_TILE.col));
-      expect(icon.style.getPropertyValue('--tile-row')).toBe(String(GEM_TILE.row));
+      expect(icon).not.toBeNull();
+      expect(icon.getAttribute('aria-hidden')).toBe('true');
     });
 
     it('always draws 5 hearts: red for each life left, dark for each one lost', () => {
