@@ -1,73 +1,63 @@
 /*
- * Layout: three columns. The HUD sits at the top of the left one, the board is centred in the middle
- * one, and the right one is as wide as the left, so the board stays in the middle of the window.
- * The page is at least as tall as the window under the title, and the board is centred in it
- * vertically too. On narrow windows there is no room for a side column, so the HUD moves above
- * the board.
+ * Layout: the board fills the whole window, edge to edge, as the end screen's maze scenes do (its
+ * camera follows the hero). The HUD lays its values over the board's edges (compass top middle,
+ * time top right, lives and gems bottom middle); the hint sits in the bottom-left corner, and
+ * notices just above the lives.
  */
 .game {
-  --hud-width: 18rem;
-  /* Space above the page: the title bar of the app. */
-  --header-height: 7rem;
+  /* Read by the maze board: its window is the whole screen, with no frame, about 7 rows tall. */
+  --board-max-width: 100vw;
+  --board-max-height: 100dvh;
+  --board-rows-in-view: 7;
+  --board-frame: 0px;
 
-  /*
-   * Board size, read by the maze board: cells up to 3rem (the board's own default is 2rem), but
-   * never wider than the space between the side columns, nor taller than the window allows.
-   */
-  --board-max-cell: 3rem;
-  --board-max-width: calc(100vw - 2 * (var(--hud-width) + 2rem) - 2rem);
-  --board-max-height: calc(100dvh - var(--header-height) - 6rem);
-
-  display: grid;
-  grid-template-columns: minmax(var(--hud-width), 1fr) auto minmax(var(--hud-width), 1fr);
-  gap: 1rem;
-  min-height: calc(100dvh - var(--header-height));
-  padding: 1rem;
-  box-sizing: border-box;
-}
-
-.hud-slot {
-  grid-column: 1;
-  grid-row: 1;
-  justify-self: start;
-  align-self: start;
-  width: var(--hud-width);
+  position: relative;
+  min-height: 100dvh;
+  background: #0f0c14;
 }
 
 .play {
-  grid-column: 2;
-  grid-row: 1;
-  align-self: center;
   display: grid;
-  justify-items: center;
-  gap: 0.75rem;
+  place-items: center;
+  min-height: 100dvh;
 }
 
-@media (max-width: 80rem) {
-  .game {
-    --board-max-width: 92vw;
+/* The HUD, in its overlay layout: its values spread over the board's edges. */
+.hud-slot {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
 
-    grid-template-columns: 1fr;
-    justify-items: center;
-    align-content: start;
-    min-height: 0;
-  }
+.hint,
+.notice,
+.status,
+.error {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 2;
+  text-align: center;
+  text-shadow: 0 1px 3px #000;
+}
 
-  .play {
-    grid-row: auto;
-    align-self: start;
-  }
+.hint,
+.status {
+  bottom: 1rem;
+  left: 1.25rem;
+  translate: none;
+  text-align: left;
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
 
-  .hud-slot,
-  .play {
-    grid-column: 1;
-  }
+.notice {
+  bottom: 4rem;
+}
 
-  .hud-slot {
-    grid-row: auto;
-    justify-self: center;
-    width: min(100%, 40rem);
-  }
+.error {
+  top: 45%;
 }
 
 .error {

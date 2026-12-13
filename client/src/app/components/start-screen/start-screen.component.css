@@ -236,6 +236,12 @@ button:focus-visible {
   justify-self: center;
 }
 
+/* Plays the intro story again; as wide as the sound switches above it. */
+.panel .watch-intro {
+  width: 100%;
+  text-align: left;
+}
+
 .sound-list {
   display: grid;
   gap: 0.5rem;

@@ -1,8 +1,37 @@
-<div class="backdrop" [class.won]="outcome() === 'WON'">
-  <section class="panel" role="dialog" aria-modal="true" aria-labelledby="end-title">
+<div class="backdrop" [class.won]="outcome() === 'WON'" [class.lost]="outcome() === 'LOST'" [class.revealed]="revealed()">
+  <div class="story" [attr.data-scene]="scene()">
+    @if (scene() === 'maze' && layout(); as maze) {
+      <!-- His last cells, on the game's own board: into the green door, or into what took his last life. -->
+      <div
+        class="replay"
+        aria-hidden="true"
+        [class.running]="running()"
+        [class.fell]="death() === 'fell'"
+        [class.caught]="death() === 'caught'"
+        [class.fading]="fading()"
+      >
+        <app-maze-board [layout]="maze" [hero]="replayHero()" [enemies]="ghosts()" [disabled]="true" />
+      </div>
+    } @else {
+      <!-- The office (a win) or the desk (a loss), in pixel art. -->
+      <canvas #art class="art" [width]="artWidth" [height]="artHeight" aria-hidden="true"></canvas>
+      <p class="visually-hidden">{{ sceneText() }}</p>
+    }
+
+    <!-- The group chat on the phone, as the ending sinks in. -->
+    <ul class="toasts" aria-label="Group chat" aria-live="polite">
+      @for (toast of toasts().slice(0, toastsShown()); track $index) {
+        <li class="toast" [class.mine]="toast.mine">
+          <span class="toast-app" aria-hidden="true">Prog 2 project 😭</span>
+          <span class="toast-text"><span class="toast-from">{{ toast.from }}:</span> {{ toast.text }}</span>
+        </li>
+      }
+    </ul>
+  </div>
+
+  <section class="panel" [class.revealed]="revealed()" role="dialog" aria-modal="true" aria-labelledby="end-message">
     <header class="heading">
-      <h1 id="end-title" class="title">Game Over</h1>
-      <p class="message">
+      <p id="end-message" class="message">
         @for (char of message().split(''); track $index) {
           <span class="letter" [class.blood-source]="!!dripAt($index)"
             >{{ char === ' ' ? '\u00a0' : char }}@if (dripAt($index); as drip) {
@@ -50,11 +79,39 @@
       </p>
     </header>
 
+    <div class="stats-body">
+      <ul class="stats" aria-label="Your game">
+        @for (stat of stats(); track stat.label; let i = $index) {
+          <li class="stat" [class.shown]="i < cardsShown()" [attr.aria-label]="stat.label + ': ' + written(stat, stat.value)">
+            <span class="stat-icon-box">
+              <img class="stat-icon" [class.gem]="stat.label === 'Gems'" [class.clock]="stat.label === 'Time'" [src]="stat.icon" alt="" aria-hidden="true" />
+              @if (stat.label === 'Gems' && outcome() === 'LOST') {
+                <!-- A drop of blood keeps falling from the gem's point. -->
+                <span class="gem-drop" aria-hidden="true"></span>
+              }
+            </span>
+            <span class="stat-label" aria-hidden="true">{{ stat.label }}</span>
+            <span class="stat-value" [class.clock]="stat.label === 'Time'" aria-hidden="true">{{ written(stat, counts()[i]) }}</span>
+          </li>
+        }
+      </ul>
+    </div>
+
     <div class="actions">
       <button type="button" class="btn" (click)="restart.emit()">{{ restartLabel() }}</button>
       <button type="button" class="btn" (click)="quit.emit()">Quit</button>
     </div>
   </section>
+
+  @if (!revealed()) {
+    <!-- Straight to the result; Space, Enter or Esc does the same. -->
+    <button type="button" class="skip" (click)="skip()" aria-keyshortcuts="Space Enter Escape" title="Skip (Space)">
+      Skip
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="m5 6 7 6-7 6V6Zm7 0 7 6-7 6V6Z" />
+      </svg>
+    </button>
+  }
 
   <button
     type="button"

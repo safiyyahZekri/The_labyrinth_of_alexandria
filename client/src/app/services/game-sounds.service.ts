@@ -9,19 +9,31 @@ export const GAME_SOUND_URLS = {
   ghost: '/sounds/ghost-kill.wav',
   teleport: '/sounds/teleport.wav',
   gem: '/sounds/gem-collect.wav',
+  message: '/sounds/message.wav',
+  running: '/sounds/running.mp3',
+  click: '/sounds/click.wav',
   ambient: '/sounds/dungeon-ambient.ogg',
 } as const;
 
 /** One of the short sounds a turn can make. */
 export type TurnSound = 'footstep' | 'well' | 'ghost' | 'teleport' | 'gem';
 
+/**
+ * A short sound: one a turn makes, or one of the intro's: the laptop's click, the chat's pop, the
+ * hero's run (sounds/running.mp3).
+ */
+export type GameSound = TurnSound | 'click' | 'message' | 'running';
+
 /** How loud each sound plays, from 0 to 1. The ambience stays well under the effects. */
-const VOLUME: Readonly<Record<TurnSound | 'ambient', number>> = {
+const VOLUME: Readonly<Record<GameSound | 'ambient', number>> = {
   footstep: 0.5,
   well: 0.7,
   ghost: 0.7,
   teleport: 0.6,
   gem: 0.6,
+  message: 0.6,
+  running: 0.8,
+  click: 0.7,
   ambient: 0.3,
 };
 
@@ -68,7 +80,7 @@ export function soundOfTurn(events: readonly GameEvent[]): TurnSound | null {
 @Injectable({ providedIn: 'root' })
 export class GameSoundsService {
   private readonly settings = inject(SoundSettingsService);
-  private readonly effects = new Map<TurnSound, HTMLAudioElement>();
+  private readonly effects = new Map<GameSound, HTMLAudioElement>();
   private ambient: HTMLAudioElement | null = null;
   private ambienceWanted = false;
 
@@ -105,7 +117,11 @@ export class GameSoundsService {
     this.ambient?.pause();
   }
 
-  private play(sound: TurnSound): void {
+  /**
+   * Plays one sound, from `from` seconds into it (the intro's message pops, and its run, which
+   * starts where the recording's first step does).
+   */
+  play(sound: GameSound, from = 0): void {
     if (typeof Audio === 'undefined' || !this.settings.game()) {
       return;
     }
@@ -115,8 +131,13 @@ export class GameSoundsService {
       this.effects.set(sound, audio);
     }
     // Start from the beginning, so quick moves each get the whole sound.
-    audio.currentTime = 0;
+    audio.currentTime = from;
     start(audio);
+  }
+
+  /** Stops a sound that is playing (the intro's run, as the hero reaches the door). */
+  stop(sound: GameSound): void {
+    this.effects.get(sound)?.pause();
   }
 
   private startAmbience(): void {

@@ -18,7 +18,8 @@ export const SOUND_KEYS: Readonly<Record<SoundGroup, string>> = {
  * The player's sound choices, one per group, all on unless turned off, and remembered in the
  * browser:
  *  - menu: the music and clicks of the start screen and the maze browser;
- *  - game: footsteps, teleport, falling into a well and the background ambience while playing;
+ *  - game: footsteps, teleport, falling into a well and the background ambience while playing,
+ *    and the clicks of the intro and the game page;
  *  - end: the win and loss sounds of the end screen.
  *
  * The settings panel on the start screen changes all three; the ♪ button changes the menu one

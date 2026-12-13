@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { vi } from 'vitest';
+import { INTRO_KEY, IntroService } from '../../services/intro.service';
 import { MenuMusicService } from '../../services/menu-music.service';
 import { NAME_KEY, PlayerNameService } from '../../services/player-name.service';
 import { SOUND_KEYS, SoundSettingsService } from '../../services/sound-settings.service';
@@ -28,6 +29,7 @@ describe('StartScreenComponent', () => {
 
   afterEach(() => {
     localStorage.removeItem(NAME_KEY);
+    localStorage.removeItem(INTRO_KEY);
     for (const key of Object.values(SOUND_KEYS)) {
       localStorage.removeItem(key);
     }
@@ -73,7 +75,15 @@ describe('StartScreenComponent', () => {
       expect(host.querySelector('.backdrop')?.getAttribute('aria-hidden')).toBe('true');
     });
 
-    it('opens the maze browser from Start Game', async () => {
+    it('plays the intro story from Start Game the first time', async () => {
+      await openMenu();
+      await click('.start-game');
+
+      expect(navigate).toHaveBeenCalledWith(['/intro']);
+    });
+
+    it('opens the maze browser from Start Game once the intro has been seen', async () => {
+      TestBed.inject(IntroService).markSeen();
       await openMenu();
       await click('.start-game');
 
@@ -229,6 +239,15 @@ describe('StartScreenComponent', () => {
       await pressEscape('.settings');
       expect(host.querySelector('.menu')).not.toBeNull();
     });
+
+    it('plays the intro again from Watch the intro, even after it has been seen', async () => {
+      TestBed.inject(IntroService).markSeen();
+      await openMenu();
+      await click('.show-settings');
+      await click('.watch-intro');
+
+      expect(navigate).toHaveBeenCalledWith(['/intro']);
+    });
   });
 
   describe('credits', () => {
@@ -257,7 +276,7 @@ describe('StartScreenComponent', () => {
   });
 
   describe('background', () => {
-    it('puts the placeholder enemies on floor cells of the background maze', async () => {
+    it('puts the hooded enemies on floor cells of the background maze', async () => {
       await openMenu();
 
       const enemies = Array.from(host.querySelectorAll<HTMLElement>('.stage .wanderer'));
@@ -269,11 +288,22 @@ describe('StartScreenComponent', () => {
       }
     });
 
-    it('removes the enemies when the page goes', async () => {
+    it('lights the exit arch of the background maze, as the game shows an exit', async () => {
+      await openMenu();
+
+      const glows = host.querySelectorAll<HTMLElement>('.stage .exit-glow');
+      expect(glows.length).toBe(1);
+      const { cell, offsetX, offsetY, exit } = START_MAZE_MAP;
+      const [, px, py] = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(glows[0].style.transform)!.map(Number);
+      expect([px / cell - offsetX, py / cell - offsetY]).toEqual([exit.x, exit.y]);
+    });
+
+    it('removes the enemies and the exit light when the page goes', async () => {
       await openMenu();
       const stage = host.querySelector('.stage')!;
       fixture.destroy();
       expect(stage.querySelectorAll('.wanderer').length).toBe(0);
+      expect(stage.querySelector('.exit-glow')).toBeNull();
     });
   });
 

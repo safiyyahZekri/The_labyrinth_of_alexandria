@@ -1,16 +1,24 @@
+<!-- The camera: a window onto the maze, close up, that follows the hero as he goes. -->
+<div
+  class="viewport"
+  [class.jumped]="jumped()"
+  [style.--cols]="layout().width"
+  [style.--rows]="layout().height"
+>
 <div
   class="board"
   role="img"
   [attr.aria-label]="description()"
   [style.--cols]="layout().width"
   [style.--rows]="layout().height"
+  [style.--hx]="hero().x"
+  [style.--hy]="hero().y"
 >
   @for (tile of cells(); track $index) {
     <div
       class="cell"
       [attr.data-type]="tile.type"
       [attr.data-fog]="tile.fog"
-      [style.--light]="tile.light"
       [style.--floor]="tile.floor"
       [style.--tile-col]="tile.overlay.col"
       [style.--tile-row]="tile.overlay.row"
@@ -40,6 +48,18 @@
       [style.--y]="enemy.position.y"
     ></div>
   }
+
+  @if (fog()) {
+    <!-- The dark of the maze, but for the light of his torch, which goes where he goes. -->
+    <div class="torchlight" [style.--x]="hero().x" [style.--y]="hero().y" [style.--sight]="sightRadius()"></div>
+  }
+  <!-- Over the dark: the light of the exits he has found. -->
+  @for (exit of shownExits(); track $index) {
+    <div class="glow exit-light" [style.--x]="exit.x" [style.--y]="exit.y"></div>
+  }
+
+  <!-- The hero last, over everything: an enemy next to him never covers him. He stands in his own
+       torchlight, so the dark does not need to cover him. -->
   <div
     class="entity sprite hero"
     [attr.data-x]="hero().x"
@@ -50,4 +70,5 @@
     [style.--x]="hero().x"
     [style.--y]="hero().y"
   ></div>
+</div>
 </div>

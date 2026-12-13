@@ -61,11 +61,13 @@
 }
 
 /* Lost a life: the heart that just went dark shakes and flashes. Gained one: the new heart pops. */
-.hud.flash .heart.lost {
+.hud.flash .heart.lost,
+.hud-overlay.flash .heart.lost {
   animation: hurt 0.6s linear;
 }
 
-.hud.pop .heart.gained {
+.hud.pop .heart.gained,
+.hud-overlay.pop .heart.gained {
   animation: pop 0.6s ease-out;
 }
 
@@ -309,10 +311,149 @@
   50% { opacity: 0.45; }
 }
 
+/* ---------- The overlay layout: values at the edges of a full-window board ---------- */
+
+.hud-overlay {
+  position: absolute;
+  inset: 0;
+  color: var(--linen);
+  font-variant-numeric: tabular-nums;
+  font-weight: bold;
+  text-shadow: 0 1px 3px #000, 0 0 6px #000;
+  pointer-events: none;
+}
+
+.corner {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.top-middle {
+  top: 0.75rem;
+  left: 50%;
+  translate: -50% 0;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+/* The compass a little bigger over the board: its 32 px art at 3x, still sharp. */
+.top-middle .dial,
+.top-middle .arrow {
+  background-size: 96px 96px;
+}
+
+.top-middle .dial {
+  width: 96px;
+  height: 96px;
+}
+
+.top-middle .position {
+  font-size: 0.75rem;
+  color: var(--stone-light);
+}
+
+.top-left {
+  top: 1rem;
+  left: 1.25rem;
+  padding-top: 0;
+  border-top: none;
+  pointer-events: auto;
+}
+
+/* No "Playing" label over the board: the buttons say enough. */
+.top-left .status:not(.paused) {
+  display: none;
+}
+
+.top-right {
+  top: 1rem;
+  right: 1.25rem;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.3rem;
+}
+
+.top-right .time {
+  font-size: 1.6rem;
+}
+
+.game-info {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.8rem;
+  color: var(--stone-light);
+}
+
+.game-info .turn .value {
+  font-size: 0.95rem;
+  color: var(--linen);
+}
+
+.game-info .badge {
+  text-shadow: none;
+}
+
+.bottom-middle {
+  bottom: 1rem;
+  left: 50%;
+  translate: -50% 0;
+  gap: 1.25rem;
+}
+
+.gems {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.gems .gem-icon {
+  --size: 2rem;
+}
+
+.gems .value {
+  font-size: 1.4rem;
+}
+
+/* The screen's edges glow for a moment in the colour of what happened. */
+.pulse {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: edge-pulse 0.7s ease-out forwards;
+}
+
+.pulse[data-kind='hurt'] {
+  box-shadow: inset 0 0 7rem 1rem rgb(217 67 59 / 75%);
+}
+
+.pulse[data-kind='gem'] {
+  box-shadow: inset 0 0 7rem 1rem rgb(70 220 120 / 60%);
+}
+
+.pulse[data-kind='life'] {
+  box-shadow: inset 0 0 7rem 1rem rgb(80 220 245 / 65%);
+}
+
+@keyframes edge-pulse {
+  0% { opacity: 0; }
+  25% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .pulse {
+    animation-duration: 0.01s;
+    opacity: 0;
+  }
+
   .heart.current,
   .hud.flash .heart.lost,
   .hud.pop .heart.gained,
+  .hud-overlay.flash .heart.lost,
+  .hud-overlay.pop .heart.gained,
   .status[data-status='PAUSED'] {
     animation: none;
   }

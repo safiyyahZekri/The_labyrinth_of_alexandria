@@ -68,14 +68,9 @@ export class MenuMusicService {
       this.music.stop();
     }
   }
-
-  /** A short click for menu buttons. */
-  click(): void {
-    this.music.click();
-  }
 }
 
-/** Every page but the game page is a menu page. */
+/** Every page but the game page and the intro (which play the dungeon instead) is a menu page. */
 function isMenuPage(url: string): boolean {
-  return !url.startsWith('/game');
+  return !url.startsWith('/game') && !url.startsWith('/intro');
 }

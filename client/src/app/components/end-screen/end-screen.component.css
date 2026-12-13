@@ -7,6 +7,8 @@
   --message-color: #b3261e;
   position: fixed;
   inset: 0;
+  /* Over everything on the game page, the HUD and its hints included. */
+  z-index: 10;
   display: grid;
   place-items: center;
   background: #000;
@@ -51,17 +53,6 @@
   width: 100%;
 }
 
-.title {
-  margin: 0;
-  font-family: 'Dungeon', serif;
-  font-size: clamp(4rem, 9vw, 7rem);
-  font-weight: 400;
-  color: #fff;
-  letter-spacing: 0.08em;
-  text-shadow:
-    0 0 10px rgba(255,255,255,0.3),
-    0 0 30px rgba(255,255,255,0.15);
-}
 
 .message {
   position: relative;
@@ -101,12 +92,13 @@
 /*
  * A drip hangs from the bottom of its letter, so it must start on the font's baseline, not the bottom
  * of the letter box (line-height adds empty space below the glyphs).
- * Dungeon font metrics: ascent 540, descent 240 of 1024 units per em, so the glyphs fill 0.762em,
- * 0.527em of it above the baseline. The leftover line height is split evenly above and below.
+ * New Rocker's metrics (measured in the browser): ascent 0.946em, descent 0.283em, so the glyphs
+ * fill 1.229em, 0.946em of it above the baseline. The leftover line height is split evenly above
+ * and below.
  */
 .drip {
   position: absolute;
-  top: calc((var(--line-height) * 1em - 0.762em) / 2 + 0.527em - 0.02em);
+  top: calc((var(--line-height) * 1em - 1.229em) / 2 + 0.946em - 0.02em);
   width: 0.75em;
   overflow: visible;
   pointer-events: none;
@@ -162,6 +154,433 @@
       0 0 50px rgba(111, 174, 63, 0.7),
       0 0 75px rgba(111, 174, 63, 0.4);
   }
+}
+
+/* ---- Stat cards, under the title ---- */
+
+.stats-body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(2rem, 8vw, 7rem);
+  width: 100%;
+  flex-wrap: wrap;
+}
+
+/* Two rows of two: turns and gems, then times died and time. */
+.stats {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: center;
+  column-gap: clamp(2.5rem, 5vw, 4.5rem);
+  row-gap: 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stat {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  color: #fff;
+  opacity: 0;
+  transform: translateX(-2rem);
+  transition: opacity 0.4s ease-out, transform 0.4s ease-out;
+}
+
+.stat.shown {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+/* Every icon gets the same slot, so the numbers line up in their columns even where an icon is
+   smaller (the hourglass sits centred in its slot). */
+.stat-icon-box {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: clamp(3rem, 5vw, 4.5rem);
+}
+
+/* Pixel icons (16x16 feet, skull and hourglass, the board's 32x32 gem) shown big with crisp pixels. */
+.stat-icon {
+  width: clamp(3rem, 5vw, 4.5rem);
+  height: clamp(3rem, 5vw, 4.5rem);
+  image-rendering: pixelated;
+  filter: drop-shadow(0 0.2rem 0.3rem rgba(0, 0, 0, 0.8));
+}
+
+/* The gem floats up and down, as gems glint on the board. */
+.stat.shown .stat-icon.gem {
+  animation: gem-float 1.6s ease-in-out infinite;
+}
+
+@keyframes gem-float {
+  0%, 100% { transform: translateY(0); filter: drop-shadow(0 0.9rem 0.3rem rgba(0, 0, 0, 0.6)) drop-shadow(0 0 0.4rem rgba(60, 220, 120, 0.4)); }
+  50% { transform: translateY(-0.7rem); filter: drop-shadow(0 1.6rem 0.5rem rgba(0, 0, 0, 0.35)) drop-shadow(0 0 0.8rem rgba(60, 220, 120, 0.7)); }
+}
+
+/*
+ * On a loss a drop of blood swells under the gem's point (pixel 16, 25 of 32) and falls. It
+ * starts where the point rests; the gem bobs above it.
+ */
+.gem-drop {
+  position: absolute;
+  left: 50%;
+  top: 92%;
+  width: 0.5rem;
+  height: 0.65rem;
+  margin-left: -0.25rem;
+  border-radius: 50% 50% 50% 50% / 35% 35% 65% 65%;
+  background: #a01414;
+  box-shadow: inset -0.1rem -0.1rem 0 #5c0a0a;
+  opacity: 0;
+  animation: gem-drop 1.6s ease-in infinite;
+}
+
+@keyframes gem-drop {
+  0% { opacity: 0; transform: translateY(0) scale(0.3); }
+  15% { opacity: 1; transform: translateY(0) scale(0.7); }
+  55% { opacity: 1; transform: translateY(0.15rem) scale(1, 1.15); }
+  90% { opacity: 1; transform: translateY(2.6rem) scale(0.8, 1.3); }
+  100% { opacity: 0; transform: translateY(3rem) scale(0.6, 1.4); }
+}
+
+/* On a loss the gem glints red, not green. */
+.backdrop.lost .stat.shown .stat-icon.gem {
+  animation-name: gem-float-blood;
+}
+
+@keyframes gem-float-blood {
+  0%, 100% { transform: translateY(0); filter: drop-shadow(0 0.9rem 0.3rem rgba(0, 0, 0, 0.6)) drop-shadow(0 0 0.4rem rgba(200, 30, 30, 0.4)); }
+  50% { transform: translateY(-0.7rem); filter: drop-shadow(0 1.6rem 0.5rem rgba(0, 0, 0, 0.35)) drop-shadow(0 0 0.8rem rgba(200, 30, 30, 0.7)); }
+}
+
+/* The words are for screen readers (each stat is labelled); on screen the icon says it. */
+.stat-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.stat-value {
+  font-size: clamp(2.4rem, 4.5vw, 3.6rem);
+  color: #8bd34e;
+  text-shadow:
+    0 0 0.6rem rgba(139, 211, 78, 0.7),
+    0 0.15rem 0.3rem rgba(0, 0, 0, 0.9);
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * ---- The story: the replay on the board, then the office or the desk in pixel art ----
+ * It fills the screen behind the result, which comes in over it, the scene dimmed.
+ */
+.story {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #0b0a12;
+  transition: filter 0.8s ease-out;
+}
+
+.backdrop.revealed .story {
+  filter: brightness(0.22) blur(2px);
+}
+
+/* Read by screen readers, not shown. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The pixel-art scene, as large as fits, its pixels square and sharp. */
+.art {
+  width: min(100vw, calc(100vh * 16 / 9));
+  aspect-ratio: 16 / 9;
+  image-rendering: pixelated;
+  animation: fade-in 0.6s ease-out both;
+}
+
+/*
+ * The replay on the game's board, close up as in the intro's run: the camera follows him, his
+ * torchlight is all that lights the maze.
+ */
+.replay {
+  --board-max-width: 96vw;
+  --board-max-height: 88vh;
+  --board-rows-in-view: 4.5;
+  --stride: 290ms;
+}
+
+/* While he runs he and the camera glide from cell to cell, his legs fast, with a bob in his stride. */
+.replay.running ::ng-deep .board {
+  transition: translate var(--stride) linear;
+}
+
+.replay ::ng-deep .entity.hero,
+.replay ::ng-deep .entity.enemy,
+.replay ::ng-deep .torchlight {
+  transition:
+    left var(--stride) linear,
+    top var(--stride) linear;
+}
+
+.replay.running ::ng-deep .entity.hero {
+  animation: run-bob 145ms ease-in-out infinite alternate;
+}
+
+.replay.running ::ng-deep .hero::before {
+  --run-timing: 300ms steps(6) infinite;
+
+  animation: run-legs var(--run-timing);
+}
+
+/* Stopped, he only breathes (his idle), never a walk. */
+.replay:not(.running) ::ng-deep .hero::before {
+  --rest-timing: calc(var(--idle-frames) * var(--idle-ms)) steps(var(--idle-frames)) infinite;
+
+  animation: rest var(--rest-timing);
+}
+
+@keyframes run-legs {
+  from { background-position: 0% var(--walk-y); }
+  to { background-position: calc(6 / (var(--sheet-cols) - 1) * 100%) var(--walk-y); }
+}
+
+@keyframes rest {
+  from { background-position: 0% var(--idle-y); }
+  to { background-position: calc(var(--idle-frames) / (var(--sheet-cols) - 1) * 100%) var(--idle-y); }
+}
+
+@keyframes run-bob {
+  from { translate: 0 0; }
+  to { translate: 0 -6%; }
+}
+
+/* Into the well: he drops, spinning, smaller and smaller, into the dark. */
+.replay.fell ::ng-deep .entity.hero {
+  animation: fall 1s ease-in forwards;
+}
+
+@keyframes fall {
+  to {
+    scale: 0.1;
+    rotate: 540deg;
+    opacity: 0;
+    filter: brightness(0.3);
+  }
+}
+
+/* Caught: a flash of red as the ghost takes him, and he is gone. */
+.replay.caught ::ng-deep .entity.hero {
+  animation: caught 1s ease-out forwards;
+}
+
+@keyframes caught {
+  15% { filter: brightness(2) sepia(1) saturate(6) hue-rotate(-30deg); }
+  40% { filter: brightness(1.2) sepia(1) saturate(6) hue-rotate(-30deg); opacity: 1; }
+  to { filter: brightness(0.4) sepia(1) saturate(6) hue-rotate(-30deg); opacity: 0; scale: 0.8; }
+}
+
+/* A win ends in light, out of which the office comes; a loss ends in the dark. */
+.replay::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.5s ease-in;
+}
+
+.backdrop.won .replay::after {
+  background: radial-gradient(circle, #f3fff0 0%, #b8f5c4 45%, #7be39a 100%);
+}
+
+.backdrop.lost .replay::after {
+  background: #000;
+  transition-duration: 0.9s;
+}
+
+.replay.fading::after {
+  opacity: 1;
+}
+
+/* The phone's notifications, top right, one after another. */
+.toasts {
+  position: fixed;
+  top: 1.25rem;
+  right: 1.25rem;
+  z-index: 2;
+  display: grid;
+  gap: 0.6rem;
+  width: min(22rem, 86vw);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.toast {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.6rem 0.8rem;
+  font-family: system-ui, sans-serif;
+  font-size: 0.95rem;
+  color: #f2eef8;
+  background: rgb(35 28 46 / 92%);
+  border: 1px solid #4a3f5c;
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 55%);
+  animation: toast-in 0.35s ease-out both;
+}
+
+.toast.mine {
+  background: rgb(36 84 58 / 94%);
+  border-color: #3f8a5f;
+}
+
+.toast-app {
+  font-size: 0.72rem;
+  color: #b4aac4;
+}
+
+.toast-from {
+  font-weight: bold;
+  color: #f1c75b;
+}
+
+.toast.mine .toast-from {
+  color: #b8f0c8;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    translate: 1.5rem 0;
+  }
+}
+
+/* The toasts step aside once the result is up, for the title. */
+.backdrop.revealed .toasts {
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+
+/* ---- The result: the title, the cards and the buttons together in the middle, over the scene ---- */
+
+.backdrop.won,
+.backdrop.lost {
+  place-items: stretch;
+  animation-duration: 0.6s;
+}
+
+/* Both outcomes use the start screen's and maze browser's font. */
+.backdrop.won .message,
+.backdrop.won .stat,
+.backdrop.won .btn,
+.backdrop.lost .message,
+.backdrop.lost .stat,
+.backdrop.lost .btn {
+  font-family: 'New Rocker', serif;
+}
+
+.backdrop.won .panel,
+.backdrop.lost .panel {
+  width: 100%;
+  min-height: 100vh;
+  padding: 4vh 5vw;
+  align-items: center;
+  justify-content: center;
+  gap: 3vh;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  animation: none;
+  transition: opacity 0.8s ease-out;
+}
+
+.backdrop.won .panel.revealed,
+.backdrop.lost .panel.revealed {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* The title and the stats share one column, the title centred over them. */
+.backdrop.won .heading,
+.backdrop.won .stats-body,
+.backdrop.lost .heading,
+.backdrop.lost .stats-body {
+  width: min(40rem, 90vw);
+}
+
+.backdrop.won .heading,
+.backdrop.lost .heading {
+  align-items: center;
+  gap: 0;
+}
+
+/* "Submitted!" and "Past Due", big. */
+.backdrop.won .message,
+.backdrop.lost .message {
+  font-size: clamp(4rem, 9vw, 8rem);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.backdrop.won .message {
+  padding: 0;
+}
+
+.backdrop.won .stats-body,
+.backdrop.lost .stats-body {
+  justify-content: center;
+}
+
+/* The time is longer than the other numbers (3:25), so it is set a little smaller, hourglass and all. */
+.stat-value.clock {
+  font-size: clamp(1.9rem, 3.6vw, 2.9rem);
+}
+
+.stat-icon.clock {
+  width: clamp(2.4rem, 4vw, 3.6rem);
+  height: clamp(2.4rem, 4vw, 3.6rem);
+}
+
+/* On a loss the numbers are blood red, like "Past Due". */
+.backdrop.lost .stat-value {
+  color: #e0463c;
+  text-shadow:
+    0 0 0.6rem rgba(179, 38, 30, 0.8),
+    0 0.15rem 0.3rem rgba(0, 0, 0, 0.9);
+}
+
+.backdrop.won .btn,
+.backdrop.lost .btn {
+  min-width: clamp(9rem, 14vw, 12rem);
+  padding: 0.6rem 1.5rem;
+  font-size: clamp(1.6rem, 2.8vw, 2.3rem);
+  background: rgba(8, 8, 14, 0.7);
+}
+
+/* Centred under the stats in the same column, the same width each. */
+.backdrop.won .actions,
+.backdrop.lost .actions {
+  width: min(40rem, 90vw);
+  justify-content: center;
+  gap: clamp(2.5rem, 5vw, 4.5rem);
+  margin: 2vh 0 0;
 }
 
 .actions {
@@ -239,6 +658,41 @@
   outline: none;
 }
 
+/* Skip the scene: bottom left, opposite the sound button and styled like it. */
+.skip {
+  position: fixed;
+  left: 1.5rem;
+  bottom: 1.5rem;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 3.5rem;
+  padding: 0 1rem;
+  border: 2px solid #fff;
+  border-radius: 0;
+  background: #000;
+  color: #fff;
+  font: 1.2rem 'New Rocker', serif;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+}
+
+.skip svg {
+  width: 1.3rem;
+  height: 1.3rem;
+  fill: currentColor;
+}
+
+.skip:hover,
+.skip:focus-visible {
+  color: #f0a030;
+  border-color: #f0a030;
+  box-shadow: 0 0 1rem rgba(240, 160, 48, 0.4);
+  transform: translateY(-2px);
+  outline: none;
+}
+
 @media (max-width: 600px) {
   .panel {
     min-height: 90vh;
@@ -257,12 +711,19 @@
     right: 0.75rem;
     bottom: 0.75rem;
   }
+
+  .skip {
+    left: 0.75rem;
+    bottom: 0.75rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .backdrop,
   .panel,
-  .message {
+  .message,
+  .art,
+  .toast {
     animation: none;
   }
 
@@ -272,7 +733,15 @@
   }
 
   .btn,
-  .sound-toggle {
+  .sound-toggle,
+  .stat,
+  .story,
+  .backdrop.won .panel {
     transition: none;
+  }
+
+  .stat.shown .stat-icon.gem,
+  .gem-drop {
+    animation: none !important;
   }
 }

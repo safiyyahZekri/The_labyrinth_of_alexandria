@@ -1,0 +1,76 @@
+<main class="intro" [attr.data-scene]="scene()" aria-label="Intro: the late submission">
+  <div class="set">
+    @switch (scene()) {
+      @case ('dorm') {
+        <!-- The player's own view of their desk at night, in pixel art (drawn on the canvas). -->
+        <div class="dorm">
+          <canvas #room class="room" [width]="roomWidth" [height]="roomHeight" aria-hidden="true"></canvas>
+          <!-- What the canvas shows, for screen readers. -->
+          <div class="screen visually-hidden">
+            <p>
+              A desk at night, 23:41 on the clock. On the laptop, TaskStream, Your Assignments: the
+              Programming II project, due Sun, Dec 13 at 11:59 PM, 18 minutes left.
+            </p>
+            @if (step() >= 2) {
+              <p class="error" role="alert">Submission closed. {{ popupText }}</p>
+            }
+          </div>
+        </div>
+      }
+
+      @case ('chat') {
+        <!-- The group chat: each message shows the game's own picture of what it explains. -->
+        <div class="phone">
+          <div class="phone-head">
+            <span class="group">Prog 2 project 😭</span>
+            <span class="members">{{ group }}, {{ heroName }}</span>
+          </div>
+          <ul class="messages" role="log" aria-label="Group chat">
+            @for (message of messages(); track $index) {
+              <li class="message" [attr.data-icon]="message.icon" [class.mine]="message.mine">
+                @if (message.icon; as icon) {
+                  <span class="icon" aria-hidden="true" [attr.data-icon]="icon">
+                    @switch (icon) {
+                      @case ('ghost') { <span class="sprite ghost"></span> }
+                      @case ('gem') { <span class="sprite gem"></span> }
+                      @case ('loophole') { <span class="tile" data-tile="loophole"><span class="swirl"></span></span> }
+                      @case ('hearts') {
+                        <span class="hearts"><span class="heart"></span><span class="heart"></span><span class="heart"></span></span>
+                      }
+                      @default { <span class="tile" [attr.data-tile]="icon"></span> }
+                    }
+                  </span>
+                }
+                <span class="bubble">
+                  <span class="from">{{ message.from }}</span>
+                  <span class="text">{{ message.text }}</span>
+                </span>
+              </li>
+            }
+          </ul>
+        </div>
+      }
+
+      @case ('stairs') {
+        <!-- The basement: he runs through the dark to the green door, on the game's own board. -->
+        <div class="basement" [class.running]="running()" [class.gone]="step() >= 2">
+          <app-maze-board [layout]="runLayout" [hero]="runHero()" [disabled]="true" />
+          @if (step() >= 1) {
+            <div class="compass" aria-hidden="true">
+              <span class="dial"><span class="needle"></span></span>
+            </div>
+          }
+        </div>
+      }
+    }
+  </div>
+
+  <p class="caption" role="status">
+    @if (speaker(); as who) {
+      <span class="speaker">{{ who }}:</span>
+    }
+    {{ caption() }}
+  </p>
+
+  <button type="button" class="skip" (click)="skip()">Skip ▸</button>
+</main>
