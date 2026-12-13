@@ -8,6 +8,7 @@
     <aside class="hud-slot">
       @if (hud(); as values) {
         <app-hud
+          layout="overlay"
           [hud]="values"
           [events]="game.events"
           [status]="game.status"
@@ -25,6 +26,7 @@
         <app-maze-board
           [layout]="maze"
           [hero]="game.hero"
+          [turn]="game.turn"
           [enemies]="game.enemies"
           [gems]="game.gems"
           [disabled]="!canMove()"
@@ -47,7 +49,18 @@
 
     <!-- The game is over: the end screen opens over the whole page. -->
     @if (outcome(); as result) {
-      <app-end-screen [outcome]="result" (restart)="onRestart()" (quit)="onQuit()" />
+      <app-end-screen
+        [outcome]="result"
+        [turns]="game.turn"
+        [gems]="game.gemsCollected"
+        [timesDied]="timesDied()"
+        [timeMillis]="game.elapsedMillis"
+        [deathCause]="lastDeath()"
+        [layout]="layout()"
+        [trail]="trail()"
+        (restart)="onRestart()"
+        (quit)="onQuit()"
+      />
     }
   } @else {
     <div class="play">

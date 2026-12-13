@@ -10,6 +10,8 @@ export const START_MAZE_MAP = {
   /** Where the first row's first cell starts in the picture, in cells (the cut is off-grid). */
   offsetX: -0.5,
   offsetY: -0.5,
+  /** The exit arch's cell in the rows below (its glow is drawn over the picture). */
+  exit: { x: 34, y: 15 },
   rows: [
     '.#.#.#.#.#.#.###.#.#.#####.#####.#.###.#.#.',
     '...#.#.#.#.......#...#...#...#.....#.#.#...',

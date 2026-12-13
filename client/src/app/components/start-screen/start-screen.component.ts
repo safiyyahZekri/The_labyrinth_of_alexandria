@@ -9,6 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { Router } from '@angular/router';
+import { IntroService } from '../../services/intro.service';
 import { NAME_MAX_LENGTH, PlayerNameService } from '../../services/player-name.service';
 import { MenuMusicService } from '../../services/menu-music.service';
 import { SoundGroup, SoundSettingsService } from '../../services/sound-settings.service';
@@ -31,9 +32,10 @@ export const CREDITS: readonly string[] = ['Adham Hamada', 'Jana Bialy', 'Safiyy
 
 /**
  * The first page: the game's title over a glimpse of a maze, with a menu. On the very first visit a
- * popup asks the player's name (saved by PlayerNameService for every page). "Start Game" opens the
- * maze browser (/mazes), where the player picks a maze and a difficulty; "Settings" turns each
- * group of sounds on or off (SoundSettingsService); "Credits" shows the team.
+ * popup asks the player's name (saved by PlayerNameService for every page). "Start Game" plays the
+ * intro story (/intro) the first time, then opens the maze browser (/mazes), where the player picks
+ * a maze and a difficulty; "Settings" turns each group of sounds on or off (SoundSettingsService)
+ * and can play the intro again; "Credits" shows the team.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -51,9 +53,11 @@ export class StartScreenComponent {
 
   private readonly music = inject(MenuMusicService);
   private readonly sounds = inject(SoundSettingsService);
+  private readonly intro = inject(IntroService);
 
   protected readonly credits = CREDITS;
   protected readonly soundOptions = SOUND_OPTIONS;
+
   protected readonly nameMaxLength = NAME_MAX_LENGTH;
 
   /** The name saved in the browser (shared with other pages); '' until the player has given one. */
@@ -96,10 +100,17 @@ export class StartScreenComponent {
     });
   }
 
-  /** Opens the maze browser, where the player picks a maze and a difficulty. */
+  /**
+   * Starts the way to a game: the intro story the first time (it then opens the maze browser), and
+   * straight to the maze browser, where the player picks a maze and a difficulty, after that.
+   */
   protected startGame(): void {
-    this.music.click();
-    void this.router.navigate(['/mazes']);
+    void this.router.navigate([this.intro.seen() ? '/mazes' : '/intro']);
+  }
+
+  /** Plays the intro story again, from the settings panel. */
+  protected watchIntro(): void {
+    void this.router.navigate(['/intro']);
   }
 
   /**
@@ -107,7 +118,6 @@ export class StartScreenComponent {
    * button, or the menu button the player came from) so keyboard players are not lost.
    */
   protected show(view: StartView, focus?: string): void {
-    this.music.click();
     this.view.set(view);
     const target = focus ?? (view === 'menu' ? '.menu-btn' : '.back');
     this.focusLater(target);
@@ -129,7 +139,6 @@ export class StartScreenComponent {
     } else {
       this.sounds.set(group, on);
     }
-    this.music.click();
   }
 
   /** Moves keyboard focus to the element matching the selector once the page has been redrawn. */
@@ -141,7 +150,6 @@ export class StartScreenComponent {
 
   /** Opens the name popup again, so the player can change the saved name. */
   protected changeName(): void {
-    this.music.click();
     this.nameDraft.set(this.savedName());
     this.askingName.set(true);
     this.focusLater('input[name="savedName"]');
@@ -159,7 +167,6 @@ export class StartScreenComponent {
     if (name === '') {
       return;
     }
-    this.music.click();
     this.playerNames.set(name);
     this.askingName.set(false);
     this.focusLater('.menu-btn');

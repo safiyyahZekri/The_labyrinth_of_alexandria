@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { GameEvent, GameStatus, Hud } from '../../models';
 import { HudComponent, compassPoint, dangerFor, formatElapsed } from './hud.component';
@@ -177,6 +178,30 @@ describe('HudComponent', () => {
       vi.advanceTimersByTime(1_000);
       fixture.detectChanges();
       expect(text(fixture, '.time .value')).toBe('0:11');
+    });
+
+    it('starts again from 0 on a restart at the very start of a game, when the server sends 0 again', () => {
+      vi.useFakeTimers();
+      const fixture = createHud({}, 'IN_PROGRESS', 0);
+      vi.advanceTimersByTime(5_000);
+      fixture.detectChanges();
+      expect(text(fixture, '.time .value')).toBe('0:05');
+
+      // Restarted: the same 0 from the server, but fresh HUD values.
+      update(fixture, { elapsedMillis: 0, hud: { ...BASE_HUD, turn: 0 } });
+      expect(text(fixture, '.time .value')).toBe('0:00');
+    });
+
+    it('starts again from 0 as soon as the restarted game arrives, before its HUD values', () => {
+      vi.useFakeTimers();
+      const fixture = createHud({}, 'IN_PROGRESS', 0);
+      vi.advanceTimersByTime(7_000);
+      fixture.detectChanges();
+      expect(text(fixture, '.time .value')).toBe('0:07');
+
+      // The restarted game's state: the same 0, new (empty) events; the HUD values come later.
+      update(fixture, { elapsedMillis: 0, events: [] });
+      expect(text(fixture, '.time .value')).toBe('0:00');
     });
 
     it('does not tick while the game is paused', () => {
@@ -529,5 +554,83 @@ describe('dangerFor', () => {
     [-2, 'dead'],
   ])('gives %d lives a %s heart', (lives, expected) => {
     expect(dangerFor(lives)).toBe(expected);
+  });
+});
+
+describe('HudComponent overlay layout (over a full-window board)', () => {
+  function createOverlay(overrides: Partial<Hud> = {}): ComponentFixture<HudComponent> {
+    const fixture = TestBed.createComponent(HudComponent);
+    fixture.componentRef.setInput('layout', 'overlay');
+    fixture.componentRef.setInput('hud', { ...BASE_HUD, ...overrides });
+    fixture.componentRef.setInput('elapsedMillis', 65_000);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  it('puts the compass and the position top middle, and the time top right', () => {
+    const f = createOverlay();
+    expect(root(f).querySelector('.top-middle .compass .arrow')?.getAttribute('style')).toContain('rotate(90deg)');
+    expect(text(f, '.top-middle .position')).toBe('(2, 5)');
+    expect(text(f, '.top-right .time')).toBe('1:05');
+  });
+
+  it('shows the turn and the difficulty under the time', () => {
+    const f = createOverlay({ turn: 12, level: 'HARD' });
+    expect(text(f, '.top-right .turn .value')).toBe('12');
+    expect(text(f, '.top-right .level .badge')).toBe('HARD');
+    expect(root(f).querySelector('.top-right .badge')?.getAttribute('data-level')).toBe('HARD');
+  });
+
+  it('puts the lives and, to their right, the gems collected bottom middle', () => {
+    const f = createOverlay({ lives: 2, gemsCollected: 4 });
+    const bottom = root(f).querySelector('.bottom-middle')!;
+    expect(bottom.querySelectorAll('.heart.full').length).toBe(2);
+    expect(bottom.querySelectorAll('.heart').length).toBe(5);
+    expect(Array.from(bottom.children).map((c) => c.className)).toEqual(['lives', 'gems']);
+    expect(text(f, '.bottom-middle .gems .value')).toBe('4');
+  });
+
+  it('keeps Pause, Restart and Quit (which asks first), and no panel', () => {
+    const f = createOverlay();
+    expect(root(f).querySelector('.hud')).toBeNull();
+    expect(button(f, 'pause')).not.toBeNull();
+    expect(button(f, 'restart')).not.toBeNull();
+    button(f, 'quit')!.click();
+    f.detectChanges();
+    expect(root(f).querySelector('.top-left .confirm')).not.toBeNull();
+  });
+});
+
+describe('HudComponent overlay: the screen edges pulse for what happened', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  function overlay(lives: number): ComponentFixture<HudComponent> {
+    const fixture = TestBed.createComponent(HudComponent);
+    fixture.componentRef.setInput('layout', 'overlay');
+    fixture.componentRef.setInput('hud', { ...BASE_HUD, lives });
+    fixture.detectChanges();
+    return fixture;
+  }
+  const pulse = (f: ComponentFixture<HudComponent>) => root(f).querySelector('.pulse')?.getAttribute('data-kind') ?? null;
+
+  it('pulses red when a life is lost, then stops', () => {
+    const f = overlay(3);
+    expect(pulse(f)).toBeNull();
+    update(f, { events: [{ type: 'LifeLost', turnNumber: 4, cause: 'ENEMY', livesLeft: 2 }] });
+    expect(pulse(f)).toBe('hurt');
+    vi.advanceTimersByTime(700);
+    f.detectChanges();
+    expect(pulse(f)).toBeNull();
+  });
+
+  it('pulses light blue for a gem that gave a life, green for one that could not (lives full)', () => {
+    const f = overlay(3);
+    update(f, { events: [{ type: 'GemCollected', turnNumber: 4, position: { x: 1, y: 1 }, lives: 4 }] });
+    expect(pulse(f)).toBe('life');
+
+    const full = overlay(5);
+    update(full, { events: [{ type: 'GemCollected', turnNumber: 4, position: { x: 1, y: 1 }, lives: 5 }] });
+    expect(pulse(full)).toBe('gem');
   });
 });
