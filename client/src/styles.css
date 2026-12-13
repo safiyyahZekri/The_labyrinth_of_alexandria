@@ -49,69 +49,63 @@
   transform-origin: 0 0;
 }
 
-/* Placeholder enemies until they get their art: a red block with two white eyes that look the way it walks. */
+/*
+ * The enemies wandering the menu pages' background maze: the game's ghost
+ * (public/sprites/enemy-ghost.png, 16 x 8 frames), floating on its front-facing idle (row 0,
+ * 16 frames of 130 ms) as on the game board. A background position of p% shows frame
+ * p / 100 * 15, so the 16 frames run from 0% to 16/15 = 106.667%.
+ */
 .wanderer {
   position: absolute;
   top: 0;
   left: 0;
+  background: url('/sprites/enemy-ghost.png') 0 0 / 1600% 800% no-repeat;
+  image-rendering: pixelated;
   will-change: transform;
+  animation: wanderer-float 2080ms steps(16) infinite;
 }
 
-.wanderer::before {
+@keyframes wanderer-float {
+  from { background-position-x: 0; }
+  to { background-position-x: 106.667%; }
+}
+
+/* The exit arch's warm light, pulsing, as the game board shows an exit (wanderers.ts places it). */
+.exit-glow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.exit-glow::before {
   content: '';
   position: absolute;
-  inset: 5px;
-  background: #e5332e;
-  box-shadow:
-    inset 0 -3px 0 #a8201c,
-    0 0 0 2px #5a0f0d,
-    0 3px 0 2px rgba(0, 0, 0, 0.35);
-  animation: wanderer-bob 0.45s steps(2) infinite;
+  left: 50%;
+  top: 50%;
+  width: 300%;
+  height: 300%;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgb(255 246 220 / 50%) 0,
+    rgb(255 236 190 / 30%) 14%,
+    rgb(255 220 150 / 12%) 36%,
+    rgb(255 220 150 / 0%) 66%
+  );
+  mix-blend-mode: screen;
+  animation: exit-glow-pulse 1.4s ease-in-out infinite alternate;
 }
 
-.wanderer .eye {
-  position: absolute;
-  top: 11px;
-  width: 4px;
-  height: 4px;
-  background: #fff;
-  z-index: 1;
-  animation: wanderer-bob 0.45s steps(2) infinite;
-}
-
-.wanderer .eye:first-child {
-  left: 10px;
-}
-
-.wanderer .eye:last-child {
-  left: 18px;
-}
-
-.wanderer[data-dir='left'] .eye {
-  translate: -2px 0;
-}
-
-.wanderer[data-dir='right'] .eye {
-  translate: 2px 0;
-}
-
-.wanderer[data-dir='up'] .eye {
-  translate: 0 -2px;
-}
-
-.wanderer[data-dir='down'] .eye {
-  translate: 0 2px;
-}
-
-@keyframes wanderer-bob {
-  50% {
-    transform: translateY(-1px);
-  }
+@keyframes exit-glow-pulse {
+  from { scale: 0.92; }
+  to { scale: 1.06; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wanderer::before,
-  .wanderer .eye {
+  .wanderer,
+  .exit-glow::before {
     animation: none;
   }
 }

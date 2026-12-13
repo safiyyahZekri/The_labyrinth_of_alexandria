@@ -274,7 +274,7 @@ describe('GamePageComponent', () => {
 
       expect(host.querySelectorAll('app-hud .heart.full').length).toBe(2);
       expect(host.querySelector('app-hud .gems .value')?.textContent?.trim()).toBe('1');
-      expect(host.querySelector('app-hud .level .value')?.textContent?.trim()).toBe('HARD');
+      expect(host.querySelector('app-hud .position')?.textContent?.trim()).toBe('(1, 1)');
     });
 
     it('asks for fresh HUD values after every move', async () => {
@@ -285,7 +285,7 @@ describe('GamePageComponent', () => {
 
       await answerHud({ ...HUD, turn: 1, position: { x: 2, y: 1 } });
 
-      expect(host.querySelector('app-hud .turn .value')?.textContent?.trim()).toBe('1');
+      expect(host.querySelector('app-hud .position')?.textContent?.trim()).toBe('(2, 1)');
     });
 
     it('does not ask for the HUD again after a move the server refused', async () => {
@@ -308,7 +308,7 @@ describe('GamePageComponent', () => {
       await answerHud();
 
       expect(hudButton('resume')).not.toBeNull();
-      expect(host.querySelector('app-hud .time .value')?.textContent?.trim()).toBe('0:04');
+      expect(host.querySelector('app-hud .time')?.textContent?.trim()).toBe('0:04');
       pressKey('ArrowRight');
       http.expectNone('/api/games/game-7/move');
     });
@@ -336,6 +336,23 @@ describe('GamePageComponent', () => {
       expect(host.querySelector('.hint')?.textContent).toContain('arrow keys');
     });
 
+    it('restarts at once even while a move is still on its way, and ignores that move\'s late answer', async () => {
+      await open();
+      pressKey('ArrowRight');
+      const move = moveRequest(); // not answered yet
+
+      hudButton('restart')!.click();
+      http.expectOne('/api/games/game-7/restart').flush({ ...START, turn: 0 });
+      await settle();
+      await answerHud();
+      // The move answers late: the restarted game stays.
+      move.flush({ ...START, turn: 1, hero: { x: 2, y: 1 } });
+      await settle();
+
+      expect(host.querySelector('app-maze-board .entity.hero')?.getAttribute('data-x')).toBe('1');
+      http.expectNone('/api/games/game-7/hud');
+    });
+
     it('passes the events of the turn to the HUD, so a lost life makes it flash', async () => {
       await open();
       pressKey('ArrowRight');
@@ -348,7 +365,7 @@ describe('GamePageComponent', () => {
       await settle();
       await answerHud({ ...HUD, lives: 2, turn: 1 });
 
-      expect(host.querySelector('app-hud .hud')?.classList.contains('flash')).toBe(true);
+      expect(host.querySelector('app-hud .hud-overlay')?.classList.contains('flash')).toBe(true);
     });
 
     it('toggles pause and resume with the P key', async () => {
@@ -452,6 +469,23 @@ describe('GamePageComponent', () => {
 
       expect(host.querySelector('app-end-screen .message')?.textContent?.replace(/\s/g, '')).toBe('YouLost');
       expect(endButton('Try again')).toBeDefined();
+    });
+
+    it('shows the maze loss, the way his last life was lost', async () => {
+      await open();
+      pressKey('ArrowRight');
+      moveRequest().flush({
+        ...START,
+        status: 'LOST',
+        lives: 0,
+        turn: 1,
+        events: [{ type: 'LifeLost', turnNumber: 1, cause: 'WELL', livesLeft: 0 }],
+      });
+      await settle();
+      await answerHud();
+
+      const scene = host.querySelector('app-end-screen .maze-scene');
+      expect(scene?.classList).toContain('well');
     });
 
     it('restarts the game from the end screen and closes it', async () => {

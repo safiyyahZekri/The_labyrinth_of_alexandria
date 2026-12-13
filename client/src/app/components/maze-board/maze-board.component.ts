@@ -44,6 +44,10 @@ export const GEM_SPARKLE_MS = 4300;
  * The hero and the enemies are animated sprites (see sprites.ts): each plays its walk once per
  * step. The hero faces the way it last stepped; the enemies always face the hero. The board works
  * out the steps by comparing each new position with the one before.
+ *
+ * A camera shows the maze close up and keeps the hero in the middle of its window. While the fog is
+ * on, one smooth circle of torchlight round the hero lights the maze, and the exits he has found
+ * glow through the dark.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -77,6 +81,12 @@ export class MazeBoardComponent {
   /** How far the hero sees, in cells. */
   readonly sightRadius = input(DEFAULT_SIGHT_RADIUS);
 
+  /**
+   * The game's turn, if the page knows it: at turn 0 (a new or restarted game) the hero faces the
+   * player again and the fog starts over.
+   */
+  readonly turn = input<number | null>(null);
+
   /** The cells the hero sees now, or null when there is no fog. */
   private readonly sight = computed(() =>
     this.fog() ? cellsInSight(this.layout(), this.hero(), this.sightRadius()) : null,
@@ -84,36 +94,54 @@ export class MazeBoardComponent {
 
   /** Every cell seen so far on this layout; it starts empty again when the layout changes. */
   private readonly explored = linkedSignal<
-    { layout: MazeLayout; sight: ReadonlySet<number> | null },
+    { layout: MazeLayout; sight: ReadonlySet<number> | null; turn: number | null },
     ReadonlySet<number>
   >({
-    source: () => ({ layout: this.layout(), sight: this.sight() }),
-    computation: ({ layout, sight }, previous) => {
-      const seen = new Set(previous?.source.layout === layout ? previous.value : []);
+    source: () => ({ layout: this.layout(), sight: this.sight(), turn: this.turn() }),
+    computation: ({ layout, sight, turn }, previous) => {
+      // A new layout, or turn 0 of a restarted game, starts with nothing seen yet.
+      const keep = previous?.source.layout === layout && turn !== 0;
+      const seen = new Set(keep ? previous.value : []);
       sight?.forEach((cell) => seen.add(cell));
       return seen;
     },
   });
 
-  /** The sprite tiles of every cell, in row order, with how the fog shows it. */
-  protected readonly cells = computed(() => {
-    const { width } = this.layout();
-    const hero = this.hero();
-    const radius = this.sightRadius();
-    return tilesOf(this.layout()).map((tile, i) => {
-      const fog = this.fogAt(i);
-      const distance = Math.hypot((i % width) - hero.x, Math.floor(i / width) - hero.y);
-      // Like torchlight: full light at the hero, fading towards the edge of sight.
-      const light = fog === 'visible' && this.fog() ? 1 - 0.45 * (distance / radius) ** 2 : 1;
-      return { ...tile, fog, light };
-    });
+  /**
+   * The sprite tiles of every cell, in row order, with how the fog shows it. The light itself is
+   * one smooth circle round the hero (the torchlight, in the template), not cell by cell.
+   */
+  protected readonly cells = computed(() =>
+    tilesOf(this.layout()).map((tile, i) => ({ ...tile, fog: this.fogAt(i) })),
+  );
+
+  /**
+   * Which way the hero faces and how many steps it has taken, updated with each new position. At
+   * turn 0 (a new or restarted game) it starts again, facing the player.
+   */
+  private readonly heroMotion = linkedSignal<{ hero: Position; turn: number | null }, Motion>({
+    source: () => ({ hero: this.hero(), turn: this.turn() }),
+    computation: ({ hero, turn }, previous) =>
+      previous && turn !== 0 ? nextMotion(previous.value, previous.source.hero, hero) : START_MOTION,
   });
 
-  /** Which way the hero faces and how many steps it has taken, updated with each new position. */
-  private readonly heroMotion = linkedSignal<Position, Motion>({
-    source: this.hero,
-    computation: (to, previous) =>
-      previous ? nextMotion(previous.value, previous.source, to) : START_MOTION,
+  /**
+   * True when the hero's last move was a jump rather than a step (a restart, being sent back to
+   * the entrance after a lost life, a loophole): he and the camera are put there at once instead
+   * of sliding across the maze.
+   */
+  protected readonly jumped = linkedSignal<Position, boolean>({
+    source: () => this.hero(),
+    computation: (hero, previous) =>
+      !!previous && Math.abs(hero.x - previous.source.x) + Math.abs(hero.y - previous.source.y) > 1,
+  });
+
+  /** The exits the hero can see or has seen: their light shows through the dark. */
+  protected readonly shownExits = computed(() => {
+    const { cells } = this.layout();
+    return cells
+      .flatMap((row, y) => row.map((type, x) => ({ type, x, y })))
+      .filter(({ type, x, y }) => type === 'EXIT' && this.fogAt(this.indexOf({ x, y })) !== 'hidden');
   });
 
   /** The motion of each enemy, matched by its place in the list (the server keeps the order). */

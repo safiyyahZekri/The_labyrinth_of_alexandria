@@ -349,4 +349,72 @@ describe('MazeBoardComponent', () => {
       expect(entities('enemy')).toEqual([{ x: '7', y: '1' }]);
     });
   });
+
+  describe('camera, torchlight and restarts', () => {
+    const facing = () => fixture.nativeElement.querySelector('.entity.hero').getAttribute('data-facing');
+
+    it('faces the player again at turn 0, when the game is restarted', async () => {
+      fixture.componentRef.setInput('turn', 1);
+      fixture.componentRef.setInput('hero', { x: 1, y: 2 });
+      await settle();
+      fixture.componentRef.setInput('turn', 2);
+      fixture.componentRef.setInput('hero', { x: 1, y: 1 });
+      await settle();
+      expect(facing()).toBe('UP');
+
+      // Restarted: on the entrance, at turn 0 again.
+      fixture.componentRef.setInput('turn', 0);
+      await settle();
+      expect(facing()).toBe('DOWN');
+    });
+
+    it('puts him and the camera in place at once after a jump, and slides them for a step', async () => {
+      const viewport = () => fixture.nativeElement.querySelector('.viewport') as HTMLElement;
+      fixture.componentRef.setInput('hero', { x: 2, y: 1 });
+      await settle();
+      expect(viewport().classList).not.toContain('jumped');
+      fixture.componentRef.setInput('hero', { x: 1, y: 2 });
+      await settle();
+      expect(viewport().classList).toContain('jumped');
+    });
+
+    it('forgets what he had seen when the game restarts (turn 0)', async () => {
+      const remembered = () => fixture.nativeElement.querySelectorAll('.cell[data-fog="remembered"]').length;
+      fixture.componentRef.setInput('layout', {
+        id: 'corridor', width: 12, height: 3,
+        cells: [Array(12).fill('WALL'), ['WALL', 'ENTRANCE', ...Array(9).fill('FLOOR'), 'WALL'], Array(12).fill('WALL')],
+      });
+      fixture.componentRef.setInput('turn', 0);
+      fixture.componentRef.setInput('hero', { x: 1, y: 1 });
+      await settle();
+      // He walks to the far end: the start of the corridor is behind him, remembered.
+      fixture.componentRef.setInput('turn', 9);
+      fixture.componentRef.setInput('hero', { x: 10, y: 1 });
+      await settle();
+      expect(remembered()).toBeGreaterThan(0);
+
+      fixture.componentRef.setInput('turn', 0);
+      fixture.componentRef.setInput('hero', { x: 1, y: 1 });
+      await settle();
+      expect(remembered()).toBe(0);
+    });
+
+    it('draws his torchlight round him while there is fog, and not without it', async () => {
+      const light = () => fixture.nativeElement.querySelector('.torchlight') as HTMLElement | null;
+      expect(light()?.style.getPropertyValue('--x')).toBe('1');
+      fixture.componentRef.setInput('fog', false);
+      await settle();
+      expect(light()).toBeNull();
+    });
+
+    it('lights the exits he has seen, and draws the enemies he can see as ghost sprites', async () => {
+      fixture.componentRef.setInput('enemies', [{ x: 2, y: 1 }]);
+      await settle();
+      const exits = fixture.nativeElement.querySelectorAll('.exit-light') as NodeListOf<HTMLElement>;
+      expect(Array.from(exits).map((e) => [e.style.getPropertyValue('--x'), e.style.getPropertyValue('--y')])).toEqual([
+        ['3', '1'],
+      ]);
+      expect(fixture.nativeElement.querySelectorAll('.entity.sprite.enemy').length).toBe(1);
+    });
+  });
 });

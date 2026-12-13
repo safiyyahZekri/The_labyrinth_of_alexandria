@@ -1,8 +1,67 @@
-<div class="backdrop" [class.won]="outcome() === 'WON'">
-  <section class="panel" role="dialog" aria-modal="true" aria-labelledby="end-title">
+<div class="backdrop" [class.won]="outcome() === 'WON'" [class.lost]="outcome() === 'LOST'">
+  @if (outcome() === 'LOST') {
+    <!-- A loss: he runs through the maze to the exit and dies there, the way his last life was lost. -->
+    <!-- His footsteps and his breathing go with its animations. -->
+    <app-maze-death-scene [cause]="deathCause()" (animationstart)="onMazeDeathAnimation($event)" />
+  } @else if (prelude()) {
+    <!-- A win opens in the maze: he runs into the exit and light bursts over the screen. -->
+    <!-- His footsteps as he runs out, and his breath of relief at the exit, go with its animations. -->
+    <app-maze-death-scene [escape]="true" (animationstart)="onPreludeAnimation($event)" />
+  } @else {
+    <!--
+      A win: the hero runs out of the dungeon towards us and celebrates.
+      .world is the whole 640-pixel-wide picture; the win shows x 0-479 of it.
+    -->
+    <div class="scene" aria-hidden="true">
+      <!-- Its shakes are the steel door slamming: each one plays the slam. -->
+      <div class="scene-box" (animationstart)="onSceneAnimation($event)">
+        <div class="world">
+          <div class="blood-moon"></div>
+          <div class="blood-moon-glow"></div>
+          <!-- The hall's eye watches the hero run, then glares. -->
+          <div class="hall-eye"></div>
+          <!-- The storm breaks the moment the door slams: clouds roll over, lightning strikes (with thunder). -->
+          <div class="storm-dim"></div>
+          <div class="hall-eye-glow"></div>
+          <div class="clouds"></div>
+          <div class="bolt b1" (animationstart)="onStrike()" (animationiteration)="onStrike()"></div>
+          <div class="bolt b2" (animationstart)="onStrike()" (animationiteration)="onStrike()"></div>
+          <div class="bolt b3" (animationstart)="onStrike()" (animationiteration)="onStrike()"></div>
+          <div class="torch-glow left"></div>
+          <div class="torch-glow right"></div>
+          <!-- Fire bursts into the doorway behind the hero, then a steel door slams down on it. -->
+          <div class="door-glow"></div>
+          <div class="doorway">
+            <div class="door-fire"></div>
+            <!-- As it starts to drop, it slides down with a scraping rattle (the slam comes as it lands). -->
+            <div class="steel-door" (animationstart)="onDoorAnimation($event)"></div>
+          </div>
+          <span class="dust left"></span>
+          <span class="dust right"></span>
+          <div class="runner" [attr.data-phase]="phase()">
+            <div class="hero-shadow"></div>
+            <div class="hero-jump">
+              <div class="hero-sprite"></div>
+            </div>
+            <span class="exclaim">!</span>
+            <span class="sparkle s1"></span>
+            <span class="sparkle s2"></span>
+            <span class="sparkle s3"></span>
+            <span class="sparkle s4"></span>
+          </div>
+          <div class="flash b1"></div>
+          <div class="flash b2"></div>
+          <div class="flash b3"></div>
+        </div>
+        <!-- It comes in out of the maze opening's burst of light. -->
+        <div class="light-fade"></div>
+      </div>
+    </div>
+  }
+
+  <section class="panel" [class.revealed]="revealed()" role="dialog" aria-modal="true" aria-labelledby="end-message">
     <header class="heading">
-      <h1 id="end-title" class="title">Game Over</h1>
-      <p class="message">
+      <p id="end-message" class="message">
         @for (char of message().split(''); track $index) {
           <span class="letter" [class.blood-source]="!!dripAt($index)"
             >{{ char === ' ' ? '\u00a0' : char }}@if (dripAt($index); as drip) {
@@ -50,11 +109,39 @@
       </p>
     </header>
 
+    <div class="stats-body">
+      <ul class="stats" aria-label="Your game">
+        @for (stat of stats(); track stat.label; let i = $index) {
+          <li class="stat" [class.shown]="i < cardsShown()" [attr.aria-label]="stat.label + ': ' + written(stat, stat.value)">
+            <span class="stat-icon-box">
+              <img class="stat-icon" [class.gem]="stat.label === 'Gems'" [class.clock]="stat.label === 'Time'" [src]="stat.icon" alt="" aria-hidden="true" />
+              @if (stat.label === 'Gems' && outcome() === 'LOST') {
+                <!-- A drop of blood keeps falling from the gem's point. -->
+                <span class="gem-drop" aria-hidden="true"></span>
+              }
+            </span>
+            <span class="stat-label" aria-hidden="true">{{ stat.label }}</span>
+            <span class="stat-value" [class.clock]="stat.label === 'Time'" aria-hidden="true">{{ written(stat, counts()[i]) }}</span>
+          </li>
+        }
+      </ul>
+    </div>
+
     <div class="actions">
       <button type="button" class="btn" (click)="restart.emit()">{{ restartLabel() }}</button>
       <button type="button" class="btn" (click)="quit.emit()">Quit</button>
     </div>
   </section>
+
+  @if (!revealed()) {
+    <!-- Straight to the result; Space, Enter or Esc does the same. -->
+    <button type="button" class="skip" (click)="skip()" aria-keyshortcuts="Space Enter Escape" title="Skip (Space)">
+      Skip
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="m5 6 7 6-7 6V6Zm7 0 7 6-7 6V6Z" />
+      </svg>
+    </button>
+  }
 
   <button
     type="button"

@@ -257,7 +257,7 @@ describe('StartScreenComponent', () => {
   });
 
   describe('background', () => {
-    it('puts the placeholder enemies on floor cells of the background maze', async () => {
+    it('puts the hooded enemies on floor cells of the background maze', async () => {
       await openMenu();
 
       const enemies = Array.from(host.querySelectorAll<HTMLElement>('.stage .wanderer'));
@@ -269,11 +269,22 @@ describe('StartScreenComponent', () => {
       }
     });
 
-    it('removes the enemies when the page goes', async () => {
+    it('lights the exit arch of the background maze, as the game shows an exit', async () => {
+      await openMenu();
+
+      const glows = host.querySelectorAll<HTMLElement>('.stage .exit-glow');
+      expect(glows.length).toBe(1);
+      const { cell, offsetX, offsetY, exit } = START_MAZE_MAP;
+      const [, px, py] = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(glows[0].style.transform)!.map(Number);
+      expect([px / cell - offsetX, py / cell - offsetY]).toEqual([exit.x, exit.y]);
+    });
+
+    it('removes the enemies and the exit light when the page goes', async () => {
       await openMenu();
       const stage = host.querySelector('.stage')!;
       fixture.destroy();
       expect(stage.querySelectorAll('.wanderer').length).toBe(0);
+      expect(stage.querySelector('.exit-glow')).toBeNull();
     });
   });
 
