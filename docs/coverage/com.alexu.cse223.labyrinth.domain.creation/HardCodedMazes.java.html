@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>HardCodedMazes.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">labyrinth-server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.domain.creation</a> &gt; <span class="el_source">HardCodedMazes.java</span></div><h1>HardCodedMazes.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.domain.creation;
+
+import com.alexu.cse223.labyrinth.domain.model.CellType;
+import com.alexu.cse223.labyrinth.domain.model.InvalidMazeException;
+import com.alexu.cse223.labyrinth.domain.model.Maze;
+import com.alexu.cse223.labyrinth.domain.model.MazeValidator;
+import com.alexu.cse223.labyrinth.domain.model.Position;
+
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.ArrayList;
+
+/**
+ * The two mazes that ship with the game, written as text so they can be read and
+ * edited by eye, plus the loader that turns text into a validated {@link Maze}.
+ *
+ * &lt;p&gt;Legend: {@code #} wall, {@code .} floor, {@code S} entrance, {@code E} exit,
+ * {@code W} well, and the digits {@code 1}-{@code 9} for loopholes. Each digit must
+ * appear exactly twice; the two cells with the same digit are partners.
+ *
+ * &lt;p&gt;Every maze returned by this class has passed {@link MazeValidator}, so callers
+ * never see an unwinnable maze. Later weeks can replace this class with a catalogue
+ * behind a {@code MazeSource} interface (JSON loader, adapter for the old text format)
+ * without touching the domain.
+ */
+public final class HardCodedMazes {
+    /** Id of the first maze: small, with three loops to dodge enemies around and a well at a junction. */
+    public static final String CATACOMB_1 = &quot;catacomb-1&quot;;
+    /** Id of the second maze: two halves with loops, joined only by a loophole, with two exits. */
+    public static final String CATACOMB_2 = &quot;catacomb-2&quot;;
+
+<span class="fc" id="L35">    private static final Map&lt;String, String[]&gt; LAYOUTS = new LinkedHashMap&lt;&gt;();</span>
+
+    static{
+<span class="fc" id="L38">        LAYOUTS.put(CATACOMB_1, new String[]{</span>
+            &quot;############&quot;,
+            &quot;#S...#.....#&quot;,
+            &quot;#.##.#.###.#&quot;,
+            &quot;#.#....#...#&quot;,
+            &quot;#.#.##.#.#.#&quot;,
+            &quot;#...#..#.#.#&quot;,
+            &quot;###.#.##.#.#&quot;,
+            &quot;#...#W#...E#&quot;,
+            &quot;#.#.....##.#&quot;,
+            &quot;############&quot;
+        });
+<span class="fc" id="L50">        LAYOUTS.put(CATACOMB_2, new String[] {</span>
+            &quot;##############&quot;,
+            &quot;#S....##....E#&quot;,
+            &quot;#.###.#..#...#&quot;,
+            &quot;#.....#1.....#&quot;,
+            &quot;#.###.##.###.#&quot;,
+            &quot;#.....##.....#&quot;,
+            &quot;#.###.##.#W#.#&quot;,
+            &quot;#1....##.....#&quot;,
+            &quot;###W#######.E#&quot;,
+            &quot;##############&quot;
+        });
+<span class="fc" id="L62">    }</span>
+
+    private HardCodedMazes(){
+    }
+
+    /**
+     * Ids of all shipped mazes, in a stable order, for the &quot;list mazes&quot; use case.
+     *
+     * @return an unmodifiable list with at least two ids
+     */
+    public static List&lt;String&gt; availableIds(){
+<span class="fc" id="L73">        return List.copyOf(LAYOUTS.keySet());</span>
+    }
+
+    /**
+     * Loads a shipped maze by id.
+     *
+     * @param id one of {@link #availableIds()}
+     * @return a fresh, validated maze
+     * @throws MazeNotFoundException if the id is unknown
+     */
+    public static Maze load(String id){
+<span class="fc" id="L84">        String[] rows = LAYOUTS.get(id);</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">        if (rows==null){</span>
+<span class="fc" id="L86">            throw new MazeNotFoundException(id);</span>
+        }
+<span class="fc" id="L88">        return fromRows(id, rows);</span>
+    }
+
+    /**
+     * Parses a text layout into a maze and rejects it if it breaks any rule: unknown
+     * character, ragged rows, wrong size, entrance/exit count, unpaired loophole digit,
+     * or an exit the hero cannot reach (BFS check).
+     *
+     * @param id   the id to give the maze
+     * @param rows one string per row, all of the same length, using the legend above
+     * @return the validated maze
+     * @throws InvalidMazeException if the layout violates a maze rule
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    public static Maze fromRows(String id, String... rows){
+<span class="fc" id="L103">        Objects.requireNonNull(id, &quot;id&quot;);</span>
+<span class="fc" id="L104">        Objects.requireNonNull(rows, &quot;rows&quot;);</span>
+<span class="fc bfc" id="L105" title="All 2 branches covered.">        if (rows.length == 0){</span>
+<span class="fc" id="L106">            throw new InvalidMazeException(&quot;A maze needs at least one row&quot;);</span>
+        }
+
+<span class="fc" id="L109">        CellType[][] layout = new CellType[rows.length][];</span>
+<span class="fc" id="L110">        Map&lt;Character, List&lt;Position&gt;&gt; loopholesByDigit = new HashMap&lt;&gt;();</span>
+
+<span class="fc bfc" id="L112" title="All 2 branches covered.">        for (int y=0; y&lt;rows.length; y++){</span>
+<span class="fc" id="L113">            String row = Objects.requireNonNull(rows[y], &quot;row &quot;+y);</span>
+<span class="fc bfc" id="L114" title="All 2 branches covered.">            if (row.length() != rows[0].length()){</span>
+<span class="fc" id="L115">                throw new InvalidMazeException(&quot;Row &quot;+ y+ &quot; has length &quot;+ row.length()+ &quot; but row 0 has length &quot;+ rows[0].length());</span>
+            }
+<span class="fc" id="L117">            layout[y] = new CellType[row.length()];</span>
+<span class="fc bfc" id="L118" title="All 2 branches covered.">            for (int x=0; x&lt; row.length(); x++){</span>
+<span class="fc" id="L119">                char c= row.charAt(x);</span>
+<span class="fc" id="L120">                layout[y][x] = typeOf(c, x, y);</span>
+<span class="fc bfc" id="L121" title="All 2 branches covered.">                if (layout[y][x] == CellType.LOOPHOLE){</span>
+<span class="fc" id="L122">                    loopholesByDigit.computeIfAbsent(c, k -&gt; new ArrayList&lt;&gt;()).add(new Position(x, y));</span>
+                }
+            }
+        }
+
+<span class="fc" id="L127">        Map&lt;Position, Position&gt; pairs = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L128" title="All 2 branches covered.">        for (Map.Entry&lt;Character, List&lt;Position&gt;&gt; e: loopholesByDigit.entrySet()){</span>
+<span class="fc" id="L129">            List&lt;Position&gt; ends = e.getValue();</span>
+<span class="fc bfc" id="L130" title="All 2 branches covered.">            if (ends.size() != 2){</span>
+<span class="fc" id="L131">                throw new InvalidMazeException(&quot;Loophole '&quot;+ e.getKey()+ &quot;' appears &quot;+ ends.size()+&quot; time(s); it must appear exactly twice&quot;);</span>
+            }
+<span class="fc" id="L133">            pairs.put(ends.get(0), ends.get(1));</span>
+<span class="fc" id="L134">            pairs.put(ends.get(1), ends.get(0));</span>
+<span class="fc" id="L135">        }</span>
+
+<span class="fc" id="L137">        Maze maze = new Maze(id, layout, pairs);</span>
+<span class="fc" id="L138">        MazeValidator.requireAllExitsReachable(maze);</span>
+<span class="fc" id="L139">        return maze;</span>
+    }
+
+    private static CellType typeOf(char c, int x, int y){
+<span class="fc bfc" id="L143" title="All 6 branches covered.">        return switch (c){</span>
+<span class="fc" id="L144">            case '#'-&gt; CellType.WALL;</span>
+<span class="fc" id="L145">            case '.'-&gt; CellType.FLOOR;</span>
+<span class="fc" id="L146">            case 'S'-&gt; CellType.ENTRANCE;</span>
+<span class="fc" id="L147">            case 'E'-&gt; CellType.EXIT;</span>
+<span class="fc" id="L148">            case 'W'-&gt; CellType.WELL;</span>
+            default -&gt; {
+<span class="pc bpc" id="L150" title="1 of 4 branches missed.">                if (c&gt;= '1' &amp;&amp; c&lt;= '9'){</span>
+<span class="fc" id="L151">                    yield CellType.LOOPHOLE;</span>
+                }
+<span class="fc" id="L153">                throw new InvalidMazeException(&quot;Unknown character '&quot;+ c+ &quot;' at (&quot; + x + &quot;, &quot; + y + &quot;)&quot;);</span>
+            }
+        };
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

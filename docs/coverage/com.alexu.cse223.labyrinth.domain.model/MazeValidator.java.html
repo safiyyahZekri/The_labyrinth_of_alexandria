@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MazeValidator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">labyrinth-server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.domain.model</a> &gt; <span class="el_source">MazeValidator.java</span></div><h1>MazeValidator.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.domain.model;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+
+/**
+ * Checks the one maze rule that needs a graph search: every EXIT must be reachable
+ * from the ENTRANCE. Uses breadth-first search (BFS) over the cells.
+ *
+ * &lt;p&gt;What &quot;reachable&quot; means here (a decision to state in the README):
+ * &lt;ul&gt;
+ *   &lt;li&gt;The hero walks one orthogonal step at a time and never through a WALL.&lt;/li&gt;
+ *   &lt;li&gt;A WELL is &lt;em&gt;not&lt;/em&gt; passable. Stepping into one costs a life and sends the
+ *       hero back to the entrance, so a path through a well can never be completed.
+ *       This is slightly stricter than &quot;non-wall cells&quot; and guarantees that a maze that
+ *       passes the check is genuinely winnable.&lt;/li&gt;
+ *   &lt;li&gt;A LOOPHOLE is a bridge: reaching one also reaches its partner, and the search
+ *       continues from there. This matches the rule that arriving through a loophole
+ *       does not trigger the partner again.&lt;/li&gt;
+ * &lt;/ul&gt;
+ */
+public final class MazeValidator {
+    private MazeValidator(){
+
+    }
+
+    /**
+     * Runs BFS from the entrance and collects every cell the hero can reach.
+     *
+     * @param maze the maze to explore; must not be {@code null}
+     * @return the reachable positions, including the entrance itself; never empty
+     * @throws NullPointerException if {@code maze} is {@code null}
+     */
+    public static Set&lt;Position&gt; reachableFromEntrance(Maze maze){
+<span class="fc" id="L40">        return reachableFromEntrance(maze, Set.of());</span>
+    }
+
+    /**
+     * Same search as {@link #reachableFromEntrance(Maze)}, but the hero may not enter the
+     * blocked cells, for example the cells enemies stand on (walking onto an enemy costs a
+     * life, so the hero cannot get past one).
+     *
+     * @param maze    the maze to explore; must not be {@code null}
+     * @param blocked cells the hero may not enter; must not be {@code null}. The entrance is
+     *                always the start, even if it is listed
+     * @return the reachable positions, including the entrance itself; never empty
+     * @throws NullPointerException if {@code maze} or {@code blocked} is {@code null}
+     */
+    public static Set&lt;Position&gt; reachableFromEntrance(Maze maze, Set&lt;Position&gt; blocked){
+<span class="fc" id="L55">        Objects.requireNonNull(blocked, &quot;blocked&quot;);</span>
+<span class="fc" id="L56">        Set&lt;Position&gt; visited = new HashSet&lt;&gt;();</span>
+<span class="fc" id="L57">        Deque&lt;Position&gt; queue = new ArrayDeque&lt;&gt;();</span>
+
+<span class="fc" id="L59">        visited.add(maze.getEntrance());</span>
+<span class="fc" id="L60">        queue.add(maze.getEntrance());</span>
+<span class="fc bfc" id="L61" title="All 2 branches covered.">        while (!queue.isEmpty()){</span>
+<span class="fc" id="L62">            Position current = queue.poll();</span>
+<span class="fc" id="L63">            CellType type = maze.cellAt(current).type();</span>
+
+<span class="fc bfc" id="L65" title="All 2 branches covered.">            if (type== CellType.LOOPHOLE){</span>
+<span class="fc" id="L66">                enqueueIfNew(maze.partnerOf(current), blocked, visited, queue);</span>
+            }
+<span class="fc bfc" id="L68" title="All 2 branches covered.">            for (Position next: maze.neighbours(current)){</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">                if (maze.cellAt(next).type() != CellType.WELL){</span>
+<span class="fc" id="L70">                    enqueueIfNew(next, blocked, visited, queue);</span>
+                }
+<span class="fc" id="L72">            }</span>
+<span class="fc" id="L73">        }</span>
+<span class="fc" id="L74">        return visited;</span>
+    }
+
+    /**
+     * Tells whether the hero can still reach at least one exit when the given cells are
+     * blocked. Used to place enemies so that they never cut the hero off from every exit
+     * at the start of a game.
+     *
+     * @param maze    the maze to test; must not be {@code null}
+     * @param blocked cells the hero may not enter; must not be {@code null}
+     * @return {@code true} if some exit is still reachable from the entrance
+     * @throws NullPointerException if {@code maze} or {@code blocked} is {@code null}
+     */
+    public static boolean anyExitReachableAvoiding(Maze maze, Set&lt;Position&gt; blocked){
+<span class="fc" id="L88">        Set&lt;Position&gt; reachable = reachableFromEntrance(maze, blocked);</span>
+<span class="fc bfc" id="L89" title="All 2 branches covered.">        for (Position exit : maze.getExits()) {</span>
+<span class="fc bfc" id="L90" title="All 2 branches covered.">            if (reachable.contains(exit)) {</span>
+<span class="fc" id="L91">                return true;</span>
+            }
+<span class="fc" id="L93">        }</span>
+<span class="fc" id="L94">        return false;</span>
+    }
+
+    private static void enqueueIfNew(Position p, Set&lt;Position&gt; blocked, Set&lt;Position&gt; visited, Deque&lt;Position&gt; queue){
+<span class="fc bfc" id="L98" title="All 4 branches covered.">        if (!blocked.contains(p) &amp;&amp; visited.add(p)){</span>
+<span class="fc" id="L99">            queue.add(p);</span>
+        }
+<span class="fc" id="L101">    }</span>
+
+    /**
+     * Tells whether every exit of the maze can be reached from its entrance.
+     *
+     * @param maze the maze to test; must not be {@code null}
+     * @return {@code true} if all exits are reachable
+     * @throws NullPointerException if {@code maze} is {@code null}
+     */
+    public static boolean allExitsReachable(Maze maze) {
+<span class="fc" id="L111">        return reachableFromEntrance(maze).containsAll(maze.getExits());</span>
+    }
+
+    /**
+     * Same check as {@link #allExitsReachable(Maze)}, but reports the problem. This is
+     * what a maze loader calls to reject an unwinnable maze.
+     *
+     * @param maze the maze to test; must not be {@code null}
+     * @throws InvalidMazeException listing every exit that cannot be reached
+     * @throws NullPointerException if {@code maze} is {@code null}
+     */
+    public static void requireAllExitsReachable(Maze maze) {
+<span class="fc" id="L123">        Set&lt;Position&gt; reachable = reachableFromEntrance(maze);</span>
+<span class="fc" id="L124">        List&lt;Position&gt; unreachable = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L125" title="All 2 branches covered.">        for (Position exit : maze.getExits()) {</span>
+<span class="fc bfc" id="L126" title="All 2 branches covered.">            if (!reachable.contains(exit)) {</span>
+<span class="fc" id="L127">                unreachable.add(exit);</span>
+            }
+<span class="fc" id="L129">        }</span>
+<span class="fc bfc" id="L130" title="All 2 branches covered.">        if (!unreachable.isEmpty()) {</span>
+<span class="fc" id="L131">            throw new InvalidMazeException(&quot;Maze '&quot; + maze.getId() + &quot;' has exits the hero can never reach: &quot; + unreachable);</span>
+        }
+<span class="fc" id="L133">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

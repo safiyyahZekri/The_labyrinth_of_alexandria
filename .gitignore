@@ -42,6 +42,8 @@ Test Coverage & Reports
 ==========================================
 
 coverage/
+# ...except the JaCoCo report we submit (npm run docs writes it there).
+!/docs/coverage/
 jacoco.exec
 *.lcov
 

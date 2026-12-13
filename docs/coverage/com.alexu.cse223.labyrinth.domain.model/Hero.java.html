@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Hero.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">labyrinth-server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.domain.model</a> &gt; <span class="el_source">Hero.java</span></div><h1>Hero.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.domain.model;
+
+/**
+ * Represents the player-controlled hero in the labyrinth.
+ */
+public class Hero {
+
+    /** Default starting number of lives. */
+    public static final int INITIAL_LIVES = 3;
+
+    /** Maximum number of lives the hero can hold. */
+    public static final int MAX_LIVES = 5;
+
+    private Position position;
+    private int lives;
+    private int gemsCollected;
+
+    /**
+     * Creates a hero at the given starting position with default lives and zero gems.
+     *
+     * @param startPosition initial hero coordinates
+     */
+<span class="fc" id="L23">    public Hero(Position startPosition) {</span>
+<span class="fc" id="L24">        this.position = startPosition;</span>
+<span class="fc" id="L25">        this.lives = INITIAL_LIVES;</span>
+<span class="fc" id="L26">        this.gemsCollected = 0;</span>
+<span class="fc" id="L27">    }</span>
+
+    /**
+     * Where the hero stands now: the entrance at the start and after every lost life.
+     *
+     * @return current hero position
+     */
+    public Position getPosition() {
+<span class="fc" id="L35">        return position;</span>
+    }
+
+    /**
+     * How many lives the hero has left: 3 at the start, never below 0 or above {@link #MAX_LIVES}.
+     *
+     * @return remaining lives
+     */
+    public int getLives() {
+<span class="fc" id="L44">        return lives;</span>
+    }
+
+    /**
+     * How many gems the hero has picked up this game, including those that gave no life
+     * because the hero already had {@link #MAX_LIVES} lives.
+     *
+     * @return total gems collected
+     */
+    public int getGemsCollected() {
+<span class="fc" id="L54">        return gemsCollected;</span>
+    }
+
+    /**
+     * Puts the hero on a cell. It applies no rule: the engine checks the move and the effects of
+     * the cell (well, loophole, gem, exit) itself.
+     *
+     * @param p target position
+     */
+    public void moveTo(Position p) {
+<span class="fc" id="L64">        this.position = p;</span>
+<span class="fc" id="L65">    }</span>
+
+    /** Decreases lives by one, down to a minimum of zero. */
+    public void loseLife() {
+<span class="fc bfc" id="L69" title="All 2 branches covered.">        if (this.lives &gt; 0) {</span>
+<span class="fc" id="L70">            this.lives--;</span>
+        }
+<span class="fc" id="L72">    }</span>
+
+    /** Increases lives by one, up to {@link #MAX_LIVES}. */
+    public void gainLife() {
+<span class="fc bfc" id="L76" title="All 2 branches covered.">        if (this.lives &lt; MAX_LIVES) {</span>
+<span class="fc" id="L77">            this.lives++;</span>
+        }
+<span class="fc" id="L79">    }</span>
+
+    /** Increments the collected gem count by one. */
+    public void incrementGemsCollected() {
+<span class="fc" id="L83">        this.gemsCollected++;</span>
+<span class="fc" id="L84">    }</span>
+
+    /**
+     * Tells whether the hero can still play; at 0 lives the game is lost.
+     *
+     * @return {@code true} if the hero still has at least one life
+     */
+    public boolean isAlive() {
+<span class="fc bfc" id="L92" title="All 2 branches covered.">        return this.lives &gt; 0;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

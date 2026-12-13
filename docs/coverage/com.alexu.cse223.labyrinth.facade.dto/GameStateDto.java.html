@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GameStateDto.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">labyrinth-server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.facade.dto</a> &gt; <span class="el_source">GameStateDto.java</span></div><h1>GameStateDto.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.facade.dto;
+import com.alexu.cse223.labyrinth.domain.model.Position;
+import com.alexu.cse223.labyrinth.domain.model.GameStatus;
+import com.alexu.cse223.labyrinth.domain.events.GameEvent;
+import java.util.List;
+
+/**
+ * A snapshot of a game as the API returns it. The facade builds one after every call that
+ * starts, changes or reads a game.
+ *
+ * @param gameId     the id of the game
+ * @param mazeId     the id of the maze the game is played on, so a client can fetch its layout
+ * @param playerName the name of the player who started the game; may be {@code null} if the
+ *                   facade has no record of it
+ * @param level      the level name, such as {@code &quot;EASY&quot;}
+ * @param status     whether the game is in progress, paused, won or lost
+ * @param turn       the number of turns played so far; 0 for a new or restarted game
+ * @param hero       the hero's current position
+ * @param lives      the hero's remaining lives
+ * @param gemsCollected the number of gems the hero has picked up in this game
+ * @param elapsedMillis the time spent playing, in milliseconds; it stops while the game is
+ *                   paused and once it is won or lost, and it is 0 for a new or restarted game
+ * @param enemies    the current position of each enemy; empty if there are none
+ * @param gems       the position of each gem still on the maze; empty if there are none
+ * @param events     the events produced by the turn that has just been played; empty for
+ *                   calls that do not play a turn, such as getting, pausing or restarting
+ */
+<span class="fc" id="L28">public record GameStateDto(</span>
+        String gameId,
+        String mazeId,
+        String playerName,
+        String level,
+        GameStatus status,
+        int turn,
+        Position hero,
+        int lives,
+        int gemsCollected,
+        long elapsedMillis,
+        List&lt;Position&gt; enemies,
+        List&lt;Position&gt; gems,
+        List&lt;GameEvent&gt; events
+) {}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

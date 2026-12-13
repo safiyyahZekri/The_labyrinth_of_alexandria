@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>JsonMazeAdapter.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">labyrinth-server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.adapter</a> &gt; <span class="el_source">JsonMazeAdapter.java</span></div><h1>JsonMazeAdapter.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.adapter;
+
+import com.alexu.cse223.labyrinth.domain.creation.HardCodedMazes;
+import com.alexu.cse223.labyrinth.domain.creation.MazeSource;
+import com.alexu.cse223.labyrinth.domain.model.InvalidMazeException;
+import com.alexu.cse223.labyrinth.domain.model.Maze;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Adapter that turns a JSON maze file into a {@link Maze}.
+ *
+ * &lt;p&gt;The file is a JSON object with a {@code &quot;rows&quot;} list of strings, one string per maze row,
+ * using the same legend as the text format ({@code #} wall, {@code .} floor, {@code S} entrance,
+ * {@code E} exit, {@code W} well, digits {@code 1}-{@code 9} for loophole pairs):
+ * &lt;pre&gt;
+ * { &quot;rows&quot;: [ &quot;########&quot;, &quot;#S....E#&quot;, ... ] }
+ * &lt;/pre&gt;
+ * Other fields, such as a description, are allowed and ignored.
+ *
+ * &lt;p&gt;This is the Adapter pattern: the JSON library reads the file, and the existing parser
+ * {@link HardCodedMazes#fromRows} (the adaptee) builds and validates the maze, so both file formats
+ * follow exactly the same maze rules.
+ */
+public class JsonMazeAdapter implements MazeSource {
+
+    /** Reading JSON needs one mapper; it is thread-safe and costly to create, so it is shared. */
+<span class="fc" id="L36">    private static final ObjectMapper MAPPER = JsonMapper.builder().build();</span>
+
+    private final Path file;
+    private final String id;
+
+    /**
+     * Creates a source for one maze file. The file is not read here; it is read by
+     * {@link #load()}.
+     *
+     * @param file the maze file; its name without the extension becomes the maze id, so
+     *             {@code mazes/sunken-library.json} gives {@code &quot;sunken-library&quot;}
+     * @throws NullPointerException     if {@code file} is {@code null}
+     * @throws IllegalArgumentException if the file name gives an empty id, such as {@code &quot;.json&quot;}
+     */
+<span class="fc" id="L50">    public JsonMazeAdapter(Path file) {</span>
+<span class="fc" id="L51">        this.id = MazeFileNames.idOf(file);</span>
+<span class="fc" id="L52">        this.file = file;</span>
+<span class="fc" id="L53">    }</span>
+
+    /**
+     * The maze id: the file name without its extension. The file itself is not read.
+     *
+     * @return the id, such as {@code &quot;sunken-library&quot;}; never {@code null} or blank
+     */
+    @Override
+    public String id() {
+<span class="fc" id="L62">        return id;</span>
+    }
+
+    /**
+     * Reads the file and builds the maze it describes. Every call reads the file again.
+     *
+     * @return a new, valid maze whose id is {@link #id()}
+     * @throws InvalidMazeException if the file is not valid JSON, is not an object with a
+     *         {@code &quot;rows&quot;} list of strings, or describes a maze that breaks a maze rule
+     * @throws UncheckedIOException if the file cannot be read, for example because it is missing
+     */
+    @Override
+    public Maze load() {
+<span class="fc" id="L75">        JsonNode root = parse(readBytes());</span>
+<span class="fc bfc" id="L76" title="All 2 branches covered.">        if (!root.isObject()) {</span>
+<span class="fc" id="L77">            throw new InvalidMazeException(&quot;Maze file &quot; + file + &quot; must contain a JSON object&quot;);</span>
+        }
+<span class="fc" id="L79">        JsonNode rowsNode = root.get(&quot;rows&quot;);</span>
+<span class="fc bfc" id="L80" title="All 4 branches covered.">        if (rowsNode == null || !rowsNode.isArray()) {</span>
+<span class="fc" id="L81">            throw new InvalidMazeException(&quot;Maze file &quot; + file + &quot; needs a \&quot;rows\&quot; list&quot;);</span>
+        }
+<span class="fc" id="L83">        List&lt;String&gt; rows = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">        for (JsonNode row : rowsNode) {</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">            if (!row.isString()) {</span>
+<span class="fc" id="L86">                throw new InvalidMazeException(&quot;Maze file &quot; + file + &quot;: row &quot; + rows.size()</span>
+                        + &quot; must be a string, but was &quot; + row);
+            }
+<span class="fc" id="L89">            rows.add(row.stringValue());</span>
+<span class="fc" id="L90">        }</span>
+<span class="fc" id="L91">        return HardCodedMazes.fromRows(id, rows.toArray(new String[0]));</span>
+    }
+
+    private byte[] readBytes() {
+        try {
+<span class="fc" id="L96">            return Files.readAllBytes(file);</span>
+<span class="fc" id="L97">        } catch (IOException e) {</span>
+<span class="fc" id="L98">            throw new UncheckedIOException(&quot;Cannot read maze file &quot; + file, e);</span>
+        }
+    }
+
+    private JsonNode parse(byte[] content) {
+        try {
+<span class="fc" id="L104">            return MAPPER.readTree(content);</span>
+<span class="fc" id="L105">        } catch (JacksonException e) {</span>
+<span class="fc" id="L106">            throw new InvalidMazeException(&quot;Maze file &quot; + file + &quot; is not valid JSON: &quot;</span>
+<span class="fc" id="L107">                    + e.getOriginalMessage());</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

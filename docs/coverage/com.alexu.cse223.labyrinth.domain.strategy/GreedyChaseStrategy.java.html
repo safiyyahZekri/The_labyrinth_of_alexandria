@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GreedyChaseStrategy.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">labyrinth-server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.domain.strategy</a> &gt; <span class="el_source">GreedyChaseStrategy.java</span></div><h1>GreedyChaseStrategy.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.domain.strategy;
+
+import com.alexu.cse223.labyrinth.domain.engine.RandomSource;
+import com.alexu.cse223.labyrinth.domain.model.Enemy;
+import com.alexu.cse223.labyrinth.domain.model.Maze;
+import com.alexu.cse223.labyrinth.domain.model.Position;
+import java.util.Objects;
+
+/**
+ * The MEDIUM enemy: it chases the hero when the hero is close, and wanders otherwise.
+ *
+ * &lt;p&gt;The enemy &quot;senses&quot; the hero only inside a sensing radius {@code r}, measured as
+ * Manhattan distance (steps in a straight grid line, walls ignored). Each turn:
+ * &lt;ol&gt;
+ *   &lt;li&gt;If the hero is unknown ({@code null}) or farther than {@code r}, the enemy does a
+ *       random walk (see {@link RandomWalkStrategy}).&lt;/li&gt;
+ *   &lt;li&gt;Otherwise it looks at its walkable neighbours and picks the one that is
+ *       &lt;em&gt;closest to the hero&lt;/em&gt;. This is &quot;greedy&quot;: it only looks one step ahead, so it
+ *       can be fooled by walls, which is what keeps MEDIUM beatable.&lt;/li&gt;
+ *   &lt;li&gt;If no neighbour is strictly closer than where the enemy stands (it is stuck behind
+ *       a wall), it falls back to the random walk so it can wiggle free instead of freezing.&lt;/li&gt;
+ * &lt;/ol&gt;
+ *
+ * &lt;p&gt;Only neighbours the enemy may enter are considered (see
+ * {@link Maze#isEnterableByEnemy(Position, Position)}): never a well, a loophole or the
+ * entrance.
+ *
+ * &lt;p&gt;&lt;b&gt;Determinism.&lt;/b&gt; A chase step uses no randomness at all. Ties are broken by the fixed
+ * neighbour order UP, DOWN, LEFT, RIGHT. Only the random-walk fallback consumes values from
+ * the {@link RandomSource}. The class holds no mutable state, so one instance can be shared.
+ */
+public class GreedyChaseStrategy implements EnemyMovementStrategy {
+
+    /** Radius used by {@link #GreedyChaseStrategy()}. */
+    public static final int DEFAULT_RADIUS = 5;
+
+    private final int radius;
+    private final EnemyMovementStrategy fallback;
+
+    /** Creates a strategy with {@link #DEFAULT_RADIUS}. */
+    public GreedyChaseStrategy() {
+<span class="fc" id="L42">        this(DEFAULT_RADIUS);</span>
+<span class="fc" id="L43">    }</span>
+
+    /**
+     * Creates a strategy with the given sensing radius.
+     *
+     * @param radius how far (Manhattan distance) the enemy can sense the hero; 0 means it only
+     *               reacts when standing on the hero. Must not be negative
+     * @throws IllegalArgumentException if {@code radius} is negative
+     */
+    public GreedyChaseStrategy(int radius) {
+<span class="fc" id="L53">        this(radius, new RandomWalkStrategy());</span>
+<span class="fc" id="L54">    }</span>
+
+    /**
+     * Package-private so tests can replace the wandering behaviour with a stub and see exactly
+     * when the fallback is used.
+     */
+<span class="fc" id="L60">    GreedyChaseStrategy(int radius, EnemyMovementStrategy fallback) {</span>
+<span class="fc bfc" id="L61" title="All 2 branches covered.">        if (radius &lt; 0) {</span>
+<span class="fc" id="L62">            throw new IllegalArgumentException(&quot;radius must not be negative but was &quot; + radius);</span>
+        }
+<span class="fc" id="L64">        this.radius = radius;</span>
+<span class="fc" id="L65">        this.fallback = Objects.requireNonNull(fallback, &quot;fallback&quot;);</span>
+<span class="fc" id="L66">    }</span>
+
+    /**
+     * The sensing radius of this strategy.
+     *
+     * @return the radius, 0 or more
+     */
+    public int getRadius() {
+<span class="fc" id="L74">        return radius;</span>
+    }
+
+    /**
+     * Proposes the enemy's next position: a step toward the hero if the hero is within the
+     * sensing radius, otherwise a random-walk step.
+     *
+     * @param e      the enemy that is about to move; must not be {@code null}
+     * @param hero   the hero's position; {@code null} is treated as &quot;hero not sensed&quot;
+     * @param maze   the maze the enemy moves in; must not be {@code null}
+     * @param random the source of randomness, used only by the random-walk fallback
+     * @return a position one step away, or the enemy's own position if it is boxed in
+     * @throws NullPointerException if {@code e}, {@code maze} or {@code random} is {@code null}
+     */
+    @Override
+    public Position nextMove(Enemy e, Position hero, Maze maze, RandomSource random) {
+<span class="fc" id="L90">        Objects.requireNonNull(e, &quot;e&quot;);</span>
+<span class="fc" id="L91">        Objects.requireNonNull(maze, &quot;maze&quot;);</span>
+<span class="fc" id="L92">        Objects.requireNonNull(random, &quot;random&quot;);</span>
+
+<span class="fc" id="L94">        Position here = e.getPosition();</span>
+<span class="fc bfc" id="L95" title="All 4 branches covered.">        if (hero == null || here.manhattanDistance(hero) &gt; radius) {</span>
+<span class="fc" id="L96">            return fallback.nextMove(e, hero, maze, random);</span>
+        }
+
+<span class="fc" id="L99">        Position best = null;</span>
+<span class="fc" id="L100">        int bestDistance = here.manhattanDistance(hero);</span>
+<span class="fc bfc" id="L101" title="All 2 branches covered.">        for (Position candidate : maze.enemyNeighbours(here, hero)) {</span>
+<span class="fc" id="L102">            int distance = candidate.manhattanDistance(hero);</span>
+<span class="fc bfc" id="L103" title="All 2 branches covered.">            if (distance &lt; bestDistance) { // strict &quot;&lt;&quot;: the first of equally good cells wins</span>
+<span class="fc" id="L104">                best = candidate;</span>
+<span class="fc" id="L105">                bestDistance = distance;</span>
+            }
+<span class="fc" id="L107">        }</span>
+<span class="fc bfc" id="L108" title="All 2 branches covered.">        return best != null ? best : fallback.nextMove(e, hero, maze, random);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,383 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GameSessionBuilder.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">labyrinth-server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.domain.creation</a> &gt; <span class="el_source">GameSessionBuilder.java</span></div><h1>GameSessionBuilder.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.domain.creation;
+
+import com.alexu.cse223.labyrinth.domain.engine.RandomSource;
+import com.alexu.cse223.labyrinth.domain.engine.SeededRandomSource;
+import com.alexu.cse223.labyrinth.domain.model.CellType;
+import com.alexu.cse223.labyrinth.domain.model.Enemy;
+import com.alexu.cse223.labyrinth.domain.model.GameSession;
+import com.alexu.cse223.labyrinth.domain.model.Gem;
+import com.alexu.cse223.labyrinth.domain.model.Hero;
+import com.alexu.cse223.labyrinth.domain.model.Maze;
+import com.alexu.cse223.labyrinth.domain.model.MazeValidator;
+import com.alexu.cse223.labyrinth.domain.model.Position;
+import com.alexu.cse223.labyrinth.domain.strategy.EnemyMovementStrategy;
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Builder that assembles a ready-to-play {@link GameSession} from its many optional parts
+ * (maze, level, seed, gem rate, maximum gems, enemy count).
+ *
+ * &lt;p&gt;The maze, the level and the {@link InhabitantFactory} are required; everything else has a
+ * default (including the session id, which is a random UUID unless {@link #id(String)} is used).
+ * Enemies and the initial gems are created through the factory, so this class never
+ * calls {@code new Enemy(...)} or {@code new Gem(...)} itself.
+ *
+ * &lt;p&gt;&lt;b&gt;Determinism.&lt;/b&gt; All random choices made while building come from a
+ * {@link SeededRandomSource} created from {@link #seed(long)}, so two builders configured
+ * identically produce identical starting layouts. {@code Math.random()} is never used.
+ *
+ * &lt;p&gt;Typical use:
+ * &lt;pre&gt;{@code
+ * GameSession session = new GameSessionBuilder(factory)
+ *         .maze(maze)
+ *         .level(&quot;HARD&quot;, strategy)
+ *         .seed(42L)
+ *         .enemyCount(3)
+ *         .build();
+ * }&lt;/pre&gt;
+ *
+ * &lt;p&gt;Instances are not thread-safe and are meant to be used once, then discarded.
+ */
+public class GameSessionBuilder {
+
+    private static final double DEFAULT_GEM_RATE = 0.15;
+    private static final int DEFAULT_MAX_GEMS = 3;
+    private static final int DEFAULT_ENEMY_COUNT = 2;
+
+    /**
+     * How far (Manhattan distance) from the entrance enemies are placed by default. It equals the
+     * MEDIUM sensing radius, so no chasing enemy can sense the hero on turn 0.
+     */
+    public static final int DEFAULT_SAFE_DISTANCE = 5;
+
+    /** How many sets of enemy start cells are drawn at most before a failing {@link StartCheck} is ignored. */
+    public static final int MAX_START_DRAWS = 20;
+
+    private String id;
+    private Maze maze;
+    private String levelName;
+    private EnemyMovementStrategy strategy;
+    private final InhabitantFactory factory;
+    private long seed;
+<span class="fc" id="L68">    private double gemRate = DEFAULT_GEM_RATE;</span>
+<span class="fc" id="L69">    private int maxGems = DEFAULT_MAX_GEMS;</span>
+<span class="fc" id="L70">    private int enemyCount = DEFAULT_ENEMY_COUNT;</span>
+<span class="fc" id="L71">    private int safeDistance = DEFAULT_SAFE_DISTANCE;</span>
+    private Clock clock;
+    private StartCheck startCheck;
+
+    /**
+     * Creates a builder that will use the given factory to create enemies and gems.
+     * The factory is not checked here; a missing one is reported by {@link #build()}.
+     *
+     * @param factory creates the inhabitants placed in the maze; required before {@code build()}
+     */
+<span class="fc" id="L81">    public GameSessionBuilder(InhabitantFactory factory) {</span>
+<span class="fc" id="L82">        this.factory = factory;</span>
+<span class="fc" id="L83">    }</span>
+
+    /**
+     * Sets the id of the session. Optional: without it a random UUID is generated. Setting it is
+     * what lets a restarted game keep the id its player already knows.
+     *
+     * @param sessionId the id to give the session
+     * @return this builder, for chaining
+     * @throws IllegalArgumentException if {@code sessionId} is {@code null} or blank
+     */
+    public GameSessionBuilder id(String sessionId) {
+<span class="fc bfc" id="L94" title="All 4 branches covered.">        if (sessionId == null || sessionId.isBlank()) {</span>
+<span class="fc" id="L95">            throw new IllegalArgumentException(&quot;session id must not be null or blank&quot;);</span>
+        }
+<span class="fc" id="L97">        this.id = sessionId;</span>
+<span class="fc" id="L98">        return this;</span>
+    }
+
+    /**
+     * Sets the maze the match is played in (required).
+     *
+     * @param m the maze layout; a maze is immutable, so it may be shared between sessions
+     * @return this builder, for chaining
+     */
+    public GameSessionBuilder maze(Maze m) {
+<span class="fc" id="L108">        this.maze = m;</span>
+<span class="fc" id="L109">        return this;</span>
+    }
+
+    /**
+     * Sets the difficulty level and the movement strategy its enemies use (required).
+     *
+     * @param name the level name shown to the player, such as {@code &quot;EASY&quot;}
+     * @param s    the strategy that decides every enemy's next cell
+     * @return this builder, for chaining
+     */
+    public GameSessionBuilder level(String name, EnemyMovementStrategy s) {
+<span class="fc" id="L120">        this.levelName = name;</span>
+<span class="fc" id="L121">        this.strategy = s;</span>
+<span class="fc" id="L122">        return this;</span>
+    }
+
+    /**
+     * Sets the seed for all random choices made while building. The same seed with the same
+     * configuration always yields the same starting layout. Defaults to {@code 0}.
+     *
+     * @param s the seed value
+     * @return this builder, for chaining
+     */
+    public GameSessionBuilder seed(long s) {
+<span class="fc" id="L133">        this.seed = s;</span>
+<span class="fc" id="L134">        return this;</span>
+    }
+
+    /**
+     * Gives the session a time source for its elapsed-time clock. Without it the session gets a
+     * &quot;manual&quot; clock that never moves by itself, which is what the domain tests want; the
+     * facade always passes a real clock.
+     *
+     * @param c the clock to measure elapsed time with; must not be {@code null}
+     * @return this builder, for chaining
+     * @throws NullPointerException if {@code c} is {@code null}
+     */
+    public GameSessionBuilder clock(Clock c) {
+<span class="fc" id="L147">        this.clock = Objects.requireNonNull(c, &quot;clock&quot;);</span>
+<span class="fc" id="L148">        return this;</span>
+    }
+
+    /**
+     * Sets the probability of each initial gem slot being filled. Each of the
+     * {@link #maxGems(int) maxGems} slots is filled independently with this probability.
+     * Defaults to {@code 0.15}.
+     *
+     * @param p the probability, between 0.0 and 1.0 inclusive
+     * @return this builder, for chaining
+     * @throws IllegalArgumentException if {@code p} is outside [0, 1] or is not a number
+     */
+    public GameSessionBuilder gemRate(double p) {
+<span class="fc bfc" id="L161" title="All 6 branches covered.">        if (Double.isNaN(p) || p &lt; 0.0 || p &gt; 1.0) {</span>
+<span class="fc" id="L162">            throw new IllegalArgumentException(&quot;gemRate must be between 0 and 1 but was &quot; + p);</span>
+        }
+<span class="fc" id="L164">        this.gemRate = p;</span>
+<span class="fc" id="L165">        return this;</span>
+    }
+
+    /**
+     * Sets the maximum number of gems that may be on the board when the match starts.
+     * Defaults to {@code 3}.
+     *
+     * @param g the upper bound; 0 means the match starts with no gems
+     * @return this builder, for chaining
+     * @throws IllegalArgumentException if {@code g} is negative
+     */
+    public GameSessionBuilder maxGems(int g) {
+<span class="fc bfc" id="L177" title="All 2 branches covered.">        if (g &lt; 0) {</span>
+<span class="fc" id="L178">            throw new IllegalArgumentException(&quot;maxGems must not be negative but was &quot; + g);</span>
+        }
+<span class="fc" id="L180">        this.maxGems = g;</span>
+<span class="fc" id="L181">        return this;</span>
+    }
+
+    /**
+     * Sets how many enemies are placed in the maze. Defaults to {@code 2}, the minimum the
+     * assignment requires.
+     *
+     * @param n the number of enemies; 0 is allowed (useful for tests)
+     * @return this builder, for chaining
+     * @throws IllegalArgumentException if {@code n} is negative
+     */
+    public GameSessionBuilder enemyCount(int n) {
+<span class="fc bfc" id="L193" title="All 2 branches covered.">        if (n &lt; 0) {</span>
+<span class="fc" id="L194">            throw new IllegalArgumentException(&quot;enemyCount must not be negative but was &quot; + n);</span>
+        }
+<span class="fc" id="L196">        this.enemyCount = n;</span>
+<span class="fc" id="L197">        return this;</span>
+    }
+
+    /**
+     * Sets how far from the entrance enemies are placed, so the hero is not caught right at the
+     * start. Defaults to {@link #DEFAULT_SAFE_DISTANCE}.
+     *
+     * @param d the minimum Manhattan distance between the entrance and every enemy's start cell;
+     *          0 switches the safe zone off
+     * @return this builder, for chaining
+     * @throws IllegalArgumentException if {@code d} is negative
+     */
+    public GameSessionBuilder safeDistance(int d) {
+<span class="fc bfc" id="L210" title="All 2 branches covered.">        if (d &lt; 0) {</span>
+<span class="fc" id="L211">            throw new IllegalArgumentException(&quot;safeDistance must not be negative but was &quot; + d);</span>
+        }
+<span class="fc" id="L213">        this.safeDistance = d;</span>
+<span class="fc" id="L214">        return this;</span>
+    }
+
+    /**
+     * Adds a test that the enemies' start cells must pass. While it fails, the enemies' start
+     * cells are drawn again, up to {@link #MAX_START_DRAWS} times; after that the first draw is
+     * used, so a game always starts. Optional: without a check the first draw is always used.
+     * The draws come from the seed, so the same seed still gives the same game.
+     *
+     * @param check the test, such as {@link WinnableStartCheck}; must not be {@code null}
+     * @return this builder, for chaining
+     * @throws NullPointerException if {@code check} is {@code null}
+     */
+    public GameSessionBuilder startCheck(StartCheck check) {
+<span class="fc" id="L228">        this.startCheck = Objects.requireNonNull(check, &quot;check&quot;);</span>
+<span class="fc" id="L229">        return this;</span>
+    }
+
+    /**
+     * Assembles the session: an id (random unless set with {@link #id(String)}), the hero
+     * standing on the entrance, the requested number of enemies and a random handful of initial
+     * gems.
+     *
+     * &lt;p&gt;Enemies and gems are only placed on plain FLOOR cells, so none starts on the entrance,
+     * an exit, a well or a loophole, and no two inhabitants share a cell. Enemies are placed
+     * first, then gems on the cells that remain. The result is in progress at turn 0.
+     *
+     * &lt;p&gt;Enemies only start on cells at least {@link #safeDistance(int) safeDistance} away from
+     * the entrance. If a small maze has fewer such cells than enemies, the safe zone is dropped
+     * and any free FLOOR cell is used, so a valid maze can always be played.
+     *
+     * &lt;p&gt;Enemies never start where they would cut the hero off from every exit: the hero cannot
+     * walk past an enemy, so an enemy cell is like a wall at the start. A drawn cell that, together
+     * with the enemies already placed, would block every route is skipped and another one is drawn.
+     * Only if every remaining cell would block (a maze with a single route) is such a cell used,
+     * so the game can still start. The same seed still gives the same placement.
+     *
+     * &lt;p&gt;If a {@link #startCheck(StartCheck) start check} is set, the start cells must also pass
+     * it; otherwise they are drawn again (see {@link #startCheck(StartCheck)}).
+     *
+     * @return a new, playable session
+     * @throws IllegalStateException if the factory, the maze, the level name or the strategy
+     *                               has not been set, or if the maze has fewer free FLOOR
+     *                               cells than the requested enemy count
+     */
+    public GameSession build() {
+<span class="fc" id="L260">        requireConfigured();</span>
+
+<span class="fc" id="L262">        RandomSource random = new SeededRandomSource(seed);</span>
+<span class="fc" id="L263">        List&lt;Position&gt; freeCells = freeFloorCells();</span>
+<span class="fc bfc" id="L264" title="All 2 branches covered.">        if (freeCells.size() &lt; enemyCount) {</span>
+<span class="fc" id="L265">            throw new IllegalStateException(&quot;Maze '&quot; + maze.getId() + &quot;' has only &quot; + freeCells.size()</span>
+                    + &quot; free floor cells but &quot; + enemyCount + &quot; enemies were requested&quot;);
+        }
+
+<span class="fc" id="L269">        List&lt;Enemy&gt; enemies = createEnemies(freeCells, random);</span>
+<span class="fc" id="L270">        List&lt;Gem&gt; gems = createInitialGems(freeCells, random);</span>
+<span class="fc" id="L271">        Hero hero = new Hero(maze.getEntrance());</span>
+
+<span class="fc bfc" id="L273" title="All 2 branches covered.">        String sessionId = id != null ? id : UUID.randomUUID().toString();</span>
+<span class="fc" id="L274">        return new GameSession(sessionId, maze, hero, enemies, gems, levelName, strategy, clock);</span>
+    }
+
+    private void requireConfigured() {
+<span class="fc bfc" id="L278" title="All 2 branches covered.">        if (factory == null) {</span>
+<span class="fc" id="L279">            throw new IllegalStateException(&quot;An InhabitantFactory is required&quot;);</span>
+        }
+<span class="fc bfc" id="L281" title="All 2 branches covered.">        if (maze == null) {</span>
+<span class="fc" id="L282">            throw new IllegalStateException(&quot;A maze is required; call maze(...) before build()&quot;);</span>
+        }
+<span class="fc bfc" id="L284" title="All 4 branches covered.">        if (levelName == null || strategy == null) {</span>
+<span class="fc" id="L285">            throw new IllegalStateException(&quot;A level and strategy are required; call level(...) before build()&quot;);</span>
+        }
+<span class="fc" id="L287">    }</span>
+
+    /** Every plain FLOOR cell in row-by-row order; the fixed order keeps seeded placement repeatable. */
+    private List&lt;Position&gt; freeFloorCells() {
+<span class="fc" id="L291">        List&lt;Position&gt; cells = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L292" title="All 2 branches covered.">        for (int y = 0; y &lt; maze.getHeight(); y++) {</span>
+<span class="fc bfc" id="L293" title="All 2 branches covered.">            for (int x = 0; x &lt; maze.getWidth(); x++) {</span>
+<span class="fc" id="L294">                Position p = new Position(x, y);</span>
+<span class="fc bfc" id="L295" title="All 2 branches covered.">                if (maze.cellAt(p).type() == CellType.FLOOR) {</span>
+<span class="fc" id="L296">                    cells.add(p);</span>
+                }
+            }
+        }
+<span class="fc" id="L300">        return cells;</span>
+    }
+
+    private List&lt;Enemy&gt; createEnemies(List&lt;Position&gt; freeCells, RandomSource random) {
+<span class="fc" id="L304">        List&lt;Position&gt; spawnCells = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L305" title="All 2 branches covered.">        for (Position p : freeCells) {</span>
+<span class="fc bfc" id="L306" title="All 2 branches covered.">            if (p.manhattanDistance(maze.getEntrance()) &gt;= safeDistance) {</span>
+<span class="fc" id="L307">                spawnCells.add(p);</span>
+            }
+<span class="fc" id="L309">        }</span>
+<span class="fc bfc" id="L310" title="All 2 branches covered.">        if (spawnCells.size() &lt; enemyCount) {</span>
+<span class="fc" id="L311">            spawnCells = new ArrayList&lt;&gt;(freeCells); // small maze: no room for a safe zone</span>
+        }
+
+<span class="fc" id="L314">        List&lt;Position&gt; starts = drawStarts(new ArrayList&lt;&gt;(spawnCells), random);</span>
+<span class="fc bfc" id="L315" title="All 4 branches covered.">        if (startCheck != null &amp;&amp; !startCheck.accepts(maze, starts)) {</span>
+<span class="fc" id="L316">            List&lt;Position&gt; firstDraw = starts;</span>
+<span class="fc" id="L317">            starts = null;</span>
+<span class="fc bfc" id="L318" title="All 4 branches covered.">            for (int draw = 2; draw &lt;= MAX_START_DRAWS &amp;&amp; starts == null; draw++) {</span>
+<span class="fc" id="L319">                List&lt;Position&gt; again = drawStarts(new ArrayList&lt;&gt;(spawnCells), random);</span>
+<span class="fc bfc" id="L320" title="All 2 branches covered.">                if (startCheck.accepts(maze, again)) {</span>
+<span class="fc" id="L321">                    starts = again;</span>
+                }
+            }
+<span class="fc bfc" id="L324" title="All 2 branches covered.">            if (starts == null) {</span>
+<span class="fc" id="L325">                starts = firstDraw; // no draw passed: start the game anyway</span>
+            }
+        }
+
+<span class="fc" id="L329">        List&lt;Enemy&gt; enemies = new ArrayList&lt;&gt;(enemyCount);</span>
+<span class="fc bfc" id="L330" title="All 2 branches covered.">        for (Position spot : starts) {</span>
+<span class="fc" id="L331">            freeCells.remove(spot); // so no gem is placed on an enemy</span>
+<span class="fc" id="L332">            enemies.add(factory.createEnemy(spot));</span>
+<span class="fc" id="L333">        }</span>
+<span class="fc" id="L334">        return enemies;</span>
+    }
+
+    /** One draw of enemy start cells, skipping cells that would block every route (see build()). */
+    private List&lt;Position&gt; drawStarts(List&lt;Position&gt; spawnCells, RandomSource random) {
+<span class="fc" id="L339">        List&lt;Position&gt; starts = new ArrayList&lt;&gt;(enemyCount);</span>
+<span class="fc" id="L340">        Set&lt;Position&gt; taken = new HashSet&lt;&gt;();</span>
+<span class="fc" id="L341">        List&lt;Position&gt; blocking = new ArrayList&lt;&gt;(); // drawn cells that would cut off every exit</span>
+<span class="fc bfc" id="L342" title="All 2 branches covered.">        for (int i = 0; i &lt; enemyCount; i++) {</span>
+<span class="fc" id="L343">            Position spot = null;</span>
+<span class="fc bfc" id="L344" title="All 4 branches covered.">            while (spot == null &amp;&amp; !spawnCells.isEmpty()) {</span>
+<span class="fc" id="L345">                Position candidate = takeRandom(spawnCells, random);</span>
+<span class="fc bfc" id="L346" title="All 2 branches covered.">                if (leavesAnExitReachable(taken, candidate)) {</span>
+<span class="fc" id="L347">                    spot = candidate;</span>
+                } else {
+<span class="fc" id="L349">                    blocking.add(candidate);</span>
+                }
+<span class="fc" id="L351">            }</span>
+<span class="fc bfc" id="L352" title="All 2 branches covered.">            if (spot == null) {</span>
+<span class="fc" id="L353">                spot = blocking.remove(0); // every cell left would block: start the game anyway</span>
+            }
+<span class="fc" id="L355">            taken.add(spot);</span>
+<span class="fc" id="L356">            starts.add(spot);</span>
+        }
+<span class="fc" id="L358">        return starts;</span>
+    }
+
+    /** True if, with enemies on the taken cells and on the candidate, the hero can still reach an exit. */
+    private boolean leavesAnExitReachable(Set&lt;Position&gt; taken, Position candidate) {
+<span class="fc" id="L363">        Set&lt;Position&gt; blocked = new HashSet&lt;&gt;(taken);</span>
+<span class="fc" id="L364">        blocked.add(candidate);</span>
+<span class="fc" id="L365">        return MazeValidator.anyExitReachableAvoiding(maze, blocked);</span>
+    }
+
+    private List&lt;Gem&gt; createInitialGems(List&lt;Position&gt; freeCells, RandomSource random) {
+<span class="fc" id="L369">        List&lt;Gem&gt; gems = new ArrayList&lt;&gt;(maxGems);</span>
+<span class="fc bfc" id="L370" title="All 4 branches covered.">        for (int slot = 0; slot &lt; maxGems &amp;&amp; !freeCells.isEmpty(); slot++) {</span>
+<span class="fc bfc" id="L371" title="All 2 branches covered.">            if (random.nextDouble() &lt; gemRate) {</span>
+<span class="fc" id="L372">                gems.add(factory.createGem(takeRandom(freeCells, random)));</span>
+            }
+        }
+<span class="fc" id="L375">        return gems;</span>
+    }
+
+    /** Removes and returns a random cell, so the same cell is never handed out twice. */
+    private static Position takeRandom(List&lt;Position&gt; cells, RandomSource random) {
+<span class="fc" id="L380">        return cells.remove(random.nextInt(cells.size()));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

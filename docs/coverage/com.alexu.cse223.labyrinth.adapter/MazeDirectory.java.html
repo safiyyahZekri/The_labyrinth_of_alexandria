@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MazeDirectory.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">labyrinth-server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.adapter</a> &gt; <span class="el_source">MazeDirectory.java</span></div><h1>MazeDirectory.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.adapter;
+
+import com.alexu.cse223.labyrinth.domain.creation.MazeSource;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.stream.Stream;
+
+/**
+ * Finds the maze files in a folder and wraps each one in the adapter for its format: a
+ * {@link TextMazeAdapter} for {@code .txt} and a {@link JsonMazeAdapter} for {@code .json}.
+ *
+ * &lt;p&gt;Adding a maze therefore means dropping a file into the folder; no class has to change
+ * (Open/Closed principle). The files are only listed here, not read: each adapter reads its file
+ * when {@link MazeSource#load()} is called.
+ */
+public final class MazeDirectory {
+
+    private MazeDirectory() {
+    }
+
+    /**
+     * One {@link MazeSource} per {@code .txt} or {@code .json} file directly inside {@code dir},
+     * sorted by file name (case-sensitive, so the order is the same on every computer). Other files and
+     * sub-folders are ignored.
+     *
+     * @param dir the folder to look in; must not be {@code null}
+     * @return the sources, possibly empty; empty as well if {@code dir} does not exist
+     * @throws NullPointerException if {@code dir} is {@code null}
+     * @throws UncheckedIOException if the folder exists but cannot be listed
+     */
+    public static List&lt;MazeSource&gt; sourcesIn(Path dir) {
+<span class="fc" id="L39">        Objects.requireNonNull(dir, &quot;dir&quot;);</span>
+<span class="fc bfc" id="L40" title="All 2 branches covered.">        if (!Files.isDirectory(dir)) {</span>
+<span class="fc" id="L41">            return List.of();</span>
+        }
+        List&lt;Path&gt; files;
+<span class="fc" id="L44">        try (Stream&lt;Path&gt; listing = Files.list(dir)) {</span>
+            // Sort by the name as a String: Path's own order ignores case on Windows but not on
+            // Linux, so it would differ between computers.
+<span class="fc" id="L47">            files = listing.filter(Files::isRegularFile)</span>
+<span class="fc" id="L48">                    .sorted(Comparator.comparing(file -&gt; file.getFileName().toString()))</span>
+<span class="fc" id="L49">                    .toList();</span>
+<span class="nc" id="L50">        } catch (IOException e) {</span>
+<span class="nc" id="L51">            throw new UncheckedIOException(&quot;Cannot list the maze folder &quot; + dir, e);</span>
+<span class="fc" id="L52">        }</span>
+
+<span class="fc" id="L54">        List&lt;MazeSource&gt; sources = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L55" title="All 2 branches covered.">        for (Path file : files) {</span>
+<span class="fc" id="L56">            String name = file.getFileName().toString().toLowerCase(Locale.ROOT);</span>
+<span class="fc bfc" id="L57" title="All 2 branches covered.">            if (name.endsWith(&quot;.txt&quot;)) {</span>
+<span class="fc" id="L58">                sources.add(new TextMazeAdapter(file));</span>
+<span class="fc bfc" id="L59" title="All 2 branches covered.">            } else if (name.endsWith(&quot;.json&quot;)) {</span>
+<span class="fc" id="L60">                sources.add(new JsonMazeAdapter(file));</span>
+            }
+<span class="fc" id="L62">        }</span>
+<span class="fc" id="L63">        return sources;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

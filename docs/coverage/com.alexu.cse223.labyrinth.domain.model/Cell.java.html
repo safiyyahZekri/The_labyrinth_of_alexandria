@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Cell.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">labyrinth-server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.domain.model</a> &gt; <span class="el_source">Cell.java</span></div><h1>Cell.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.domain.model;
+
+import java.util.Objects;
+
+/**
+ * One square of the maze grid: where it is and what it is made of. Immutable.
+ *
+ * @param position where the cell sits in the grid
+ * @param type     the terrain of the cell
+ */
+public record Cell(Position position, CellType type) {
+    /**
+     * Creates a cell.
+     *
+     * @throws NullPointerException if {@code position} or {@code type} is {@code null}
+     */
+<span class="fc" id="L17">    public Cell {</span>
+<span class="fc" id="L18">        Objects.requireNonNull(position, &quot;position&quot;);</span>
+<span class="fc" id="L19">        Objects.requireNonNull(type, &quot;type&quot;);</span>
+<span class="fc" id="L20">    }</span>
+
+    /**
+     * Whether the hero may step onto this cell: everything except {@link CellType#WALL}.
+     * Wells and loopholes count as walkable because the hero can enter them (and then
+     * suffer or teleport). Rules that are stricter for enemies, who also avoid wells
+     * and loopholes, belong to the enemy strategies, not here.
+     *
+     * @return {@code false} only for walls
+     */
+    public boolean isWalkable(){
+<span class="fc bfc" id="L31" title="All 2 branches covered.">        return type != CellType.WALL;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

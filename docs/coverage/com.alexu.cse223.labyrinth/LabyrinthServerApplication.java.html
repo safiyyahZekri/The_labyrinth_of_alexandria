@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LabyrinthServerApplication.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">labyrinth-server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth</a> &gt; <span class="el_source">LabyrinthServerApplication.java</span></div><h1>LabyrinthServerApplication.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+/**
+ * Starts the game server: Spring Boot finds the controllers and the configuration in this
+ * package and below, wires them together and serves the REST API (and the built client, if any)
+ * on port 8080.
+ */
+@SpringBootApplication
+public class LabyrinthServerApplication {
+
+	/**
+	 * Not used: Spring Boot starts the application through {@link #main(String[])}.
+	 */
+<span class="fc" id="L17">	protected LabyrinthServerApplication() {</span>
+		// nothing to set up
+<span class="fc" id="L19">	}</span>
+
+	/**
+	 * Starts the server and keeps it running until the process is stopped.
+	 *
+	 * @param args command-line arguments, passed on to Spring Boot (for example
+	 *             {@code --server.port=9090})
+	 */
+	public static void main(String[] args) {
+<span class="nc" id="L28">		SpringApplication.run(LabyrinthServerApplication.class, args);</span>
+<span class="nc" id="L29">	}</span>
+
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

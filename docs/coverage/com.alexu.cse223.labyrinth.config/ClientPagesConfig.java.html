@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ClientPagesConfig.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">labyrinth-server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.config</a> &gt; <span class="el_source">ClientPagesConfig.java</span></div><h1>ClientPagesConfig.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.config;
+
+import java.io.IOException;
+
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.Resource;
+import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import org.springframework.web.servlet.resource.PathResourceResolver;
+
+/**
+ * Serves the built Angular client from the jar's {@code static/} folder, so one server runs the
+ * whole game on port 8080.
+ *
+ * &lt;p&gt;The client's pages ({@code /mazes}, {@code /game/{id}}) are routes inside Angular, not
+ * files. Opening one directly or reloading it would therefore find no file; this config answers
+ * such a path with {@code index.html}, and Angular then shows the right page. Paths under
+ * {@code /api/} never get this fallback: an unknown endpoint still gets the JSON 404 from
+ * {@link com.alexu.cse223.labyrinth.api.ApiExceptionHandler}. When the client has not been built
+ * (development, tests), there is no {@code index.html} and nothing changes.
+ */
+@Configuration
+public class ClientPagesConfig implements WebMvcConfigurer {
+
+    /**
+     * Creates the configuration. Spring creates it at start-up and then calls
+     * {@link #addResourceHandlers(ResourceHandlerRegistry)} once.
+     */
+<span class="fc" id="L30">    public ClientPagesConfig() {</span>
+        // nothing to set up
+<span class="fc" id="L32">    }</span>
+
+    private static final String LOCATION = &quot;classpath:/static/&quot;;
+
+    @Override
+    public void addResourceHandlers(ResourceHandlerRegistry registry) {
+<span class="fc" id="L38">        registry.addResourceHandler(&quot;/**&quot;)</span>
+<span class="fc" id="L39">                .addResourceLocations(LOCATION)</span>
+<span class="fc" id="L40">                .resourceChain(true)</span>
+<span class="fc" id="L41">                .addResolver(new PathResourceResolver() {</span>
+                    @Override
+                    protected Resource getResource(String path, Resource location) throws IOException {
+<span class="fc" id="L44">                        Resource file = location.createRelative(path);</span>
+<span class="pc bpc" id="L45" title="3 of 4 branches missed.">                        if (file.exists() &amp;&amp; file.isReadable()) {</span>
+<span class="nc" id="L46">                            return file;</span>
+                        }
+<span class="pc bpc" id="L48" title="3 of 4 branches missed.">                        if (path.startsWith(&quot;api/&quot;) || path.equals(&quot;api&quot;)) {</span>
+<span class="fc" id="L49">                            return null;</span>
+                        }
+<span class="nc" id="L51">                        Resource index = new ClassPathResource(&quot;static/index.html&quot;);</span>
+<span class="nc bnc" id="L52" title="All 2 branches missed.">                        return index.exists() ? index : null;</span>
+                    }
+                });
+<span class="fc" id="L55">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

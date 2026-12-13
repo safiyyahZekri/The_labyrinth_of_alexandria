@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GameEvent.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">labyrinth-server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.domain.events</a> &gt; <span class="el_source">GameEvent.java</span></div><h1>GameEvent.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.domain.events;
+
+/**
+ * Something that happened during a turn of a game, such as the hero moving or losing a life.
+ *
+ * &lt;p&gt;This is the common parent of all concrete events ({@code HeroMoved}, {@code LifeLost},
+ * {@code GemCollected}, {@code Teleported}, {@code GameEnded}). The {@code GameEngine} creates
+ * events, and the {@code EventPublisher} delivers them to every {@code GameEventListener}; both
+ * work only with this base type, so they never depend on a concrete kind of event.
+ *
+ * &lt;p&gt;Events are immutable: one event object is delivered to several listeners, and none of
+ * them may change what the others see.
+ */
+public abstract class GameEvent {
+
+    private final int turnNumber;
+
+    /**
+     * Creates an event that happened in the given turn.
+     *
+     * @param turnNumber the number of the turn in which the event happened, as counted by the
+     *                   game session; must not be negative
+     * @throws IllegalArgumentException if {@code turnNumber} is negative
+     */
+<span class="fc" id="L25">    protected GameEvent(int turnNumber) {</span>
+<span class="fc bfc" id="L26" title="All 2 branches covered.">        if (turnNumber &lt; 0) {</span>
+<span class="fc" id="L27">            throw new IllegalArgumentException(</span>
+                    &quot;turnNumber must not be negative, but was &quot; + turnNumber);
+        }
+<span class="fc" id="L30">        this.turnNumber = turnNumber;</span>
+<span class="fc" id="L31">    }</span>
+
+    /**
+     * Returns the turn in which this event happened.
+     *
+     * @return the turn number given at creation, always {@code &gt;= 0}
+     */
+    public int getTurnNumber() {
+<span class="fc" id="L39">        return turnNumber;</span>
+    }
+
+    /**
+     * Returns the name that identifies what kind of event this is, such as {@code &quot;HeroMoved&quot;} or
+     * {@code &quot;LifeLost&quot;}.
+     *
+     * &lt;p&gt;The API sends events to the client as JSON, and this name becomes the {@code type}
+     * property, so the client can tell the kinds apart and read the right fields of each. The
+     * name is the simple class name. Because it is taken from the class, a new kind of event
+     * needs no change here, but renaming an event class changes what the client receives, so
+     * {@code GameEventTypeTest} pins the names.
+     *
+     * @return the simple name of this event's class, never {@code null}
+     */
+    public String getType() {
+<span class="fc" id="L55">        return getClass().getSimpleName();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

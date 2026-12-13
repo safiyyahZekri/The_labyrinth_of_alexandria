@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Position.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">labyrinth-server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.domain.model</a> &gt; <span class="el_source">Position.java</span></div><h1>Position.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.domain.model;
+
+import java.util.Objects;
+
+/**
+ * An immutable (x, y) coordinate on the maze grid.
+ *
+ * &lt;p&gt;The top-left cell is (0, 0); x is the column and y is the row. A
+ * {@code Position} is only a coordinate: it may lie outside the maze (for
+ * example after stepping past the edge, giving negative values), and it is
+ * {@link Maze#isInside(Position)} that decides whether it is a real cell.
+ * Being a record, it has value-based {@code equals}/{@code hashCode}, so it is
+ * safe to use as a key in sets and maps (the BFS relies on this).
+ *
+ * @param x column index, 0 for the leftmost column
+ * @param y row index, 0 for the top row
+ */
+<span class="fc" id="L18">public record Position(int x, int y) {</span>
+    /**
+     * Returns the position one step away in the given direction. Does not check
+     * the maze bounds, so the result may be outside the grid.
+     *
+     * @param direction the step to take; must not be {@code null}
+     * @return a new position; this instance is never modified
+     * @throws NullPointerException if {@code direction} is {@code null}
+     */
+    public Position move(Direction direction){
+<span class="fc" id="L28">        Objects.requireNonNull(direction, &quot;direction&quot;);</span>
+<span class="fc" id="L29">        return new Position(x+direction.dx(), y+direction.dy());</span>
+    }
+    /**
+     * Manhattan (taxicab) distance: the number of orthogonal steps between the
+     * two positions if there were no walls. Used by the medium enemy strategy
+     * to decide whether the hero is within its sensing radius.
+     *
+     * @param other the position to measure to; must not be {@code null}
+     * @return a value &amp;gt;= 0, and 0 only when both positions are equal
+     * @throws NullPointerException if {@code other} is {@code null}
+     */
+    public int manhattanDistance(Position other){
+<span class="fc" id="L41">        Objects.requireNonNull(other, &quot;other&quot;);</span>
+<span class="fc" id="L42">        return Math.abs(x- other.x)+ Math.abs(y- other.y);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>
