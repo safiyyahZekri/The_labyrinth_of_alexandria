@@ -48,8 +48,15 @@ public class GameSession {
      * Passing a clock into the session (instead of reading the system time inside it) keeps the
      * domain testable: a test supplies a clock it can move by hand.
      *
-     * @param clock the time source, or {@code null} for a "manual" clock that only moves
-     *              through {@link #addElapsedMillis(long)}
+     * @param id        unique session identifier
+     * @param maze      labyrinth layout for the match
+     * @param hero      player hero instance
+     * @param enemies   initial enemies in the session; the list is copied
+     * @param gems      initial gems in the session; the list is copied
+     * @param levelName configured level name
+     * @param strategy  movement strategy used for enemies
+     * @param clock     the time source, or {@code null} for a "manual" clock that only moves
+     *                  through {@link #addElapsedMillis(long)}
      */
     public GameSession(String id, Maze maze, Hero hero, List<Enemy> enemies, List<Gem> gems,
                        String levelName, EnemyMovementStrategy strategy, Clock clock) {
@@ -67,47 +74,85 @@ public class GameSession {
         this.runningSince = clock == null ? null : clock.instant();
     }
 
-    /** @return session identifier */
+    /**
+     * The id the API uses for this game; it stays the same across restarts.
+     *
+     * @return session identifier
+     */
     public String getId() {
         return id;
     }
 
-    /** @return session maze */
+    /**
+     * The maze this game is played on. Mazes never change, so it may be shared with other games.
+     *
+     * @return session maze
+     */
     public Maze getMaze() {
         return maze;
     }
 
-    /** @return session hero */
+    /**
+     * The hero of this game: the same object for the whole session, so changes to it are live.
+     *
+     * @return session hero
+     */
     public Hero getHero() {
         return hero;
     }
 
-    /** @return list of enemies in the session */
+    /**
+     * The enemies, in the order they were created (the order in which they move each turn).
+     * The list is a read-only copy; the enemies in it are the live objects.
+     *
+     * @return list of enemies in the session
+     */
     public List<Enemy> getEnemies() {
         return List.copyOf(enemies);
     }
 
-    /** @return list of active gems in the session */
+    /**
+     * The gems lying on the board now; picked-up gems are gone from it. A read-only copy.
+     *
+     * @return list of active gems in the session
+     */
     public List<Gem> getGems() {
         return List.copyOf(gems);
     }
 
-    /** @return level name */
+    /**
+     * The level the game was started with, such as {@code "EASY"}; it chose the strategy.
+     *
+     * @return level name
+     */
     public String getLevelName() {
         return levelName;
     }
 
-    /** @return enemy movement strategy */
+    /**
+     * How the enemies choose their next cell; fixed when the game is created from its level.
+     *
+     * @return enemy movement strategy
+     */
     public EnemyMovementStrategy getStrategy() {
         return strategy;
     }
 
-    /** @return current completed turn count */
+    /**
+     * How many turns have been played: 0 at the start, one more after every accepted move.
+     * Rejected moves do not count.
+     *
+     * @return current completed turn count
+     */
     public int getTurnNumber() {
         return turnNumber;
     }
 
-    /** @return current game status */
+    /**
+     * Whether the game is in progress, paused, won or lost.
+     *
+     * @return current game status
+     */
     public GameStatus getStatus() {
         return status;
     }
@@ -194,7 +239,11 @@ public class GameSession {
         }
     }
 
-    /** @return {@code true} if the game is won or lost */
+    /**
+     * Tells whether the game is over. A paused game is not over: it can be resumed.
+     *
+     * @return {@code true} if the game is won or lost
+     */
     public boolean isFinished() {
         return status == GameStatus.WON || status == GameStatus.LOST;
     }

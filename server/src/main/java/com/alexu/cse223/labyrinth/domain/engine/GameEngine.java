@@ -45,6 +45,8 @@ public class GameEngine {
      * @param session   active game session
      * @param random    deterministic or live random source
      * @param publisher event publisher for domain events
+     * @param factory   creates the gems that spawn during the game; must not be {@code null}
+     * @throws NullPointerException if {@code factory} is {@code null}
      */
     public GameEngine(GameSession session, RandomSource random, EventPublisher publisher, InhabitantFactory factory) {
         this.session = session;

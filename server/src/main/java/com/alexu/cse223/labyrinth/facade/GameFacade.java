@@ -161,6 +161,7 @@ public class GameFacade {
      * @param gameId the id of the game
      * @param d      the direction to move the hero
      * @return the state after the turn, with the events the turn produced
+     * @throws IllegalArgumentException if {@code d} is {@code null} (the request named no direction)
      * @throws GameNotFoundException if there is no such game
      * @throws IllegalMoveException  if the target cell is a wall or outside the maze
      * @throws GameFinishedException if the game is already won, lost or paused
@@ -247,7 +248,8 @@ public class GameFacade {
     }
 
     /**
-     * Deletes a game for good.
+     * Deletes a game for good: it is removed from the repository, so every later request for
+     * this id answers that there is no such game.
      *
      * @param gameId the id of the game
      * @throws GameNotFoundException if there is no such game

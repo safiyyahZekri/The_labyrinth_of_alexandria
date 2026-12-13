@@ -25,6 +25,15 @@ public record LiveGame(
         Long seed
 ) 
 {
+        /**
+         * Creates a live game without a player name or seed, for games built directly (as in tests).
+         * A restart of such a game draws a new seed, so it does not replay the same game.
+         *
+         * @param session the game's state
+         * @param engine  the engine that plays its turns
+         * @param hud     the observer that keeps the HUD values
+         * @param log     the observer that records every event
+         */
         public LiveGame(GameSession session, GameEngine engine, HudProjector hud, EventLog log) {
                 this(session, engine, hud, log, null, null);
         }

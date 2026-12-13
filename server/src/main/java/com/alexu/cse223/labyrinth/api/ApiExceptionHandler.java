@@ -24,6 +24,14 @@ import com.alexu.cse223.labyrinth.domain.exceptions.IllegalMoveException;
 public class ApiExceptionHandler {
 
     /**
+     * Creates the handler. Spring creates the one instance and calls it for every exception a
+     * controller lets through; it holds no state.
+     */
+    public ApiExceptionHandler() {
+        // nothing to set up
+    }
+
+    /**
      * Handles a request to a URL that no endpoint serves.
      *
      * @param e the exception thrown when no handler matches the URL

@@ -75,6 +75,7 @@ public final class WinnableStartCheck implements StartCheck {
     /**
      * {@inheritDoc}
      *
+     * @throws NullPointerException if {@code maze} or {@code enemyStarts} is {@code null}
      * @throws UnsupportedOperationException if the strategy draws with {@code nextDouble}
      */
     @Override
