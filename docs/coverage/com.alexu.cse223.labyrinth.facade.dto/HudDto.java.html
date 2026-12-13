@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>HudDto.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">labyrinth-server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.facade.dto</a> &gt; <span class="el_source">HudDto.java</span></div><h1>HudDto.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.facade.dto;
+import com.alexu.cse223.labyrinth.domain.model.Position;
+
+/**
+ * What the heads-up display shows for a game. The facade fills it from the events the HUD
+ * projector has received, not from the domain model.
+ *
+ * @param lives          the hero's remaining lives
+ * @param position       the hero's current position
+ * @param turn           the number of turns played so far
+ * @param bearingDegrees the compass bearing from the hero to the nearest exit, in degrees
+ *                       clockwise from north (0 = north, 90 = east, 180 = south, 270 = west),
+ *                       in the range [0, 360); the straight-line direction, ignoring walls
+ * @param gemsCollected  the number of gems the hero has collected so far
+ * @param level          the level name, such as {@code &quot;EASY&quot;}
+ */
+<span class="fc" id="L17">public record HudDto(</span>
+        int lives,
+        Position position,
+        int turn,
+        double bearingDegrees,
+        int gemsCollected,
+        String level
+) {}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

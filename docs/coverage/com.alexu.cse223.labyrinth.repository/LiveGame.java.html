@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LiveGame.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">labyrinth-server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.repository</a> &gt; <span class="el_source">LiveGame.java</span></div><h1>LiveGame.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.repository;
+
+import com.alexu.cse223.labyrinth.domain.engine.GameEngine;
+import com.alexu.cse223.labyrinth.domain.events.EventLog;
+import com.alexu.cse223.labyrinth.domain.events.HudProjector;
+import com.alexu.cse223.labyrinth.domain.model.GameSession;
+
+/**
+ * Everything that makes up one running game, so a repository stores a single object per game.
+ *
+ * @param session    the game state: maze, hero, enemies, gems, status and turn
+ * @param engine     the turn engine bound to that session
+ * @param hud        the observer that mirrors the HUD values from the engine's events
+ * @param log        the observer that records every event of the game
+ * @param playerName the name the player entered, or {@code null} if none was given
+ * @param seed       the seed the game was created with, reused by a restart so the game
+ *                   replays identically, or {@code null} if it is not known
+ */
+<span class="fc" id="L19">public record LiveGame(</span>
+        GameSession session,
+        GameEngine engine,
+        HudProjector hud,
+        EventLog log,
+        String playerName,
+        Long seed
+) 
+{
+        /**
+         * Creates a live game without a player name or seed, for games built directly (as in tests).
+         * A restart of such a game draws a new seed, so it does not replay the same game.
+         *
+         * @param session the game's state
+         * @param engine  the engine that plays its turns
+         * @param hud     the observer that keeps the HUD values
+         * @param log     the observer that records every event
+         */
+        public LiveGame(GameSession session, GameEngine engine, HudProjector hud, EventLog log) {
+<span class="fc" id="L38">                this(session, engine, hud, log, null, null);</span>
+<span class="fc" id="L39">        }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

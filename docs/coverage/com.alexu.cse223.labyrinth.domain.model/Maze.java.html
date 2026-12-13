@@ -1,0 +1,288 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Maze.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">labyrinth-server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.domain.model</a> &gt; <span class="el_source">Maze.java</span></div><h1>Maze.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.domain.model;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * An immutable rectangular grid of {@link Cell}s: the layout of one labyrinth.
+ *
+ * &lt;p&gt;The constructor enforces the structural rules of the assignment (size between
+ * 8 and 40, exactly one entrance, at least one exit, loopholes in matching pairs).
+ * That every exit can actually be reached is a graph question and is checked
+ * separately by {@link MazeValidator}.
+ *
+ * &lt;p&gt;The maze never changes during a game, so many games can share one instance.
+ * Cells are stored row by row: the cell at position (x, y) is {@code cells[y][x]}.
+ */
+public final class Maze {
+    /** The smallest width or height a maze may have, from the assignment (8 cells). */
+    public static final int MIN_SIZE = 8;
+    /** The largest width or height a maze may have, from the assignment (40 cells). */
+    public static final int MAX_SIZE = 40;
+
+    private final String id;
+    private final int width;
+    private final int height;
+    private final Cell[][] cells;
+    private final Position entrance;
+    private final List&lt;Position&gt; exits;
+    private final Map&lt;Position, Position&gt; loopholePairs;
+    /**
+     * Builds a maze from a grid of cell types.
+     *
+     * @param id            catalogue id of the maze, such as {@code &quot;catacomb-1&quot;}; not null
+     * @param layout        terrain by row: {@code layout[y][x]} is the type of cell (x, y).
+     *                      Must be rectangular, with width and height each in
+     *                      [{@value #MIN_SIZE}, {@value #MAX_SIZE}]. It is copied, so later
+     *                      changes to the array do not affect the maze
+     * @param loopholePairs maps each LOOPHOLE position to its partner, with &lt;em&gt;both&lt;/em&gt;
+     *                      directions present (a to b and b to a). Copied as well
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws InvalidMazeException if the size is out of range, the grid is not
+     *                              rectangular, there is not exactly one ENTRANCE, there is no
+     *                              EXIT, or the loophole pairs do not match the LOOPHOLE cells
+     */
+<span class="fc" id="L47">    public Maze(String id, CellType[][] layout, Map&lt;Position, Position&gt; loopholePairs){</span>
+<span class="fc" id="L48">        this.id = Objects.requireNonNull(id, &quot;id&quot;);</span>
+<span class="fc" id="L49">        Objects.requireNonNull(layout, &quot;layout&quot;);</span>
+<span class="fc" id="L50">        Objects.requireNonNull(loopholePairs, &quot;loopholePairs&quot;);</span>
+
+<span class="fc" id="L52">        this.height = layout.length;</span>
+<span class="fc bfc" id="L53" title="All 4 branches covered.">        if (height &lt; MIN_SIZE || height &gt;MAX_SIZE){</span>
+<span class="fc" id="L54">            throw new InvalidMazeException(&quot;Height must be &quot;+ MIN_SIZE+ &quot;..&quot;+ MAX_SIZE+ &quot; but was &quot;+ height);</span>
+        }
+
+<span class="fc" id="L57">        this.width = layout[0].length;</span>
+<span class="fc bfc" id="L58" title="All 4 branches covered.">        if (width &lt; MIN_SIZE || width &gt;MAX_SIZE){</span>
+<span class="fc" id="L59">            throw new InvalidMazeException(&quot;Width must be &quot;+ MIN_SIZE+ &quot;..&quot;+ MAX_SIZE+ &quot; but was &quot;+ width);</span>
+        }
+
+<span class="fc" id="L62">        this.cells = new Cell[height][width];</span>
+<span class="fc" id="L63">        List&lt;Position&gt; entrances = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L64">        List&lt;Position&gt; exitList = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L65">        List&lt;Position&gt; loopholes = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L66" title="All 2 branches covered.">        for (int y = 0; y&lt; height; y++){</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">            if (layout[y].length != width) {</span>
+<span class="fc" id="L68">                throw new InvalidMazeException(&quot;Row &quot; + y + &quot; has &quot; + layout[y].length</span>
+                        + &quot; cells but row 0 has &quot; + width + &quot;; the grid must be rectangular&quot;);
+            }
+<span class="fc bfc" id="L71" title="All 2 branches covered.">            for (int x = 0; x &lt; width; x++) {</span>
+<span class="fc" id="L72">                Position p = new Position(x, y);</span>
+<span class="fc" id="L73">                CellType type = Objects.requireNonNull(layout[y][x], &quot;cell type at &quot; + p);</span>
+<span class="fc" id="L74">                cells[y][x] = new Cell(p, type);</span>
+<span class="fc bfc" id="L75" title="All 4 branches covered.">                switch (type) {</span>
+<span class="fc" id="L76">                    case ENTRANCE -&gt; entrances.add(p);</span>
+<span class="fc" id="L77">                    case EXIT -&gt; exitList.add(p);</span>
+<span class="fc" id="L78">                    case LOOPHOLE -&gt; loopholes.add(p);</span>
+                    default -&gt; { /* WALL, FLOOR and WELL need no bookkeeping */ }
+                }
+            }
+        }
+
+<span class="fc bfc" id="L84" title="All 2 branches covered.">        if (entrances.size() != 1) {</span>
+<span class="fc" id="L85">            throw new InvalidMazeException(&quot;A maze needs exactly one ENTRANCE but has &quot; + entrances.size());</span>
+        }
+<span class="fc bfc" id="L87" title="All 2 branches covered.">        if (exitList.isEmpty()) {</span>
+<span class="fc" id="L88">            throw new InvalidMazeException(&quot;A maze needs at least one EXIT&quot;);</span>
+        }
+<span class="fc" id="L90">        this.entrance = entrances.get(0);</span>
+<span class="fc" id="L91">        this.exits = List.copyOf(exitList);</span>
+
+<span class="fc" id="L93">        checkLoopholePairs(loopholes, loopholePairs);</span>
+<span class="fc" id="L94">        this.loopholePairs = Map.copyOf(loopholePairs);</span>
+<span class="fc" id="L95">    }</span>
+
+    private void checkLoopholePairs(List&lt;Position&gt; loopholes, Map&lt;Position, Position&gt; pairs){
+<span class="fc bfc" id="L98" title="All 2 branches covered.">        if (pairs.size() != loopholes.size()) {</span>
+<span class="fc" id="L99">            throw new InvalidMazeException(&quot;There are &quot; + loopholes.size() + &quot; LOOPHOLE cells but &quot;</span>
+<span class="fc" id="L100">                    + pairs.size() + &quot; entries in the pairing; every loophole needs exactly one partner&quot;);</span>
+        }
+<span class="fc bfc" id="L102" title="All 2 branches covered.">        for (Position p : loopholes) {</span>
+<span class="fc" id="L103">            Position partner = pairs.get(p);</span>
+<span class="fc bfc" id="L104" title="All 2 branches covered.">            if (partner == null) {</span>
+<span class="fc" id="L105">                throw new InvalidMazeException(&quot;Loophole at &quot; + p + &quot; has no partner&quot;);</span>
+            }
+<span class="fc bfc" id="L107" title="All 2 branches covered.">            if (partner.equals(p)) {</span>
+<span class="fc" id="L108">                throw new InvalidMazeException(&quot;Loophole at &quot; + p + &quot; is paired with itself&quot;);</span>
+            }
+<span class="pc bpc" id="L110" title="1 of 4 branches missed.">            if (!isInside(partner) || cells[partner.y()][partner.x()].type() != CellType.LOOPHOLE) {</span>
+<span class="fc" id="L111">                throw new InvalidMazeException(&quot;Partner &quot; + partner + &quot; of loophole &quot; + p + &quot; is not a LOOPHOLE cell&quot;);</span>
+            }
+<span class="fc bfc" id="L113" title="All 2 branches covered.">            if (!p.equals(pairs.get(partner))) {</span>
+<span class="fc" id="L114">                throw new InvalidMazeException(&quot;Loophole pairing is not symmetric between &quot; + p + &quot; and &quot; + partner);</span>
+            }
+<span class="fc" id="L116">        }</span>
+<span class="fc" id="L117">    }</span>
+
+    /**
+     * Catalogue id of this maze, used by the API to load it.
+     *
+     * @return the id given at construction
+     */
+    public String getId() {
+<span class="fc" id="L125">        return id;</span>
+    }
+
+    /**
+     * Number of columns.
+     *
+     * @return a value in [{@value #MIN_SIZE}, {@value #MAX_SIZE}]
+     */
+    public int getWidth() {
+<span class="fc" id="L134">        return width;</span>
+    }
+
+    /**
+     * Number of rows.
+     *
+     * @return a value in [{@value #MIN_SIZE}, {@value #MAX_SIZE}]
+     */
+    public int getHeight() {
+<span class="fc" id="L143">        return height;</span>
+    }
+
+    /**
+     * Where the hero starts and where she returns after losing a life.
+     *
+     * @return the single ENTRANCE position
+     */
+    public Position getEntrance() {
+<span class="fc" id="L152">        return entrance;</span>
+    }
+
+    /**
+     * All EXIT positions, in row-by-row order.
+     *
+     * @return an unmodifiable list with at least one element
+     */
+    public List&lt;Position&gt; getExits() {
+<span class="fc" id="L161">        return exits;</span>
+    }
+
+    /**
+     * Whether a position is a real cell of this grid.
+     *
+     * @param p the position to test; must not be {@code null}
+     * @return {@code true} if 0 &amp;lt;= x &amp;lt; width and 0 &amp;lt;= y &amp;lt; height
+     * @throws NullPointerException if {@code p} is {@code null}
+     */
+    public boolean isInside(Position p) {
+<span class="fc" id="L172">        Objects.requireNonNull(p, &quot;p&quot;);</span>
+<span class="fc bfc" id="L173" title="All 8 branches covered.">        return p.x() &gt;= 0 &amp;&amp; p.x() &lt; width &amp;&amp; p.y() &gt;= 0 &amp;&amp; p.y() &lt; height;</span>
+    }
+
+    /**
+     * The cell at a position.
+     *
+     * @param p a position inside the grid; must not be {@code null}
+     * @return the cell there
+     * @throws IllegalArgumentException if {@code p} is outside the grid (use
+     *                                  {@link #isInside(Position)} first when unsure)
+     */
+    public Cell cellAt(Position p) {
+<span class="fc bfc" id="L185" title="All 2 branches covered.">        if (!isInside(p)) {</span>
+<span class="fc" id="L186">            throw new IllegalArgumentException(&quot;Position &quot; + p + &quot; is outside the &quot; + width + &quot;x&quot; + height + &quot; maze&quot;);</span>
+        }
+<span class="fc" id="L188">        return cells[p.y()][p.x()];</span>
+    }
+
+    /**
+     * Whether the hero may move onto this position. This is the check behind the
+     * &quot;illegal move&quot; rule: walls and off-grid positions are rejected, everything
+     * else is allowed (including wells and loopholes).
+     *
+     * @param p the position to test; must not be {@code null}
+     * @return {@code false} for positions outside the grid and for WALL cells
+     */
+    public boolean isWalkable(Position p) {
+<span class="fc bfc" id="L200" title="All 4 branches covered.">        return isInside(p) &amp;&amp; cells[p.y()][p.x()].isWalkable();</span>
+    }
+
+    /**
+     * The position at the other end of a loophole.
+     *
+     * @param loophole the position of a LOOPHOLE cell
+     * @return the paired LOOPHOLE position
+     * @throws IllegalArgumentException if {@code loophole} is not a loophole cell of this maze
+     */
+    public Position partnerOf(Position loophole) {
+<span class="fc" id="L211">        Position partner = loopholePairs.get(loophole);</span>
+<span class="fc bfc" id="L212" title="All 2 branches covered.">        if (partner == null) {</span>
+<span class="fc" id="L213">            throw new IllegalArgumentException(&quot;No loophole at &quot; + loophole);</span>
+        }
+<span class="fc" id="L215">        return partner;</span>
+    }
+
+    /**
+     * The walkable orthogonal neighbours of a position, in the fixed order UP, DOWN,
+     * LEFT, RIGHT. The fixed order matters: with a seeded random source, a strategy
+     * that picks &quot;neighbour number k&quot; must get the same cell on every replay.
+     * Walls and off-grid cells are left out; wells and loopholes are included. These
+     * are the hero's moves; enemies use {@link #enemyNeighbours(Position, Position)}.
+     *
+     * @param p a position; need not be walkable itself, but must not be {@code null}
+     * @return a new list with 0 to 4 positions
+     */
+    public List&lt;Position&gt; neighbours(Position p) {
+<span class="fc" id="L229">        List&lt;Position&gt; result = new ArrayList&lt;&gt;(4);</span>
+<span class="fc bfc" id="L230" title="All 2 branches covered.">        for (Direction d : Direction.values()) {</span>
+<span class="fc" id="L231">            Position next = p.move(d);</span>
+<span class="fc bfc" id="L232" title="All 2 branches covered.">            if (isWalkable(next)) {</span>
+<span class="fc" id="L233">                result.add(next);</span>
+            }
+        }
+<span class="fc" id="L236">        return result;</span>
+    }
+
+    /**
+     * Whether an enemy may step onto {@code p}. This is the one place that holds the enemy rule,
+     * so the strategies and the game engine cannot disagree about it:
+     * &lt;ul&gt;
+     *   &lt;li&gt;walls and off-grid cells: never (as for the hero);&lt;/li&gt;
+     *   &lt;li&gt;wells: never;&lt;/li&gt;
+     *   &lt;li&gt;the entrance: never, even while the hero stands on it. The hero respawns there
+     *       after losing a life, so this keeps the entrance safe and a hero can lose at most
+     *       one life per turn;&lt;/li&gt;
+     *   &lt;li&gt;loopholes: never, even while the hero stands on one. A hero who teleports lands on
+     *       a loophole, so this makes landing safe, as the entrance is after a respawn;&lt;/li&gt;
+     *   &lt;li&gt;floor and exit cells: always.&lt;/li&gt;
+     * &lt;/ul&gt;
+     *
+     * @param p    the cell the enemy wants to step onto; must not be {@code null}
+     * @param hero the hero's position, or {@code null} if it is not known. No cell depends on it
+     *             any more (loopholes used to); it is kept so the strategies need not change
+     * @return {@code true} if an enemy may stand on {@code p}
+     * @throws NullPointerException if {@code p} is {@code null}
+     */
+    public boolean isEnterableByEnemy(Position p, Position hero) {
+<span class="fc" id="L260">        Objects.requireNonNull(p, &quot;p&quot;);</span>
+<span class="fc bfc" id="L261" title="All 2 branches covered.">        if (!isWalkable(p)) {</span>
+<span class="fc" id="L262">            return false;</span>
+        }
+<span class="fc" id="L264">        CellType type = cells[p.y()][p.x()].type();</span>
+<span class="fc bfc" id="L265" title="All 6 branches covered.">        return type != CellType.WELL &amp;&amp; type != CellType.ENTRANCE &amp;&amp; type != CellType.LOOPHOLE;</span>
+    }
+
+    /**
+     * The neighbours of {@code p} that an enemy may step onto (see
+     * {@link #isEnterableByEnemy(Position, Position)}), in the same fixed order as
+     * {@link #neighbours(Position)}: UP, DOWN, LEFT, RIGHT.
+     *
+     * @param p    the enemy's position; must not be {@code null}
+     * @param hero the hero's position, or {@code null} if it is not known
+     * @return a new list with 0 to 4 positions
+     * @throws NullPointerException if {@code p} is {@code null}
+     */
+    public List&lt;Position&gt; enemyNeighbours(Position p, Position hero) {
+<span class="fc" id="L279">        List&lt;Position&gt; result = new ArrayList&lt;&gt;(4);</span>
+<span class="fc bfc" id="L280" title="All 2 branches covered.">        for (Position next : neighbours(p)) {</span>
+<span class="fc bfc" id="L281" title="All 2 branches covered.">            if (isEnterableByEnemy(next, hero)) {</span>
+<span class="fc" id="L282">                result.add(next);</span>
+            }
+<span class="fc" id="L284">        }</span>
+<span class="fc" id="L285">        return result;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

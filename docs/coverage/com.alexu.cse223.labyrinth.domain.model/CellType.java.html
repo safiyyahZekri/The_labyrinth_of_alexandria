@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CellType.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">labyrinth-server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.domain.model</a> &gt; <span class="el_source">CellType.java</span></div><h1>CellType.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.domain.model;
+
+/**
+ * What a cell of the maze is made of. Every cell is exactly one of these, and the type never
+ * changes during a game.
+ */
+<span class="fc" id="L7">public enum CellType {</span>
+    /** Solid rock: nobody can enter it. A move into a wall is rejected and costs no turn. */
+<span class="fc" id="L9">    WALL,</span>
+    /** Plain floor: anyone may walk on it, and gems appear only here. */
+<span class="fc" id="L11">    FLOOR,</span>
+    /** Where the hero starts, and returns to after losing a life. Exactly one per maze; enemies never enter it. */
+<span class="fc" id="L13">    ENTRANCE,</span>
+    /** Stepping onto an exit wins the game. At least one per maze, each reachable from the entrance. */
+<span class="fc" id="L15">    EXIT,</span>
+    /** A pit: the hero who steps in loses a life and goes back to the entrance. Enemies never enter it. */
+<span class="fc" id="L17">    WELL,</span>
+    /** A portal: entering one moves the hero to its partner, at no cost. They come in pairs; enemies never enter them. */
+<span class="fc" id="L19">    LOOPHOLE</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

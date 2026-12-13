@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RandomWalkStrategy.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">labyrinth-server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.domain.strategy</a> &gt; <span class="el_source">RandomWalkStrategy.java</span></div><h1>RandomWalkStrategy.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.domain.strategy;
+
+import com.alexu.cse223.labyrinth.domain.engine.RandomSource;
+import com.alexu.cse223.labyrinth.domain.model.Enemy;
+import com.alexu.cse223.labyrinth.domain.model.Maze;
+import com.alexu.cse223.labyrinth.domain.model.Position;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * Enemy strategy that wanders at random: each turn it moves to a uniformly chosen neighbour it
+ * is allowed to enter. The hero's position does not influence the choice.
+ */
+public class RandomWalkStrategy implements EnemyMovementStrategy {
+
+    /**
+     * Creates the strategy. It holds no state (the randomness comes in with each call), so one
+     * instance can move every enemy of every game.
+     */
+<span class="fc" id="L20">    public RandomWalkStrategy() {</span>
+        // nothing to set up
+<span class="fc" id="L22">    }</span>
+
+    /**
+     * Picks a uniformly random neighbour the enemy may enter, as defined by
+     * {@link Maze#isEnterableByEnemy(Position, Position)}: never a wall, well, loophole or the
+     * entrance. If there is no such neighbour, the enemy's
+     * current position is returned (it stays put).
+     *
+     * &lt;p&gt;Consumes exactly one value from {@code random} ({@code nextInt(k)} where {@code k} is
+     * the number of neighbours it may enter), or none if the enemy is boxed in. Neighbours are
+     * ordered UP, DOWN, LEFT, RIGHT, so a seeded game replays identically.
+     *
+     * @param e      the enemy that is about to move; must not be {@code null}
+     * @param hero   the hero's position; only used to allow the hero's own loophole cell, may be
+     *               {@code null}
+     * @param maze   the maze the enemy moves in; must not be {@code null}
+     * @param random the source of randomness; must not be {@code null}
+     * @return a position exactly one step away that the enemy may enter, or the enemy's current
+     *         position if it is boxed in
+     * @throws NullPointerException if {@code e}, {@code maze} or {@code random} is {@code null}
+     */
+    @Override
+    public Position nextMove(Enemy e, Position hero, Maze maze, RandomSource random) {
+<span class="fc" id="L45">        Objects.requireNonNull(e, &quot;e&quot;);</span>
+<span class="fc" id="L46">        Objects.requireNonNull(maze, &quot;maze&quot;);</span>
+<span class="fc" id="L47">        Objects.requireNonNull(random, &quot;random&quot;);</span>
+
+<span class="fc" id="L49">        Position enemyPosition = e.getPosition();</span>
+<span class="fc" id="L50">        List&lt;Position&gt; options = maze.enemyNeighbours(enemyPosition, hero);</span>
+<span class="pc bpc" id="L51" title="1 of 2 branches missed.">        if (options.isEmpty()) {</span>
+<span class="nc" id="L52">            return enemyPosition;</span>
+        }
+<span class="fc" id="L54">        return options.get(random.nextInt(options.size()));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

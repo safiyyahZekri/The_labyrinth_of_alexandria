@@ -1,0 +1,371 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>WinnableStartCheck.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">labyrinth-server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.domain.creation</a> &gt; <span class="el_source">WinnableStartCheck.java</span></div><h1>WinnableStartCheck.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.domain.creation;
+
+import com.alexu.cse223.labyrinth.domain.engine.EnemyStepRule;
+import com.alexu.cse223.labyrinth.domain.engine.RandomSource;
+import com.alexu.cse223.labyrinth.domain.model.CellType;
+import com.alexu.cse223.labyrinth.domain.model.Direction;
+import com.alexu.cse223.labyrinth.domain.model.Enemy;
+import com.alexu.cse223.labyrinth.domain.model.Maze;
+import com.alexu.cse223.labyrinth.domain.model.Position;
+import com.alexu.cse223.labyrinth.domain.strategy.EnemyMovementStrategy;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+
+/**
+ * Accepts a start only if a player who plays perfectly, and is willing to wait, can win it for
+ * certain. Used for HARD, where two enemies as fast as the hero can otherwise trap them.
+ *
+ * &lt;p&gt;It plays the game in advance: a position is the hero's cell plus every enemy's cell. From
+ * each position it tries the hero's four moves and works out how the enemies answer, with the
+ * level's own strategy and the engine's {@link EnemyStepRule}. When the strategy draws a random
+ * number (HARD does that only when it cannot reach the hero, and then wanders), every possible
+ * draw is tried. It then works backwards from the exits and finds the positions from which the
+ * hero can reach an exit with certainty: never caught, whatever the random draws turn out to be,
+ * possibly after waiting for a wandering enemy to move away.
+ *
+ * &lt;p&gt;This answers the question for the whole game, not only for the first life: when the hero
+ * loses a life, the hero goes back to the entrance and every enemy to its start cell (see
+ * GameEngine), so every life begins from this same position.
+ *
+ * &lt;p&gt;Left out on purpose: gems (they only add lives) and wells (stepping into one only costs a
+ * life). A start whose search passes {@code maxPositions} positions, or with more than
+ * {@value #MAX_ENEMIES} enemies, is accepted without an answer, so a game always starts.
+ */
+public final class WinnableStartCheck implements StartCheck {
+
+    /** More positions than any shipped maze needs (the largest needs about 45,000). */
+    public static final int DEFAULT_MAX_POSITIONS = 300_000;
+
+    /** A position is packed into one long, 11 bits per cell (mazes have at most 40 x 40 = 1600 cells). */
+    private static final int BITS_PER_CELL = 11;
+    /** The hero plus this many enemies fit in a long; more enemies are not checked. */
+    static final int MAX_ENEMIES = 4;
+
+    private static final int WON = -1;
+    private static final int CAUGHT = -2;
+
+    private final EnemyMovementStrategy strategy;
+    private final int maxPositions;
+
+    /**
+     * Creates a check for the given enemy strategy.
+     *
+     * @param strategy the strategy the enemies of the game will use; must not be {@code null}
+     *                 and may draw random numbers only with {@link RandomSource#nextInt(int)}
+     * @throws NullPointerException if {@code strategy} is {@code null}
+     */
+    public WinnableStartCheck(EnemyMovementStrategy strategy) {
+<span class="fc" id="L67">        this(strategy, DEFAULT_MAX_POSITIONS);</span>
+<span class="fc" id="L68">    }</span>
+
+<span class="fc" id="L70">    WinnableStartCheck(EnemyMovementStrategy strategy, int maxPositions) {</span>
+<span class="fc" id="L71">        this.strategy = Objects.requireNonNull(strategy, &quot;strategy&quot;);</span>
+<span class="fc" id="L72">        this.maxPositions = maxPositions;</span>
+<span class="fc" id="L73">    }</span>
+
+    /**
+     * {@inheritDoc}
+     *
+     * @throws NullPointerException if {@code maze} or {@code enemyStarts} is {@code null}
+     * @throws UnsupportedOperationException if the strategy draws with {@code nextDouble}
+     */
+    @Override
+    public boolean accepts(Maze maze, List&lt;Position&gt; enemyStarts) {
+<span class="fc" id="L83">        Objects.requireNonNull(maze, &quot;maze&quot;);</span>
+<span class="fc" id="L84">        Objects.requireNonNull(enemyStarts, &quot;enemyStarts&quot;);</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">        if (enemyStarts.size() &gt; MAX_ENEMIES) {</span>
+<span class="fc" id="L86">            return true; // far too many positions to search: let the game start</span>
+        }
+<span class="fc" id="L88">        return new Search(maze).winnable(maze.getEntrance(), enemyStarts);</span>
+    }
+
+    /** What one hero move can lead to: a win, a catch, or the hero's and enemies' new cells. */
+<span class="fc" id="L92">    record Outcome(boolean won, boolean caught, Position hero, List&lt;Position&gt; enemies) {</span>
+<span class="fc" id="L93">        static final Outcome WIN = new Outcome(true, false, null, List.of());</span>
+<span class="fc" id="L94">        static final Outcome CATCH = new Outcome(false, true, null, List.of());</span>
+    }
+
+    /**
+     * Every way one turn can end when the hero moves in direction {@code d}, in the engine's order:
+     * the hero steps (an exit wins, a loophole carries them to its partner), an enemy on the hero's
+     * cell catches them, then the enemies move one after another, and one that reaches the hero
+     * catches them. An empty list means the move is not worth making: a wall, the maze's edge or a
+     * well.
+     */
+    List&lt;Outcome&gt; outcomes(Maze maze, Position hero, List&lt;Position&gt; enemies, Direction d) {
+<span class="fc" id="L105">        return outcomes(maze, hero, enemies, d, new HashMap&lt;&gt;());</span>
+    }
+
+    private List&lt;Outcome&gt; outcomes(Maze maze, Position hero, List&lt;Position&gt; enemies, Direction d,
+                                   Map&lt;Long, List&lt;Position&gt;&gt; proposalCache) {
+<span class="fc" id="L110">        Position step = hero.move(d);</span>
+<span class="pc bpc" id="L111" title="1 of 4 branches missed.">        if (!maze.isInside(step) || !maze.isWalkable(step)) {</span>
+<span class="fc" id="L112">            return List.of();</span>
+        }
+<span class="fc" id="L114">        CellType type = maze.cellAt(step).type();</span>
+<span class="fc bfc" id="L115" title="All 2 branches covered.">        if (type == CellType.WELL) {</span>
+<span class="fc" id="L116">            return List.of();</span>
+        }
+<span class="fc bfc" id="L118" title="All 2 branches covered.">        if (type == CellType.EXIT) {</span>
+<span class="fc" id="L119">            return List.of(Outcome.WIN);</span>
+        }
+<span class="pc bpc" id="L121" title="1 of 4 branches missed.">        Position landed = type == CellType.LOOPHOLE &amp;&amp; maze.partnerOf(step) != null ? maze.partnerOf(step) : step;</span>
+<span class="fc bfc" id="L122" title="All 2 branches covered.">        if (enemies.contains(landed)) {</span>
+<span class="fc" id="L123">            return List.of(Outcome.CATCH);</span>
+        }
+<span class="fc" id="L125">        Set&lt;List&lt;Position&gt;&gt; afterEnemies = new LinkedHashSet&lt;&gt;();</span>
+<span class="fc" id="L126">        moveEnemies(maze, landed, new ArrayList&lt;&gt;(enemies), 0, afterEnemies, proposalCache);</span>
+<span class="fc" id="L127">        List&lt;Outcome&gt; result = new ArrayList&lt;&gt;(afterEnemies.size());</span>
+<span class="fc bfc" id="L128" title="All 2 branches covered.">        for (List&lt;Position&gt; after : afterEnemies) {</span>
+<span class="fc bfc" id="L129" title="All 2 branches covered.">            result.add(after.contains(landed) ? Outcome.CATCH : new Outcome(false, false, landed, after));</span>
+<span class="fc" id="L130">        }</span>
+<span class="fc" id="L131">        return result;</span>
+    }
+
+    /** The engine's enemy phase, enemy by enemy, branching on every random draw of the strategy. */
+    private void moveEnemies(Maze maze, Position hero, List&lt;Position&gt; cells, int index, Set&lt;List&lt;Position&gt;&gt; out,
+                             Map&lt;Long, List&lt;Position&gt;&gt; proposalCache) {
+<span class="fc bfc" id="L137" title="All 2 branches covered.">        if (index == cells.size()) {</span>
+<span class="fc" id="L138">            out.add(List.copyOf(cells));</span>
+<span class="fc" id="L139">            return;</span>
+        }
+<span class="fc" id="L141">        Position current = cells.get(index);</span>
+<span class="fc" id="L142">        Set&lt;Position&gt; others = new HashSet&lt;&gt;(cells);</span>
+<span class="fc" id="L143">        others.remove(current);</span>
+<span class="fc" id="L144">        Set&lt;Position&gt; targets = new LinkedHashSet&lt;&gt;();</span>
+<span class="fc" id="L145">        long key = ((long) cellIndex(maze, current) &lt;&lt; 32) | cellIndex(maze, hero);</span>
+<span class="fc" id="L146">        List&lt;Position&gt; proposed = proposalCache.computeIfAbsent(key, k -&gt; proposals(maze, current, hero));</span>
+<span class="fc bfc" id="L147" title="All 2 branches covered.">        for (Position proposal : proposed) {</span>
+<span class="fc" id="L148">            targets.add(EnemyStepRule.resolve(current, proposal, hero, maze, others));</span>
+<span class="fc" id="L149">        }</span>
+<span class="fc bfc" id="L150" title="All 2 branches covered.">        for (Position target : targets) {</span>
+<span class="fc" id="L151">            List&lt;Position&gt; next = new ArrayList&lt;&gt;(cells);</span>
+<span class="fc" id="L152">            next.set(index, target);</span>
+<span class="fc" id="L153">            moveEnemies(maze, hero, next, index + 1, out, proposalCache);</span>
+<span class="fc" id="L154">        }</span>
+<span class="fc" id="L155">    }</span>
+
+    private static int cellIndex(Maze maze, Position p) {
+<span class="fc" id="L158">        return p.y() * maze.getWidth() + p.x();</span>
+    }
+
+    /**
+     * Every step the strategy may propose for an enemy on {@code cell}: one per sequence of random
+     * draws. The answer depends only on the enemy's cell and the hero's cell, so a search asks once
+     * per pair and remembers it (the strategies keep no state between moves).
+     */
+    private List&lt;Position&gt; proposals(Maze maze, Position cell, Position hero) {
+<span class="fc" id="L167">        Set&lt;Position&gt; found = new LinkedHashSet&lt;&gt;();</span>
+<span class="fc" id="L168">        Deque&lt;List&lt;Integer&gt;&gt; scripts = new ArrayDeque&lt;&gt;();</span>
+<span class="fc" id="L169">        scripts.push(List.of());</span>
+<span class="fc bfc" id="L170" title="All 2 branches covered.">        while (!scripts.isEmpty()) {</span>
+<span class="fc" id="L171">            List&lt;Integer&gt; script = scripts.pop();</span>
+<span class="fc" id="L172">            ScriptedRandom random = new ScriptedRandom(script);</span>
+<span class="fc" id="L173">            found.add(strategy.nextMove(new Enemy(cell), hero, maze, random));</span>
+            // Draws past the script returned 0; queue every other value they could have had.
+<span class="fc bfc" id="L175" title="All 2 branches covered.">            for (int k = script.size(); k &lt; random.bounds.size(); k++) {</span>
+<span class="fc bfc" id="L176" title="All 2 branches covered.">                for (int value = 1; value &lt; random.bounds.get(k); value++) {</span>
+<span class="fc" id="L177">                    List&lt;Integer&gt; other = new ArrayList&lt;&gt;(script);</span>
+<span class="pc bpc" id="L178" title="1 of 2 branches missed.">                    while (other.size() &lt; k) {</span>
+<span class="nc" id="L179">                        other.add(0);</span>
+                    }
+<span class="fc" id="L181">                    other.add(value);</span>
+<span class="fc" id="L182">                    scripts.push(other);</span>
+                }
+            }
+<span class="fc" id="L185">        }</span>
+<span class="fc" id="L186">        return new ArrayList&lt;&gt;(found);</span>
+    }
+
+    /** Answers {@code nextInt} from a script (0 after its end) and remembers every bound asked for. */
+    private static final class ScriptedRandom implements RandomSource {
+        private final List&lt;Integer&gt; script;
+<span class="fc" id="L192">        private final List&lt;Integer&gt; bounds = new ArrayList&lt;&gt;();</span>
+
+<span class="fc" id="L194">        ScriptedRandom(List&lt;Integer&gt; script) {</span>
+<span class="fc" id="L195">            this.script = script;</span>
+<span class="fc" id="L196">        }</span>
+
+        @Override
+        public int nextInt(int bound) {
+<span class="fc" id="L200">            int i = bounds.size();</span>
+<span class="fc" id="L201">            bounds.add(bound);</span>
+<span class="fc bfc" id="L202" title="All 2 branches covered.">            return i &lt; script.size() ? script.get(i) : 0;</span>
+        }
+
+        @Override
+        public double nextDouble() {
+<span class="fc" id="L207">            throw new UnsupportedOperationException(&quot;WinnableStartCheck supports strategies that draw with nextInt only&quot;);</span>
+        }
+    }
+
+    /** One search: every position reachable from the start, then the backward solve. */
+    private final class Search {
+        private final Maze maze;
+<span class="fc" id="L214">        private final Map&lt;Long, Integer&gt; ids = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L215">        private final Map&lt;Long, List&lt;Position&gt;&gt; proposalCache = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L216">        private final List&lt;Long&gt; positions = new ArrayList&lt;&gt;();</span>
+        /** For each position, for each useful hero move, the ids of its outcomes (or WON / CAUGHT). */
+<span class="fc" id="L218">        private final List&lt;List&lt;int[]&gt;&gt; moves = new ArrayList&lt;&gt;();</span>
+
+        private int cellCount;
+
+<span class="fc" id="L222">        Search(Maze maze) {</span>
+<span class="fc" id="L223">            this.maze = maze;</span>
+<span class="fc" id="L224">        }</span>
+
+        boolean winnable(Position hero, List&lt;Position&gt; enemies) {
+<span class="fc" id="L227">            List&lt;Position&gt; start = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L228">            start.add(hero);</span>
+<span class="fc" id="L229">            start.addAll(enemies);</span>
+<span class="fc" id="L230">            cellCount = start.size();</span>
+<span class="fc" id="L231">            int first = id(pack(start));</span>
+<span class="fc bfc" id="L232" title="All 2 branches covered.">            for (int p = 0; p &lt; positions.size(); p++) {        // positions grows while we explore</span>
+<span class="fc bfc" id="L233" title="All 2 branches covered.">                if (positions.size() &gt; maxPositions) {</span>
+<span class="fc" id="L234">                    return true;                                 // too large to decide: let the game start</span>
+                }
+<span class="fc" id="L236">                moves.add(expand(positions.get(p)));</span>
+            }
+<span class="fc" id="L238">            return certainWin(first);</span>
+        }
+
+        private long pack(List&lt;Position&gt; cells) {
+<span class="fc" id="L242">            long key = 0;</span>
+<span class="fc bfc" id="L243" title="All 2 branches covered.">            for (int i = 0; i &lt; cells.size(); i++) {</span>
+<span class="fc" id="L244">                key |= (long) cellIndex(maze, cells.get(i)) &lt;&lt; (BITS_PER_CELL * i);</span>
+            }
+<span class="fc" id="L246">            return key;</span>
+        }
+
+        private List&lt;Position&gt; unpack(long key, int count) {
+<span class="fc" id="L250">            List&lt;Position&gt; cells = new ArrayList&lt;&gt;(count);</span>
+<span class="fc" id="L251">            int width = maze.getWidth();</span>
+<span class="fc bfc" id="L252" title="All 2 branches covered.">            for (int i = 0; i &lt; count; i++) {</span>
+<span class="fc" id="L253">                int index = (int) ((key &gt;&gt;&gt; (BITS_PER_CELL * i)) &amp; ((1 &lt;&lt; BITS_PER_CELL) - 1));</span>
+<span class="fc" id="L254">                cells.add(new Position(index % width, index / width));</span>
+            }
+<span class="fc" id="L256">            return cells;</span>
+        }
+
+        private int id(long position) {
+<span class="fc" id="L260">            Integer known = ids.get(position);</span>
+<span class="fc bfc" id="L261" title="All 2 branches covered.">            if (known != null) {</span>
+<span class="fc" id="L262">                return known;</span>
+            }
+<span class="fc" id="L264">            ids.put(position, positions.size());</span>
+<span class="fc" id="L265">            positions.add(position);</span>
+<span class="fc" id="L266">            return positions.size() - 1;</span>
+        }
+
+        private List&lt;int[]&gt; expand(long key) {
+<span class="fc" id="L270">            List&lt;Position&gt; position = unpack(key, cellCount);</span>
+<span class="fc" id="L271">            Position hero = position.get(0);</span>
+<span class="fc" id="L272">            List&lt;Position&gt; enemies = position.subList(1, position.size());</span>
+<span class="fc" id="L273">            List&lt;int[]&gt; result = new ArrayList&lt;&gt;(4);</span>
+<span class="fc bfc" id="L274" title="All 2 branches covered.">            for (Direction d : Direction.values()) {</span>
+<span class="fc" id="L275">                List&lt;Outcome&gt; outcomes = outcomes(maze, hero, enemies, d, proposalCache);</span>
+<span class="fc bfc" id="L276" title="All 2 branches covered.">                if (outcomes.isEmpty()) {</span>
+<span class="fc" id="L277">                    continue;</span>
+                }
+<span class="fc" id="L279">                int[] ids = new int[outcomes.size()];</span>
+<span class="fc bfc" id="L280" title="All 2 branches covered.">                for (int i = 0; i &lt; ids.length; i++) {</span>
+<span class="fc" id="L281">                    Outcome o = outcomes.get(i);</span>
+<span class="fc bfc" id="L282" title="All 2 branches covered.">                    if (o.won()) {</span>
+<span class="fc" id="L283">                        ids[i] = WON;</span>
+<span class="fc bfc" id="L284" title="All 2 branches covered.">                    } else if (o.caught()) {</span>
+<span class="fc" id="L285">                        ids[i] = CAUGHT;</span>
+                    } else {
+<span class="fc" id="L287">                        List&lt;Position&gt; next = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L288">                        next.add(o.hero());</span>
+<span class="fc" id="L289">                        next.addAll(o.enemies());</span>
+<span class="fc" id="L290">                        ids[i] = id(pack(next));</span>
+                    }
+                }
+<span class="fc" id="L293">                result.add(ids);</span>
+            }
+<span class="fc" id="L295">            return result;</span>
+        }
+
+        /**
+         * Positions from which an exit is reached with certainty. Start with every position as a
+         * candidate; a move is safe if none of its outcomes is a catch or leaves the candidates.
+         * Keep the candidates from which safe moves can reach an exit, and repeat until nothing
+         * changes.
+         */
+        private boolean certainWin(int first) {
+<span class="fc" id="L305">            int n = positions.size();</span>
+<span class="fc" id="L306">            List&lt;List&lt;int[]&gt;&gt; predecessors = new ArrayList&lt;&gt;(n);</span>
+<span class="fc bfc" id="L307" title="All 2 branches covered.">            for (int i = 0; i &lt; n; i++) {</span>
+<span class="fc" id="L308">                predecessors.add(new ArrayList&lt;&gt;());</span>
+            }
+<span class="fc bfc" id="L310" title="All 2 branches covered.">            for (int p = 0; p &lt; n; p++) {</span>
+<span class="fc" id="L311">                List&lt;int[]&gt; ms = moves.get(p);</span>
+<span class="fc bfc" id="L312" title="All 2 branches covered.">                for (int m = 0; m &lt; ms.size(); m++) {</span>
+<span class="fc bfc" id="L313" title="All 2 branches covered.">                    for (int o : ms.get(m)) {</span>
+<span class="fc bfc" id="L314" title="All 2 branches covered.">                        if (o &gt;= 0) {</span>
+<span class="fc" id="L315">                            predecessors.get(o).add(new int[] {p, m});</span>
+                        }
+                    }
+                }
+            }
+<span class="fc" id="L320">            boolean[] candidate = new boolean[n];</span>
+<span class="fc" id="L321">            Arrays.fill(candidate, true);</span>
+<span class="fc" id="L322">            boolean changed = true;</span>
+<span class="fc bfc" id="L323" title="All 2 branches covered.">            while (changed) {</span>
+<span class="fc" id="L324">                boolean[][] safe = new boolean[n][];</span>
+<span class="fc" id="L325">                boolean[] reaches = new boolean[n];</span>
+<span class="fc" id="L326">                Deque&lt;Integer&gt; work = new ArrayDeque&lt;&gt;();</span>
+<span class="fc bfc" id="L327" title="All 2 branches covered.">                for (int p = 0; p &lt; n; p++) {</span>
+<span class="fc" id="L328">                    List&lt;int[]&gt; ms = moves.get(p);</span>
+<span class="fc" id="L329">                    safe[p] = new boolean[ms.size()];</span>
+<span class="fc bfc" id="L330" title="All 2 branches covered.">                    if (!candidate[p]) {</span>
+<span class="fc" id="L331">                        continue;</span>
+                    }
+<span class="fc bfc" id="L333" title="All 2 branches covered.">                    for (int m = 0; m &lt; ms.size(); m++) {</span>
+<span class="fc" id="L334">                        boolean ok = true;</span>
+<span class="fc" id="L335">                        boolean wins = false;</span>
+<span class="fc bfc" id="L336" title="All 2 branches covered.">                        for (int o : ms.get(m)) {</span>
+<span class="fc bfc" id="L337" title="All 6 branches covered.">                            if (o == CAUGHT || (o &gt;= 0 &amp;&amp; !candidate[o])) {</span>
+<span class="fc" id="L338">                                ok = false;</span>
+<span class="fc" id="L339">                                break;</span>
+                            }
+<span class="fc bfc" id="L341" title="All 2 branches covered.">                            wins |= o == WON;</span>
+                        }
+<span class="fc" id="L343">                        safe[p][m] = ok;</span>
+<span class="pc bpc" id="L344" title="1 of 6 branches missed.">                        if (ok &amp;&amp; wins &amp;&amp; !reaches[p]) {</span>
+<span class="fc" id="L345">                            reaches[p] = true;</span>
+<span class="fc" id="L346">                            work.add(p);</span>
+                        }
+                    }
+                }
+<span class="fc bfc" id="L350" title="All 2 branches covered.">                while (!work.isEmpty()) {</span>
+<span class="fc bfc" id="L351" title="All 2 branches covered.">                    for (int[] pm : predecessors.get(work.poll())) {</span>
+<span class="fc" id="L352">                        int p = pm[0];</span>
+<span class="fc bfc" id="L353" title="All 6 branches covered.">                        if (!reaches[p] &amp;&amp; candidate[p] &amp;&amp; safe[p][pm[1]]) {</span>
+<span class="fc" id="L354">                            reaches[p] = true;</span>
+<span class="fc" id="L355">                            work.add(p);</span>
+                        }
+<span class="fc" id="L357">                    }</span>
+                }
+<span class="fc" id="L359">                changed = false;</span>
+<span class="fc bfc" id="L360" title="All 2 branches covered.">                for (int p = 0; p &lt; n; p++) {</span>
+<span class="fc bfc" id="L361" title="All 4 branches covered.">                    if (candidate[p] &amp;&amp; !reaches[p]) {</span>
+<span class="fc" id="L362">                        candidate[p] = false;</span>
+<span class="fc" id="L363">                        changed = true;</span>
+                    }
+                }
+<span class="fc" id="L366">            }</span>
+<span class="fc" id="L367">            return candidate[first];</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

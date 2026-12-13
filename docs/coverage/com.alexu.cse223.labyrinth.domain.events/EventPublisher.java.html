@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EventPublisher.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">labyrinth-server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.domain.events</a> &gt; <span class="el_source">EventPublisher.java</span></div><h1>EventPublisher.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.domain.events;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * Delivers game events to every subscribed {@link GameEventListener}.
+ *
+ * &lt;p&gt;This is the &quot;subject&quot; side of the Observer pattern. The game engine gives each event to
+ * {@link #publish(GameEvent)} and never needs to know who is listening; listeners are added from
+ * outside with {@link #subscribe(GameEventListener)}. The publisher holds the listeners but does
+ * not create or own them (aggregation).
+ *
+ * &lt;p&gt;Delivery is immediate and in order: each event reaches every listener, in the order the
+ * listeners subscribed, before {@code publish} returns.
+ */
+public class EventPublisher {
+
+<span class="fc" id="L20">    private final List&lt;GameEventListener&gt; listeners = new ArrayList&lt;&gt;();</span>
+
+    /**
+     * Creates a publisher that has no listeners yet.
+     */
+<span class="fc" id="L25">    public EventPublisher() {</span>
+        // nothing to do: the listener list starts empty
+<span class="fc" id="L27">    }</span>
+
+    /**
+     * Adds a listener that will receive every event published from now on.
+     *
+     * &lt;p&gt;Events published before the call are not replayed. Subscribing a listener that is
+     * already subscribed has no effect, so it is never notified twice for one event.
+     *
+     * @param l the listener to add; must not be {@code null}
+     * @throws NullPointerException if {@code l} is {@code null}
+     */
+    public void subscribe(GameEventListener l) {
+<span class="fc" id="L39">        Objects.requireNonNull(l, &quot;listener&quot;);</span>
+<span class="fc bfc" id="L40" title="All 2 branches covered.">        if (!listeners.contains(l)) {</span>
+<span class="fc" id="L41">            listeners.add(l);</span>
+        }
+<span class="fc" id="L43">    }</span>
+
+    /**
+     * Delivers an event to every subscribed listener, in the order they subscribed.
+     *
+     * &lt;p&gt;Each listener's {@link GameEventListener#onEvent(GameEvent)} is called exactly once
+     * before this method returns. With no listeners, nothing happens. If a listener throws an
+     * exception, it propagates to the caller and the remaining listeners are not notified of
+     * this event.
+     *
+     * @param e the event to deliver; must not be {@code null}
+     * @throws NullPointerException if {@code e} is {@code null}; no listener is notified
+     */
+    public void publish(GameEvent e) {
+<span class="fc" id="L57">        Objects.requireNonNull(e, &quot;event&quot;);</span>
+<span class="fc bfc" id="L58" title="All 2 branches covered.">        for (GameEventListener listener : listeners) {</span>
+<span class="fc" id="L59">            listener.onEvent(e);</span>
+<span class="fc" id="L60">        }</span>
+<span class="fc" id="L61">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

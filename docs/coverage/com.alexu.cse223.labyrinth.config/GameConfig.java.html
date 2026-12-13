@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GameConfig.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">labyrinth-server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.config</a> &gt; <span class="el_source">GameConfig.java</span></div><h1>GameConfig.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.config;
+
+import com.alexu.cse223.labyrinth.adapter.MazeDirectory;
+import com.alexu.cse223.labyrinth.domain.creation.InhabitantFactory;
+import com.alexu.cse223.labyrinth.domain.creation.MazeSource;
+import com.alexu.cse223.labyrinth.domain.creation.StandardInhabitantFactory;
+import com.alexu.cse223.labyrinth.domain.strategy.StrategyRegistry;
+import com.alexu.cse223.labyrinth.facade.GameFacade;
+import com.alexu.cse223.labyrinth.repository.GameRegistry;
+import com.alexu.cse223.labyrinth.repository.GameRepository;
+import java.nio.file.Path;
+import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+/**
+ * Wires the game's objects together for Spring. The domain classes stay free of Spring
+ * annotations; this is the only place that knows how they are assembled.
+ */
+@Configuration
+public class GameConfig {
+
+    /**
+     * Creates the configuration. Spring creates it at start-up and calls its {@code @Bean} methods
+     * to build the shared objects.
+     */
+<span class="fc" id="L30">    public GameConfig() {</span>
+        // nothing to set up
+<span class="fc" id="L32">    }</span>
+
+<span class="fc" id="L34">    private static final Logger LOG = LoggerFactory.getLogger(GameConfig.class);</span>
+
+    /**
+     * The singleton registry is handed to Spring, so everyone shares the same games. Before it
+     * is handed over, every maze file in the maze folder is loaded into it through its adapter,
+     * next to the built-in mazes the registry already has.
+     *
+     * @param mazeFolder the folder with the maze files; {@code mazes} (relative to the folder
+     *                   the server is started from, i.e. {@code server/}) unless the property
+     *                   {@code labyrinth.mazes-dir} says otherwise
+     * @return the shared repository
+     * @throws com.alexu.cse223.labyrinth.domain.model.InvalidMazeException if a maze file is
+     *         broken, so a bad file stops the server at start-up instead of during a game
+     */
+    @Bean
+    public GameRepository gameRepository(@Value(&quot;${labyrinth.mazes-dir:mazes}&quot;) String mazeFolder) {
+<span class="fc" id="L50">        GameRegistry registry = GameRegistry.getInstance();</span>
+<span class="fc" id="L51">        Path folder = Path.of(mazeFolder);</span>
+<span class="fc" id="L52">        List&lt;MazeSource&gt; sources = MazeDirectory.sourcesIn(folder);</span>
+<span class="fc bfc" id="L53" title="All 2 branches covered.">        if (sources.isEmpty()) {</span>
+<span class="fc" id="L54">            LOG.warn(&quot;No maze files found in {}; only the built-in mazes are available. &quot;</span>
+<span class="fc" id="L55">                    + &quot;Start the server from the server/ folder.&quot;, folder.toAbsolutePath());</span>
+        }
+<span class="fc" id="L57">        registry.loadMazes(sources);</span>
+<span class="fc" id="L58">        return registry;</span>
+    }
+
+    /**
+     * The factory that creates enemies and gems.
+     *
+     * @return a new {@link StandardInhabitantFactory}
+     */
+    @Bean
+    public InhabitantFactory inhabitantFactory() {
+<span class="fc" id="L68">        return new StandardInhabitantFactory();</span>
+    }
+
+    /**
+     * The levels and their enemy strategies (EASY, MEDIUM, HARD are registered by the
+     * no-argument constructor).
+     *
+     * @return a new registry with the built-in levels
+     */
+    @Bean
+    public StrategyRegistry strategyRegistry() {
+<span class="fc" id="L79">        return new StrategyRegistry();</span>
+    }
+
+    /**
+     * The single entry point the controllers use.
+     *
+     * @param repository where games and mazes are kept
+     * @param strategies the levels
+     * @param factory    creates enemies and gems
+     * @return the facade
+     */
+    @Bean
+    public GameFacade gameFacade(GameRepository repository,
+                                 StrategyRegistry strategies,
+                                 InhabitantFactory factory) {
+<span class="fc" id="L94">        return new GameFacade(repository, strategies, factory);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

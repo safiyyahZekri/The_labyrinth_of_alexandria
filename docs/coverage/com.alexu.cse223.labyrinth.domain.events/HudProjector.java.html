@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>HudProjector.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">labyrinth-server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.domain.events</a> &gt; <span class="el_source">HudProjector.java</span></div><h1>HudProjector.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.domain.events;
+
+import com.alexu.cse223.labyrinth.domain.model.Position;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * Observer that keeps the numbers the HUD displays (lives, position, turn, gems, level) and the
+ * compass bearing to the nearest exit, purely by listening to {@link GameEvent}s.
+ *
+ * &lt;p&gt;This is the &quot;HUD projector&quot; of the Observer pattern: the game engine publishes events and
+ * never knows this class exists, and the HUD is &lt;em&gt;never&lt;/em&gt; read from the domain by polling.
+ * The projector starts from the hero's initial state and mirrors every later change from the
+ * events it receives:
+ * &lt;ul&gt;
+ *   &lt;li&gt;{@link HeroMoved}: new position&lt;/li&gt;
+ *   &lt;li&gt;{@link Teleported}: new position&lt;/li&gt;
+ *   &lt;li&gt;{@link LifeLost}: remaining lives&lt;/li&gt;
+ *   &lt;li&gt;{@link GemCollected}: one more gem and the updated lives&lt;/li&gt;
+ *   &lt;li&gt;{@link GameEnded}: no HUD value changes&lt;/li&gt;
+ * &lt;/ul&gt;
+ * Every event also updates the turn number. The projector holds no game rules; it trusts the
+ * engine's events.
+ *
+ * &lt;p&gt;Instances are not thread-safe.
+ */
+public class HudProjector implements GameEventListener {
+
+    private int lives;
+    private Position position;
+    private int turn;
+    private int gemsCollected;
+    private final String level;
+    private final List&lt;Position&gt; exits;
+
+    /**
+     * Creates a projector showing the state of a game that has just started: turn 0 and no gems.
+     *
+     * @param lives    the hero's starting lives; must not be negative
+     * @param position the hero's starting position, normally the maze entrance; not {@code null}
+     * @param level    the level name to display, such as {@code &quot;EASY&quot;}; not {@code null}
+     * @param exits    the exit positions of the maze, used for the compass; not {@code null} and
+     *                 not empty. The list is copied
+     * @throws NullPointerException     if {@code position}, {@code level} or {@code exits} is
+     *                                  {@code null}
+     * @throws IllegalArgumentException if {@code lives} is negative or {@code exits} is empty
+     */
+<span class="fc" id="L48">    public HudProjector(int lives, Position position, String level, List&lt;Position&gt; exits) {</span>
+<span class="pc bpc" id="L49" title="1 of 2 branches missed.">        if (lives &lt; 0) {</span>
+<span class="nc" id="L50">            throw new IllegalArgumentException(&quot;lives must not be negative, but was &quot; + lives);</span>
+        }
+<span class="fc" id="L52">        this.lives = lives;</span>
+<span class="fc" id="L53">        this.position = Objects.requireNonNull(position, &quot;position&quot;);</span>
+<span class="fc" id="L54">        this.level = Objects.requireNonNull(level, &quot;level&quot;);</span>
+<span class="fc" id="L55">        this.exits = List.copyOf(Objects.requireNonNull(exits, &quot;exits&quot;));</span>
+<span class="pc bpc" id="L56" title="1 of 2 branches missed.">        if (this.exits.isEmpty()) {</span>
+<span class="nc" id="L57">            throw new IllegalArgumentException(&quot;a maze has at least one exit, but exits is empty&quot;);</span>
+        }
+<span class="fc" id="L59">    }</span>
+
+    /**
+     * Applies one event to the HUD state. The turn number is always taken from the event; the
+     * other values change only for the event types listed in the class description, and any
+     * other event is ignored apart from its turn number.
+     *
+     * @param e the event that just happened; must not be {@code null}
+     * @throws NullPointerException if {@code e} is {@code null}
+     */
+    @Override
+    public void onEvent(GameEvent e) {
+<span class="fc" id="L71">        Objects.requireNonNull(e, &quot;e&quot;);</span>
+<span class="fc" id="L72">        turn = e.getTurnNumber();</span>
+<span class="fc bfc" id="L73" title="All 5 branches covered.">        switch (e) {</span>
+<span class="fc" id="L74">            case HeroMoved moved -&gt; position = moved.getTo();</span>
+<span class="fc" id="L75">            case Teleported teleported -&gt; position = teleported.getTo();</span>
+<span class="fc" id="L76">            case LifeLost lost -&gt; lives = lost.getLivesLeft();</span>
+<span class="fc" id="L77">            case GemCollected collected -&gt; {</span>
+<span class="fc" id="L78">                gemsCollected++;</span>
+<span class="fc" id="L79">                lives = collected.getLives();</span>
+<span class="fc" id="L80">            }</span>
+            default -&gt; { /* GameEnded and unknown events change only the turn number */ }
+        }
+<span class="fc" id="L83">    }</span>
+
+    /**
+     * Computes the compass bearing from the hero to the nearest exit, as a straight line that
+     * ignores walls. &quot;Nearest&quot; is the smallest straight-line distance; on a tie the exit listed
+     * first wins.
+     *
+     * &lt;p&gt;The bearing is in degrees clockwise from north, where north is up the screen (towards
+     * smaller {@code y}): 0 = north, 90 = east, 180 = south, 270 = west. The HUD can rotate its
+     * arrow by this angle. If the hero already stands on the exit the result is 0.
+     *
+     * @return the bearing in degrees, in the range [0, 360)
+     */
+    public double bearingToNearestExit() {
+<span class="fc" id="L97">        Position target = nearestExit();</span>
+<span class="fc" id="L98">        int dx = target.x() - position.x();</span>
+<span class="fc" id="L99">        int dy = target.y() - position.y();</span>
+<span class="fc" id="L100">        double degrees = Math.toDegrees(Math.atan2(dx, -dy));</span>
+<span class="fc bfc" id="L101" title="All 2 branches covered.">        return degrees &lt; 0 ? degrees + 360.0 : degrees;</span>
+    }
+
+    private Position nearestExit() {
+<span class="fc" id="L105">        Position nearest = exits.get(0);</span>
+<span class="fc" id="L106">        long nearestDistance = squaredDistanceToHero(nearest);</span>
+<span class="fc bfc" id="L107" title="All 2 branches covered.">        for (Position exit : exits) {</span>
+<span class="fc" id="L108">            long distance = squaredDistanceToHero(exit);</span>
+<span class="pc bpc" id="L109" title="1 of 2 branches missed.">            if (distance &lt; nearestDistance) {</span>
+<span class="nc" id="L110">                nearest = exit;</span>
+<span class="nc" id="L111">                nearestDistance = distance;</span>
+            }
+<span class="fc" id="L113">        }</span>
+<span class="fc" id="L114">        return nearest;</span>
+    }
+
+    /** Squared distance is enough for comparing and avoids a square root. */
+    private long squaredDistanceToHero(Position p) {
+<span class="fc" id="L119">        long dx = p.x() - position.x();</span>
+<span class="fc" id="L120">        long dy = p.y() - position.y();</span>
+<span class="fc" id="L121">        return dx * dx + dy * dy;</span>
+    }
+
+    /**
+     * Returns the lives the HUD currently shows.
+     *
+     * @return the hero's lives as last reported by an event, {@code &gt;= 0}
+     */
+    public int getLives() {
+<span class="fc" id="L130">        return lives;</span>
+    }
+
+    /**
+     * Returns the hero position the HUD currently shows.
+     *
+     * @return the position as last reported by an event; never {@code null}
+     */
+    public Position getPosition() {
+<span class="fc" id="L139">        return position;</span>
+    }
+
+    /**
+     * Returns the number of the latest turn the HUD has been told about.
+     *
+     * @return the turn of the most recent event, or 0 if no event has arrived yet
+     */
+    public int getTurn() {
+<span class="fc" id="L148">        return turn;</span>
+    }
+
+    /**
+     * Returns how many gems the hero has collected so far.
+     *
+     * @return the count of {@link GemCollected} events received, {@code &gt;= 0}
+     */
+    public int getGemsCollected() {
+<span class="fc" id="L157">        return gemsCollected;</span>
+    }
+
+    /**
+     * Returns the level name shown on the HUD.
+     *
+     * @return the level given at creation; never {@code null}
+     */
+    public String getLevel() {
+<span class="fc" id="L166">        return level;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

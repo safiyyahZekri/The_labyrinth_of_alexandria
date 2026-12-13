@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EnemyStepRule.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">labyrinth-server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.domain.engine</a> &gt; <span class="el_source">EnemyStepRule.java</span></div><h1>EnemyStepRule.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.domain.engine;
+
+import com.alexu.cse223.labyrinth.domain.model.Maze;
+import com.alexu.cse223.labyrinth.domain.model.Position;
+import java.util.Objects;
+import java.util.Set;
+
+/**
+ * The rule that decides where an enemy ends up after its strategy proposed a step. The engine
+ * uses it every turn, and {@code WinnableStartCheck} uses it to play turns in advance, so both
+ * always agree on how enemies move.
+ */
+public final class EnemyStepRule {
+
+    private EnemyStepRule() {
+    }
+
+    /**
+     * Returns the cell the enemy moves to. The proposed step is taken only if it is at most one
+     * cell away, the enemy may enter it ({@link Maze#isEnterableByEnemy(Position, Position)}) and
+     * no other enemy stands there; otherwise the enemy stays where it is. The strategies already
+     * follow this rule, so the check only guards against a strategy that proposes something
+     * illegal.
+     *
+     * @param current          where the enemy stands; must not be {@code null}
+     * @param proposed         the strategy's proposal; {@code null} means &quot;stay&quot;
+     * @param hero             where the hero stands now; must not be {@code null}
+     * @param maze             the maze; must not be {@code null}
+     * @param occupiedByOthers the cells of the other enemies (already moved ones at their new
+     *                         cells); must not be {@code null}
+     * @return the enemy's cell after the step, either {@code proposed} or {@code current}
+     * @throws NullPointerException if a required argument is {@code null}
+     */
+    public static Position resolve(Position current, Position proposed, Position hero, Maze maze,
+                                   Set&lt;Position&gt; occupiedByOthers) {
+<span class="fc" id="L36">        Objects.requireNonNull(current, &quot;current&quot;);</span>
+<span class="fc" id="L37">        Objects.requireNonNull(hero, &quot;hero&quot;);</span>
+<span class="fc" id="L38">        Objects.requireNonNull(maze, &quot;maze&quot;);</span>
+<span class="fc" id="L39">        Objects.requireNonNull(occupiedByOthers, &quot;occupiedByOthers&quot;);</span>
+<span class="fc bfc" id="L40" title="All 2 branches covered.">        if (proposed != null</span>
+<span class="fc bfc" id="L41" title="All 2 branches covered.">                &amp;&amp; current.manhattanDistance(proposed) &lt;= 1</span>
+<span class="fc bfc" id="L42" title="All 2 branches covered.">                &amp;&amp; maze.isEnterableByEnemy(proposed, hero)</span>
+<span class="fc bfc" id="L43" title="All 2 branches covered.">                &amp;&amp; !occupiedByOthers.contains(proposed)) {</span>
+<span class="fc" id="L44">            return proposed;</span>
+        }
+<span class="fc" id="L46">        return current;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

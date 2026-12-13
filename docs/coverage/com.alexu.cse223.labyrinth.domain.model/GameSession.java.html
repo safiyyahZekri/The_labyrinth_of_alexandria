@@ -1,0 +1,267 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GameSession.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">labyrinth-server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.domain.model</a> &gt; <span class="el_source">GameSession.java</span></div><h1>GameSession.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.domain.model;
+
+import com.alexu.cse223.labyrinth.domain.strategy.EnemyMovementStrategy;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Holds the runtime state of a single labyrinth match.
+ */
+public class GameSession {
+    private final String id;
+    private final Maze maze;
+    private final Hero hero;
+    private final List&lt;Enemy&gt; enemies;
+    private final List&lt;Gem&gt; gems;
+    private final String levelName;
+    private final EnemyMovementStrategy strategy;
+    private int turnNumber;
+    private GameStatus status;
+    private long elapsedMillis;
+    /** Source of time; {@code null} means the clock is &quot;manual&quot; and only {@link #addElapsedMillis} moves it. */
+    private final Clock clock;
+    /** Start of the current running stretch; {@code null} while the clock is stopped (paused, finished or manual). */
+    private Instant runningSince;
+
+    /**
+     * Creates a new active game session with turn count at zero and elapsed time at zero.
+     *
+     * @param id        unique session identifier
+     * @param maze      labyrinth layout for the match
+     * @param hero      player hero instance
+     * @param enemies   initial enemies in the session
+     * @param gems      initial gems in the session
+     * @param levelName configured level name
+     * @param strategy  movement strategy used for enemies
+     */
+    public GameSession(String id, Maze maze, Hero hero, List&lt;Enemy&gt; enemies, List&lt;Gem&gt; gems,
+                       String levelName, EnemyMovementStrategy strategy) {
+<span class="fc" id="L42">        this(id, maze, hero, enemies, gems, levelName, strategy, null);</span>
+<span class="fc" id="L43">    }</span>
+
+    /**
+     * Creates a session whose elapsed time follows a {@link Clock}. The clock starts running
+     * immediately, stops while the game is paused or finished, and restarts on resume.
+     * Passing a clock into the session (instead of reading the system time inside it) keeps the
+     * domain testable: a test supplies a clock it can move by hand.
+     *
+     * @param id        unique session identifier
+     * @param maze      labyrinth layout for the match
+     * @param hero      player hero instance
+     * @param enemies   initial enemies in the session; the list is copied
+     * @param gems      initial gems in the session; the list is copied
+     * @param levelName configured level name
+     * @param strategy  movement strategy used for enemies
+     * @param clock     the time source, or {@code null} for a &quot;manual&quot; clock that only moves
+     *                  through {@link #addElapsedMillis(long)}
+     */
+    public GameSession(String id, Maze maze, Hero hero, List&lt;Enemy&gt; enemies, List&lt;Gem&gt; gems,
+<span class="fc" id="L62">                       String levelName, EnemyMovementStrategy strategy, Clock clock) {</span>
+<span class="fc" id="L63">        this.id = id;</span>
+<span class="fc" id="L64">        this.maze = maze;</span>
+<span class="fc" id="L65">        this.hero = hero;</span>
+<span class="fc" id="L66">        this.enemies = new ArrayList&lt;&gt;(enemies);</span>
+<span class="fc" id="L67">        this.gems = new ArrayList&lt;&gt;(gems);</span>
+<span class="fc" id="L68">        this.levelName = levelName;</span>
+<span class="fc" id="L69">        this.strategy = strategy;</span>
+<span class="fc" id="L70">        this.turnNumber = 0;</span>
+<span class="fc" id="L71">        this.status = GameStatus.IN_PROGRESS;</span>
+<span class="fc" id="L72">        this.elapsedMillis = 0L;</span>
+<span class="fc" id="L73">        this.clock = clock;</span>
+<span class="fc bfc" id="L74" title="All 2 branches covered.">        this.runningSince = clock == null ? null : clock.instant();</span>
+<span class="fc" id="L75">    }</span>
+
+    /**
+     * The id the API uses for this game; it stays the same across restarts.
+     *
+     * @return session identifier
+     */
+    public String getId() {
+<span class="fc" id="L83">        return id;</span>
+    }
+
+    /**
+     * The maze this game is played on. Mazes never change, so it may be shared with other games.
+     *
+     * @return session maze
+     */
+    public Maze getMaze() {
+<span class="fc" id="L92">        return maze;</span>
+    }
+
+    /**
+     * The hero of this game: the same object for the whole session, so changes to it are live.
+     *
+     * @return session hero
+     */
+    public Hero getHero() {
+<span class="fc" id="L101">        return hero;</span>
+    }
+
+    /**
+     * The enemies, in the order they were created (the order in which they move each turn).
+     * The list is a read-only copy; the enemies in it are the live objects.
+     *
+     * @return list of enemies in the session
+     */
+    public List&lt;Enemy&gt; getEnemies() {
+<span class="fc" id="L111">        return List.copyOf(enemies);</span>
+    }
+
+    /**
+     * The gems lying on the board now; picked-up gems are gone from it. A read-only copy.
+     *
+     * @return list of active gems in the session
+     */
+    public List&lt;Gem&gt; getGems() {
+<span class="fc" id="L120">        return List.copyOf(gems);</span>
+    }
+
+    /**
+     * The level the game was started with, such as {@code &quot;EASY&quot;}; it chose the strategy.
+     *
+     * @return level name
+     */
+    public String getLevelName() {
+<span class="fc" id="L129">        return levelName;</span>
+    }
+
+    /**
+     * How the enemies choose their next cell; fixed when the game is created from its level.
+     *
+     * @return enemy movement strategy
+     */
+    public EnemyMovementStrategy getStrategy() {
+<span class="fc" id="L138">        return strategy;</span>
+    }
+
+    /**
+     * How many turns have been played: 0 at the start, one more after every accepted move.
+     * Rejected moves do not count.
+     *
+     * @return current completed turn count
+     */
+    public int getTurnNumber() {
+<span class="fc" id="L148">        return turnNumber;</span>
+    }
+
+    /**
+     * Whether the game is in progress, paused, won or lost.
+     *
+     * @return current game status
+     */
+    public GameStatus getStatus() {
+<span class="fc" id="L157">        return status;</span>
+    }
+
+    /**
+     * Time spent actually playing, in milliseconds: the time already accumulated plus the
+     * stretch that is running right now (if any). Paused time and time after the game has
+     * ended are not counted, so the value stops growing on pause, win and loss and resumes
+     * growing on resume. Reading it never changes the session.
+     *
+     * @return the active elapsed time in milliseconds, never negative
+     */
+    public long getElapsedMillis() {
+<span class="fc" id="L169">        return elapsedMillis + runningStretchMillis();</span>
+    }
+
+    /** Length of the running stretch; 0 when the clock is stopped. A clock that jumps backwards counts as 0. */
+    private long runningStretchMillis() {
+<span class="fc bfc" id="L174" title="All 2 branches covered.">        if (runningSince == null) {</span>
+<span class="fc" id="L175">            return 0L;</span>
+        }
+<span class="fc" id="L177">        return Math.max(0L, Duration.between(runningSince, clock.instant()).toMillis());</span>
+    }
+
+    /** Folds the running stretch into the accumulated time and stops the clock. Safe to call twice. */
+    private void stopClock() {
+<span class="fc" id="L182">        elapsedMillis += runningStretchMillis();</span>
+<span class="fc" id="L183">        runningSince = null;</span>
+<span class="fc" id="L184">    }</span>
+
+    /**
+     * Advances and returns the next turn number.
+     *
+     * @return incremented turn number
+     */
+    public int nextTurn() {
+<span class="fc" id="L192">        turnNumber++;</span>
+<span class="fc" id="L193">        return turnNumber;</span>
+    }
+
+    /** Marks the session as won and freezes the elapsed time at this moment. */
+    public void markWon() {
+<span class="fc" id="L198">        stopClock();</span>
+<span class="fc" id="L199">        status = GameStatus.WON;</span>
+<span class="fc" id="L200">    }</span>
+
+    /** Marks the session as lost and freezes the elapsed time at this moment. */
+    public void markLost() {
+<span class="fc" id="L204">        stopClock();</span>
+<span class="fc" id="L205">        status = GameStatus.LOST;</span>
+<span class="fc" id="L206">    }</span>
+
+    /**
+     * Adds a gem to the session.
+     *
+     * @param gem gem to add
+     */
+    public void addGem(Gem gem) {
+<span class="pc bpc" id="L214" title="1 of 2 branches missed.">        if (gem != null) {</span>
+<span class="fc" id="L215">            gems.add(gem);</span>
+        }
+<span class="fc" id="L217">    }</span>
+
+    /**
+     * Removes a gem from the session.
+     *
+     * @param gem gem to remove
+     */
+    public void removeGem(Gem gem) {
+<span class="fc" id="L225">        gems.remove(gem);</span>
+<span class="fc" id="L226">    }</span>
+
+    /**
+     * Adds positive elapsed time by hand while the match is in progress. A session built with a
+     * {@link Clock} measures time itself and does not need this; it exists for sessions with a
+     * manual clock (no {@code Clock} given) and for tests.
+     *
+     * @param deltaMillis elapsed time to add in milliseconds; zero, negative values and calls
+     *                    while paused or finished are ignored
+     */
+    public void addElapsedMillis(long deltaMillis) {
+<span class="fc bfc" id="L237" title="All 4 branches covered.">        if (deltaMillis &gt; 0 &amp;&amp; status == GameStatus.IN_PROGRESS) {</span>
+<span class="fc" id="L238">            this.elapsedMillis += deltaMillis;</span>
+        }
+<span class="fc" id="L240">    }</span>
+
+    /**
+     * Tells whether the game is over. A paused game is not over: it can be resumed.
+     *
+     * @return {@code true} if the game is won or lost
+     */
+    public boolean isFinished() {
+<span class="fc bfc" id="L248" title="All 4 branches covered.">        return status == GameStatus.WON || status == GameStatus.LOST;</span>
+    }
+
+    /** Pauses the match if it is currently in progress and stops the elapsed-time clock. */
+    public void pause() {
+<span class="fc bfc" id="L253" title="All 2 branches covered.">        if (status == GameStatus.IN_PROGRESS) {</span>
+<span class="fc" id="L254">            stopClock();</span>
+<span class="fc" id="L255">            status = GameStatus.PAUSED;</span>
+        }
+<span class="fc" id="L257">    }</span>
+
+    /** Resumes the match if it is currently paused and restarts the elapsed-time clock. */
+    public void resume() {
+<span class="fc bfc" id="L261" title="All 2 branches covered.">        if (status == GameStatus.PAUSED) {</span>
+<span class="fc" id="L262">            status = GameStatus.IN_PROGRESS;</span>
+<span class="fc bfc" id="L263" title="All 2 branches covered.">            runningSince = clock == null ? null : clock.instant();</span>
+        }
+<span class="fc" id="L265">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

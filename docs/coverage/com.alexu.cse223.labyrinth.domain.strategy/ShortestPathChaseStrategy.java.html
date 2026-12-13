@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ShortestPathChaseStrategy.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">labyrinth-server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.domain.strategy</a> &gt; <span class="el_source">ShortestPathChaseStrategy.java</span></div><h1>ShortestPathChaseStrategy.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.domain.strategy;
+
+import com.alexu.cse223.labyrinth.domain.engine.RandomSource;
+import com.alexu.cse223.labyrinth.domain.model.Enemy;
+import com.alexu.cse223.labyrinth.domain.model.Maze;
+import com.alexu.cse223.labyrinth.domain.model.Position;
+import java.util.ArrayDeque;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Queue;
+
+/**
+ * Enemy strategy for the hardest level: the enemy always takes a step along a shortest path to
+ * the hero.
+ *
+ * &lt;p&gt;The path is found with breadth-first search (BFS) from the enemy. BFS visits cells in order
+ * of distance, so the first time it reaches the hero it has found a shortest path; following the
+ * recorded steps backwards gives the first step of that path.
+ *
+ * &lt;p&gt;The enemy only walks through cells it is allowed to enter, as defined in one place by
+ * {@link Maze#isEnterableByEnemy(Position, Position)}: never walls, wells, loopholes or the
+ * entrance. Neighbours are tried in
+ * the fixed order of {@link Maze#enemyNeighbours(Position, Position)}, so when several shortest
+ * paths exist, the same one is chosen every time. A hero standing on the entrance or on a
+ * loophole is out of reach, so the enemy wanders until the hero leaves it.
+ *
+ * &lt;p&gt;If no such path exists (for example the hero teleported into a part of the maze that only
+ * a loophole leads to), the enemy cannot hunt, so it wanders instead: it steps to a uniformly
+ * chosen neighbour it may enter, like the random walk of the easier levels. The specification
+ * leaves this case open; this is the team's decision and is stated in the README.
+ */
+public class ShortestPathChaseStrategy implements EnemyMovementStrategy {
+
+    /**
+     * Creates the strategy. It holds no state (each call searches the maze afresh), so one
+     * instance can move every enemy of every game.
+     */
+<span class="fc" id="L40">    public ShortestPathChaseStrategy() {</span>
+        // nothing to set up
+<span class="fc" id="L42">    }</span>
+
+    /**
+     * Proposes the first step of a shortest path from the enemy to the hero.
+     *
+     * &lt;p&gt;While the hero is reachable, the move is fully deterministic and {@code random} is not
+     * used. Only when the hero cannot be reached does the enemy wander: it then consumes exactly
+     * one value from {@code random} ({@code nextInt(k)}, where {@code k} is the number of
+     * neighbours it may enter), or none if it is boxed in. With a seeded {@code random} the game
+     * therefore still replays identically.
+     *
+     * @param e      the enemy that is about to move; must not be {@code null}. It is not moved
+     * @param hero   the hero's position; must not be {@code null}
+     * @param maze   the maze the enemy moves in; must not be {@code null}
+     * @param random the source of randomness for wandering; must not be {@code null}
+     * @return the next cell on a shortest path to the hero (the hero's own position when the
+     *         enemy is next to it); the enemy's current position if it already stands on the
+     *         hero; or, if the hero cannot be reached, a random neighbour the enemy may enter
+     *         (its current position if there is none)
+     * @throws NullPointerException if {@code e}, {@code hero}, {@code maze} or {@code random}
+     *                              is {@code null}
+     */
+    @Override
+    public Position nextMove(Enemy e, Position hero, Maze maze, RandomSource random) {
+<span class="fc" id="L66">        Objects.requireNonNull(e, &quot;e&quot;);</span>
+<span class="fc" id="L67">        Objects.requireNonNull(hero, &quot;hero&quot;);</span>
+<span class="fc" id="L68">        Objects.requireNonNull(maze, &quot;maze&quot;);</span>
+<span class="fc" id="L69">        Objects.requireNonNull(random, &quot;random&quot;);</span>
+
+<span class="fc" id="L71">        Position start = e.getPosition();</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">        if (start.equals(hero)) {</span>
+<span class="fc" id="L73">            return start;</span>
+        }
+
+        // cameFrom.get(p) is the cell BFS came from when it first reached p.
+<span class="fc" id="L77">        Map&lt;Position, Position&gt; cameFrom = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L78">        Queue&lt;Position&gt; queue = new ArrayDeque&lt;&gt;();</span>
+<span class="fc" id="L79">        cameFrom.put(start, start);</span>
+<span class="fc" id="L80">        queue.add(start);</span>
+
+<span class="fc bfc" id="L82" title="All 2 branches covered.">        while (!queue.isEmpty()) {</span>
+<span class="fc" id="L83">            Position current = queue.remove();</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">            for (Position next : maze.enemyNeighbours(current, hero)) {</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">                if (cameFrom.containsKey(next)) {</span>
+<span class="fc" id="L86">                    continue;</span>
+                }
+<span class="fc" id="L88">                cameFrom.put(next, current);</span>
+<span class="fc bfc" id="L89" title="All 2 branches covered.">                if (next.equals(hero)) {</span>
+<span class="fc" id="L90">                    return firstStep(start, hero, cameFrom);</span>
+                }
+<span class="fc" id="L92">                queue.add(next);</span>
+<span class="fc" id="L93">            }</span>
+<span class="fc" id="L94">        }</span>
+<span class="fc" id="L95">        return wander(start, hero, maze, random);</span>
+    }
+
+    /** A uniformly chosen neighbour the enemy may enter, or {@code start} if it is boxed in. */
+    private static Position wander(Position start, Position hero, Maze maze, RandomSource random) {
+<span class="fc" id="L100">        List&lt;Position&gt; options = maze.enemyNeighbours(start, hero);</span>
+<span class="fc bfc" id="L101" title="All 2 branches covered.">        if (options.isEmpty()) {</span>
+<span class="fc" id="L102">            return start;</span>
+        }
+<span class="fc" id="L104">        return options.get(random.nextInt(options.size()));</span>
+    }
+
+    /** Walks back from the hero along {@code cameFrom} to the cell right after {@code start}. */
+    private static Position firstStep(Position start, Position hero, Map&lt;Position, Position&gt; cameFrom) {
+<span class="fc" id="L109">        Position step = hero;</span>
+<span class="fc bfc" id="L110" title="All 2 branches covered.">        while (!cameFrom.get(step).equals(start)) {</span>
+<span class="fc" id="L111">            step = cameFrom.get(step);</span>
+        }
+<span class="fc" id="L113">        return step;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

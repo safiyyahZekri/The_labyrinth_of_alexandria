@@ -1,0 +1,332 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GameFacade.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">labyrinth-server</a> &gt; <a href="index.source.html" class="el_package">com.alexu.cse223.labyrinth.facade</a> &gt; <span class="el_source">GameFacade.java</span></div><h1>GameFacade.java</h1><pre class="source lang-java linenums">package com.alexu.cse223.labyrinth.facade;
+
+import com.alexu.cse223.labyrinth.facade.dto.MazeLayoutDto;
+import com.alexu.cse223.labyrinth.domain.creation.GameSessionBuilder;
+import com.alexu.cse223.labyrinth.domain.creation.InhabitantFactory;
+import com.alexu.cse223.labyrinth.domain.creation.MazeNotFoundException;
+import com.alexu.cse223.labyrinth.domain.creation.WinnableStartCheck;
+import com.alexu.cse223.labyrinth.domain.engine.GameEngine;
+import com.alexu.cse223.labyrinth.domain.engine.SeededRandomSource;
+import com.alexu.cse223.labyrinth.domain.events.EventLog;
+import com.alexu.cse223.labyrinth.domain.events.EventPublisher;
+import com.alexu.cse223.labyrinth.domain.events.GameEvent;
+import com.alexu.cse223.labyrinth.domain.events.HudProjector;
+import com.alexu.cse223.labyrinth.domain.exceptions.GameFinishedException;
+import com.alexu.cse223.labyrinth.domain.exceptions.GameNotFoundException;
+import com.alexu.cse223.labyrinth.domain.exceptions.IllegalMoveException;
+import com.alexu.cse223.labyrinth.domain.model.Direction;
+import com.alexu.cse223.labyrinth.domain.model.Enemy;
+import com.alexu.cse223.labyrinth.domain.model.GameSession;
+import com.alexu.cse223.labyrinth.domain.model.Gem;
+import com.alexu.cse223.labyrinth.domain.model.Maze;
+import com.alexu.cse223.labyrinth.domain.strategy.EnemyMovementStrategy;
+import com.alexu.cse223.labyrinth.domain.strategy.StrategyRegistry;
+import com.alexu.cse223.labyrinth.facade.dto.GameStateDto;
+import com.alexu.cse223.labyrinth.facade.dto.HudDto;
+import com.alexu.cse223.labyrinth.facade.dto.MazeSummaryDto;
+import com.alexu.cse223.labyrinth.repository.GameRepository;
+import com.alexu.cse223.labyrinth.repository.LiveGame;
+import java.time.Clock;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * The single entry point into the domain (Facade pattern). The REST controllers talk only to
+ * this class; it hides the maze catalogue, the session builder, the engine, the strategies, the
+ * event publisher and the HUD projector behind a handful of use-case methods.
+ *
+ * &lt;p&gt;Every method that takes a game id throws {@link GameNotFoundException} when no such game
+ * exists. Rule violations raised by the engine ({@link IllegalMoveException},
+ * {@link GameFinishedException}) are not caught here; they reach the API layer unchanged, where
+ * they are mapped to HTTP status codes.
+ *
+ * &lt;p&gt;Calls that change a game are synchronized on that game, because a game engine handles one
+ * turn at a time. The facade keeps no state of its own: the player name and seed of a game live
+ * in its {@link LiveGame}, so a restart can replay the game identically.
+ *
+ * &lt;p&gt;Missing or blank request values are rejected with {@link IllegalArgumentException} before
+ * any lookup happens.
+ */
+public class GameFacade {
+
+    /** Makes the engine's random stream differ from the builder's while both stay seed-determined. */
+    private static final long ENGINE_SEED_SALT = 0x9E3779B97F4A7C15L;
+
+    private final GameRepository repository;
+    private final StrategyRegistry strategies;
+    private final InhabitantFactory factory;
+    private final Clock clock;
+
+    /**
+     * Creates a facade over its collaborators, which are injected so tests can mock them.
+     *
+     * @param repository where live games and the maze catalogue are kept
+     * @param strategies maps a level name to its enemy movement strategy
+     * @param factory    creates the enemies and gems placed in new games
+     */
+    public GameFacade(GameRepository repository, StrategyRegistry strategies, InhabitantFactory factory) {
+<span class="fc" id="L68">        this(repository, strategies, factory, Clock.systemUTC());</span>
+<span class="fc" id="L69">    }</span>
+
+    /**
+     * Same as the three-argument constructor, but with the clock that measures each game's
+     * elapsed time. Production uses the system clock; tests pass a clock they can move by hand,
+     * so no test ever has to sleep.
+     *
+     * @param repository where live games and the maze catalogue are kept
+     * @param strategies maps a level name to its enemy movement strategy
+     * @param factory    creates the enemies and gems placed in new games
+     * @param clock      the time source for the elapsed-time clock of every game; not null
+     * @throws NullPointerException if {@code clock} is {@code null}
+     */
+    public GameFacade(GameRepository repository, StrategyRegistry strategies, InhabitantFactory factory,
+<span class="fc" id="L83">                      Clock clock) {</span>
+<span class="fc" id="L84">        this.repository = repository;</span>
+<span class="fc" id="L85">        this.strategies = strategies;</span>
+<span class="fc" id="L86">        this.factory = factory;</span>
+<span class="fc" id="L87">        this.clock = Objects.requireNonNull(clock, &quot;clock&quot;);</span>
+<span class="fc" id="L88">    }</span>
+
+    /**
+     * Lists the mazes a game can be started on.
+     *
+     * @return one summary (id, width, height) per maze in the catalogue; empty if there are none
+     */
+    public List&lt;MazeSummaryDto&gt; listMazes() {
+<span class="fc" id="L96">        return repository.allMazes().stream()</span>
+<span class="fc" id="L97">                .map(m -&gt; new MazeSummaryDto(m.getId(), m.getWidth(), m.getHeight()))</span>
+<span class="fc" id="L98">                .toList();</span>
+    }
+
+    /**
+     * Returns the layout of one maze so a client can draw the board. Only the terrain is
+     * included; the hero, enemies and gems are part of a game's state.
+     *
+     * @param mazeId the id of a maze from {@link #listMazes()}
+     * @return the layout of that maze
+     * @throws IllegalArgumentException if {@code mazeId} is {@code null} or blank
+     * @throws MazeNotFoundException    if {@code mazeId} is not in the catalogue
+     */
+    public MazeLayoutDto getMazeLayout(String mazeId) {
+<span class="fc" id="L111">        requireText(mazeId, &quot;mazeId&quot;);</span>
+<span class="fc" id="L112">        Maze maze = repository.findMaze(mazeId).orElseThrow(() -&gt; new MazeNotFoundException(mazeId));</span>
+<span class="fc" id="L113">        return MazeLayoutDto.from(maze);</span>
+    }
+
+    /**
+     * Starts a new game and stores it. The hero begins on the entrance at turn 0.
+     *
+     * @param playerName the player's name; not {@code null} or blank
+     * @param mazeId     the id of a maze from {@link #listMazes()}
+     * @param level      the level name, such as {@code &quot;EASY&quot;}; must be registered in the
+     *                   strategy registry
+     * @param seed       the seed that makes the game replay identically, or {@code null} to
+     *                   have one chosen
+     * @return the initial state, including the new game id
+     * @throws IllegalArgumentException if {@code playerName}, {@code mazeId} or {@code level} is
+     *                                  {@code null} or blank, or {@code level} is not a known level
+     * @throws MazeNotFoundException    if {@code mazeId} is not in the catalogue
+     */
+    public GameStateDto startGame(String playerName, String mazeId, String level, Long seed) {
+<span class="fc" id="L131">        requireText(playerName, &quot;playerName&quot;);</span>
+<span class="fc" id="L132">        requireText(mazeId, &quot;mazeId&quot;);</span>
+<span class="fc" id="L133">        requireText(level, &quot;level&quot;);</span>
+<span class="fc" id="L134">        Maze maze = repository.findMaze(mazeId).orElseThrow(() -&gt; new MazeNotFoundException(mazeId));</span>
+<span class="fc" id="L135">        EnemyMovementStrategy strategy = strategyFor(level);</span>
+
+<span class="fc bfc" id="L137" title="All 2 branches covered.">        long actualSeed = seed != null ? seed : newSeed();</span>
+<span class="fc" id="L138">        LiveGame live = assemble(null, maze, level, strategy, actualSeed, playerName);</span>
+<span class="fc" id="L139">        repository.save(live);</span>
+<span class="fc" id="L140">        return toState(live, List.of());</span>
+    }
+
+    /**
+     * Returns the current state of a game without changing it.
+     *
+     * @param gameId the id of the game
+     * @return the state; its event list is empty because no turn was played
+     * @throws GameNotFoundException if there is no such game
+     */
+    public GameStateDto getGame(String gameId) {
+<span class="fc" id="L151">        LiveGame live = requireGame(gameId);</span>
+<span class="fc" id="L152">        synchronized (live) {</span>
+<span class="fc" id="L153">            return toState(live, List.of());</span>
+        }
+    }
+
+    /**
+     * Plays one turn: the hero moves, the engine applies the rules, and the HUD is updated by
+     * the events of the turn.
+     *
+     * @param gameId the id of the game
+     * @param d      the direction to move the hero
+     * @return the state after the turn, with the events the turn produced
+     * @throws IllegalArgumentException if {@code d} is {@code null} (the request named no direction)
+     * @throws GameNotFoundException if there is no such game
+     * @throws IllegalMoveException  if the target cell is a wall or outside the maze
+     * @throws GameFinishedException if the game is already won, lost or paused
+     */
+    public GameStateDto move(String gameId, Direction d) {
+<span class="fc bfc" id="L170" title="All 2 branches covered.">        if (d == null){</span>
+<span class="fc" id="L171">            throw new IllegalArgumentException(&quot;direction must not be null&quot;);</span>
+        }
+<span class="fc" id="L173">        LiveGame live = requireGame(gameId);</span>
+<span class="fc" id="L174">        synchronized (live) {</span>
+<span class="fc" id="L175">            List&lt;GameEvent&gt; events = live.engine().playTurn(d);</span>
+<span class="fc" id="L176">            repository.save(live);</span>
+<span class="fc" id="L177">            return toState(live, events);</span>
+        }
+    }
+
+    /**
+     * Returns what the HUD shows for a game: lives, position, turn, compass bearing to the
+     * nearest exit, gems collected and level. The values come from the events the HUD projector
+     * has received, not from the domain.
+     *
+     * @param gameId the id of the game
+     * @return the HUD values
+     * @throws GameNotFoundException if there is no such game
+     */
+    public HudDto getHud(String gameId) {
+<span class="fc" id="L191">        HudProjector hud = requireGame(gameId).hud();</span>
+<span class="fc" id="L192">        return new HudDto(hud.getLives(), hud.getPosition(), hud.getTurn(),</span>
+<span class="fc" id="L193">                hud.bearingToNearestExit(), hud.getGemsCollected(), hud.getLevel());</span>
+    }
+
+    /**
+     * Restarts a game: the same id, maze, level and seed, but a brand-new session at turn 0
+     * with full lives. The old session is replaced.
+     *
+     * @param gameId the id of the game
+     * @return the fresh initial state
+     * @throws GameNotFoundException if there is no such game
+     */
+    public GameStateDto restart(String gameId) {
+<span class="fc" id="L205">        LiveGame old = requireGame(gameId);</span>
+<span class="fc" id="L206">        synchronized (old) {</span>
+<span class="fc" id="L207">            GameSession session = old.session();</span>
+
+<span class="fc bfc" id="L209" title="All 2 branches covered.">            long seed = old.seed() != null ? old.seed() : newSeed();</span>
+<span class="fc" id="L210">            EnemyMovementStrategy strategy = strategyFor(session.getLevelName());</span>
+<span class="fc" id="L211">            LiveGame fresh = assemble(session.getId(), session.getMaze(), session.getLevelName(), strategy, seed, old.playerName());</span>
+<span class="fc" id="L212">            repository.save(fresh);</span>
+<span class="fc" id="L213">            return toState(fresh, List.of());</span>
+        }
+    }
+
+    /**
+     * Pauses a game. While paused it accepts no moves. Pausing a game that is not running has
+     * no effect.
+     *
+     * @param gameId the id of the game
+     * @return the state after the call
+     * @throws GameNotFoundException if there is no such game
+     */
+    public GameStateDto pause(String gameId) {
+<span class="fc" id="L226">        LiveGame live = requireGame(gameId);</span>
+<span class="fc" id="L227">        synchronized (live) {</span>
+<span class="fc" id="L228">            live.session().pause();</span>
+<span class="fc" id="L229">            repository.save(live);</span>
+<span class="fc" id="L230">            return toState(live, List.of());</span>
+        }
+    }
+
+    /**
+     * Resumes a paused game. Resuming a game that is not paused has no effect.
+     *
+     * @param gameId the id of the game
+     * @return the state after the call
+     * @throws GameNotFoundException if there is no such game
+     */
+    public GameStateDto resume(String gameId) {
+<span class="fc" id="L242">        LiveGame live = requireGame(gameId);</span>
+<span class="fc" id="L243">        synchronized (live) {</span>
+<span class="fc" id="L244">            live.session().resume();</span>
+<span class="fc" id="L245">            repository.save(live);</span>
+<span class="fc" id="L246">            return toState(live, List.of());</span>
+        }
+    }
+
+    /**
+     * Deletes a game for good: it is removed from the repository, so every later request for
+     * this id answers that there is no such game.
+     *
+     * @param gameId the id of the game
+     * @throws GameNotFoundException if there is no such game
+     */
+    public void deleteGame(String gameId) {
+<span class="fc" id="L258">        requireGame(gameId);</span>
+<span class="fc" id="L259">        repository.delete(gameId);</span>
+<span class="fc" id="L260">    }</span>
+
+    private LiveGame requireGame(String gameId) {
+<span class="fc" id="L263">        return repository.findById(gameId)</span>
+<span class="fc" id="L264">                .orElseThrow(() -&gt; new GameNotFoundException(&quot;No game with id '&quot; + gameId + &quot;'&quot;));</span>
+    }
+
+    private EnemyMovementStrategy strategyFor(String level) {
+<span class="fc" id="L268">        EnemyMovementStrategy strategy = strategies.get(level);</span>
+<span class="fc bfc" id="L269" title="All 2 branches covered.">        if (strategy == null) {</span>
+<span class="fc" id="L270">            throw new IllegalArgumentException(</span>
+<span class="fc" id="L271">                    &quot;Unknown level '&quot; + level + &quot;'; available levels: &quot; + strategies.levels());</span>
+        }
+<span class="fc" id="L273">        return strategy;</span>
+    }
+
+    /** Builds a session and wires its engine, event publisher, HUD projector and event log. */
+    private LiveGame assemble(String id, Maze maze, String level, EnemyMovementStrategy strategy, long seed , String playerName) {
+<span class="fc" id="L278">        GameSessionBuilder builder = new GameSessionBuilder(factory)</span>
+<span class="fc" id="L279">                .maze(maze)</span>
+<span class="fc" id="L280">                .level(level, strategy)</span>
+<span class="fc" id="L281">                .seed(seed)</span>
+<span class="fc" id="L282">                .clock(clock);</span>
+<span class="fc bfc" id="L283" title="All 2 branches covered.">        if (id != null) {</span>
+<span class="fc" id="L284">            builder.id(id);</span>
+        }
+<span class="pc bpc" id="L286" title="1 of 2 branches missed.">        if (StrategyRegistry.HARD.equals(level)) {</span>
+            // HARD enemies chase as fast as the hero moves, so only start where a perfect player can win
+<span class="nc" id="L288">            builder.startCheck(new WinnableStartCheck(strategy));</span>
+        }
+<span class="fc" id="L290">        GameSession session = builder.build();</span>
+
+<span class="fc" id="L292">        HudProjector hud = new HudProjector(session.getHero().getLives(),</span>
+<span class="fc" id="L293">                session.getHero().getPosition(), level, maze.getExits());</span>
+<span class="fc" id="L294">        EventLog log = new EventLog();</span>
+<span class="fc" id="L295">        EventPublisher publisher = new EventPublisher();</span>
+<span class="fc" id="L296">        publisher.subscribe(hud);</span>
+<span class="fc" id="L297">        publisher.subscribe(log);</span>
+
+<span class="fc" id="L299">        GameEngine engine = new GameEngine(session, new SeededRandomSource(seed ^ ENGINE_SEED_SALT), publisher, factory);</span>
+<span class="fc" id="L300">        return new LiveGame(session, engine, hud, log, playerName, seed);</span>
+    }
+
+    private GameStateDto toState(LiveGame live, List&lt;GameEvent&gt; events) {
+<span class="fc" id="L304">        GameSession s = live.session();</span>
+<span class="fc" id="L305">        return new GameStateDto(</span>
+<span class="fc" id="L306">                s.getId(),</span>
+<span class="fc" id="L307">                s.getMaze().getId(),</span>
+<span class="fc" id="L308">                live.playerName(),</span>
+<span class="fc" id="L309">                s.getLevelName(),</span>
+<span class="fc" id="L310">                s.getStatus(),</span>
+<span class="fc" id="L311">                s.getTurnNumber(),</span>
+<span class="fc" id="L312">                s.getHero().getPosition(),</span>
+<span class="fc" id="L313">                s.getHero().getLives(),</span>
+<span class="fc" id="L314">                s.getHero().getGemsCollected(),</span>
+<span class="fc" id="L315">                s.getElapsedMillis(),</span>
+<span class="fc" id="L316">                s.getEnemies().stream().map(Enemy::getPosition).toList(),</span>
+<span class="fc" id="L317">                s.getGems().stream().map(Gem::getPosition).toList(),</span>
+<span class="fc" id="L318">                List.copyOf(events));</span>
+    }
+
+    /** Seeds for games that did not ask for one; the seed is stored so the game can still replay. */
+    private static long newSeed() {
+<span class="fc" id="L323">        return System.nanoTime();</span>
+    }
+
+    private static void requireText(String value, String name) {
+<span class="fc bfc" id="L327" title="All 4 branches covered.">        if (value == null || value.isBlank()) {</span>
+<span class="fc" id="L328">            throw new IllegalArgumentException(name + &quot; must not be null or blank&quot;);</span>
+        }
+<span class="fc" id="L330">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>
