@@ -1,6 +1,7 @@
 package com.alexu.cse223.labyrinth.facade;
 
 import com.alexu.cse223.labyrinth.facade.dto.MazeLayoutDto;
+import com.alexu.cse223.labyrinth.domain.creation.CachingStartCheck;
 import com.alexu.cse223.labyrinth.domain.creation.GameSessionBuilder;
 import com.alexu.cse223.labyrinth.domain.creation.InhabitantFactory;
 import com.alexu.cse223.labyrinth.domain.creation.MazeNotFoundException;
@@ -19,6 +20,8 @@ import com.alexu.cse223.labyrinth.domain.model.Enemy;
 import com.alexu.cse223.labyrinth.domain.model.GameSession;
 import com.alexu.cse223.labyrinth.domain.model.Gem;
 import com.alexu.cse223.labyrinth.domain.model.Maze;
+import com.alexu.cse223.labyrinth.domain.model.PathDifficulty;
+import com.alexu.cse223.labyrinth.domain.model.Position;
 import com.alexu.cse223.labyrinth.domain.strategy.EnemyMovementStrategy;
 import com.alexu.cse223.labyrinth.domain.strategy.StrategyRegistry;
 import com.alexu.cse223.labyrinth.facade.dto.GameStateDto;
@@ -27,8 +30,12 @@ import com.alexu.cse223.labyrinth.facade.dto.MazeSummaryDto;
 import com.alexu.cse223.labyrinth.repository.GameRepository;
 import com.alexu.cse223.labyrinth.repository.LiveGame;
 import java.time.Clock;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.OptionalLong;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The single entry point into the domain (Facade pattern). The REST controllers talk only to
@@ -41,8 +48,11 @@ import java.util.Objects;
  * they are mapped to HTTP status codes.
  *
  * <p>Calls that change a game are synchronized on that game, because a game engine handles one
- * turn at a time. The facade keeps no state of its own: the player name and seed of a game live
- * in its {@link LiveGame}, so a restart can replay the game identically.
+ * turn at a time. The player name and seed of a game live in its {@link LiveGame}, so a restart
+ * can replay the game identically. The only state the facade keeps is a speed-up for HARD games:
+ * the answers of the winnable-start check, and per maze a pool of seeds whose start has already
+ * been checked ({@link #prepareHardSeeds(int)}). A HARD game started without a seed takes one from
+ * that pool, so it starts at once instead of waiting for the check.
  *
  * <p>Missing or blank request values are rejected with {@link IllegalArgumentException} before
  * any lookup happens.
@@ -56,6 +66,9 @@ public class GameFacade {
     private final StrategyRegistry strategies;
     private final InhabitantFactory factory;
     private final Clock clock;
+    /** One remembering start check per HARD strategy, shared by every game and the warm-up. */
+    private final Map<EnemyMovementStrategy, CachingStartCheck> startChecks = new ConcurrentHashMap<>();
+    private final HardSeedPool hardSeeds = new HardSeedPool();
 
     /**
      * Creates a facade over its collaborators, which are injected so tests can mock them.
@@ -88,13 +101,16 @@ public class GameFacade {
     }
 
     /**
-     * Lists the mazes a game can be started on.
+     * Lists the mazes a game can be started on, from the easiest path to the hardest
+     * ({@link PathDifficulty}); mazes with the same score are in id order.
      *
-     * @return one summary (id, width, height) per maze in the catalogue; empty if there are none
+     * @return one summary (id, width, height, path difficulty) per maze in the catalogue; empty
+     *         if there are none
      */
     public List<MazeSummaryDto> listMazes() {
         return repository.allMazes().stream()
-                .map(m -> new MazeSummaryDto(m.getId(), m.getWidth(), m.getHeight()))
+                .map(m -> new MazeSummaryDto(m.getId(), m.getWidth(), m.getHeight(), PathDifficulty.of(m).score()))
+                .sorted(Comparator.comparingInt(MazeSummaryDto::pathDifficulty).thenComparing(MazeSummaryDto::id))
                 .toList();
     }
 
@@ -134,7 +150,7 @@ public class GameFacade {
         Maze maze = repository.findMaze(mazeId).orElseThrow(() -> new MazeNotFoundException(mazeId));
         EnemyMovementStrategy strategy = strategyFor(level);
 
-        long actualSeed = seed != null ? seed : newSeed();
+        long actualSeed = seed != null ? seed : seedFor(maze, level);
         LiveGame live = assemble(null, maze, level, strategy, actualSeed, playerName);
         repository.save(live);
         return toState(live, List.of());
@@ -273,8 +289,79 @@ public class GameFacade {
         return strategy;
     }
 
-    /** Builds a session and wires its engine, event publisher, HUD projector and event log. */
-    private LiveGame assemble(String id, Maze maze, String level, EnemyMovementStrategy strategy, long seed , String playerName) {
+    /**
+     * Sets up HARD games in advance, so players do not wait for the winnable-start check: for
+     * every maze in the catalogue that has fewer than {@code seedsPerMaze} prepared seeds, sets up
+     * HARD games with new seeds until it has that many. Each one runs the check (slow) and
+     * remembers the answer; a later game with that seed, or its restart, then starts at once.
+     *
+     * <p>Meant to run on a background thread while the server is already answering requests.
+     * Calling it with 1, 2, 3, ... prepares the mazes in turns, so every maze soon has a seed. A
+     * seed whose start the check rejects (the builder found no winnable draw) is not kept. Stops
+     * early, keeping what it has, if the thread is interrupted.
+     *
+     * @param seedsPerMaze how many prepared seeds every maze should have
+     * @return how many seeds were added; 0 if there is no HARD level
+     */
+    public int prepareHardSeeds(int seedsPerMaze) {
+        EnemyMovementStrategy hard = strategies.get(StrategyRegistry.HARD);
+        if (hard == null) {
+            return 0;
+        }
+        CachingStartCheck check = startCheckFor(hard);
+        int added = 0;
+        for (Maze maze : repository.allMazes()) {
+            while (hardSeeds.size(maze) < seedsPerMaze) {
+                if (Thread.currentThread().isInterrupted()) {
+                    return added;
+                }
+                long seed = newSeed();
+                GameSession session = newSession(null, maze, StrategyRegistry.HARD, hard, seed);
+                if (check.accepts(maze, enemyStarts(session))) { // remembered: answers at once
+                    hardSeeds.add(maze, seed);
+                    added++;
+                }
+            }
+        }
+        return added;
+    }
+
+    /**
+     * The prepared HARD seeds of a maze, for tests and logging.
+     *
+     * @param mazeId the id of a maze from {@link #listMazes()}
+     * @return the seeds, in the order they were prepared; empty if there are none yet
+     * @throws MazeNotFoundException if {@code mazeId} is not in the catalogue
+     */
+    public List<Long> preparedHardSeeds(String mazeId) {
+        Maze maze = repository.findMaze(mazeId).orElseThrow(() -> new MazeNotFoundException(mazeId));
+        return hardSeeds.seedsFor(maze);
+    }
+
+    /** A seed for a game that did not ask for one: a prepared one for HARD when there is one. */
+    private long seedFor(Maze maze, String level) {
+        if (StrategyRegistry.HARD.equals(level)) {
+            OptionalLong prepared = hardSeeds.pick(maze);
+            if (prepared.isPresent()) {
+                return prepared.getAsLong();
+            }
+        }
+        return newSeed();
+    }
+
+    private CachingStartCheck startCheckFor(EnemyMovementStrategy strategy) {
+        return startChecks.computeIfAbsent(strategy, s -> new CachingStartCheck(new WinnableStartCheck(s)));
+    }
+
+    private static List<Position> enemyStarts(GameSession session) {
+        return session.getEnemies().stream().map(Enemy::getPosition).toList();
+    }
+
+    /**
+     * Builds a session. The warm-up and real games both come through here, so the same seed
+     * always draws the same enemies and the remembered check answers apply.
+     */
+    private GameSession newSession(String id, Maze maze, String level, EnemyMovementStrategy strategy, long seed) {
         GameSessionBuilder builder = new GameSessionBuilder(factory)
                 .maze(maze)
                 .level(level, strategy)
@@ -285,9 +372,14 @@ public class GameFacade {
         }
         if (StrategyRegistry.HARD.equals(level)) {
             // HARD enemies chase as fast as the hero moves, so only start where a perfect player can win
-            builder.startCheck(new WinnableStartCheck(strategy));
+            builder.startCheck(startCheckFor(strategy));
         }
-        GameSession session = builder.build();
+        return builder.build();
+    }
+
+    /** Builds a session and wires its engine, event publisher, HUD projector and event log. */
+    private LiveGame assemble(String id, Maze maze, String level, EnemyMovementStrategy strategy, long seed , String playerName) {
+        GameSession session = newSession(id, maze, level, strategy, seed);
 
         HudProjector hud = new HudProjector(session.getHero().getLives(),
                 session.getHero().getPosition(), level, maze.getExits());
