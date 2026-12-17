@@ -10,8 +10,8 @@ import { WANDERER_COUNT } from '../start-screen/wanderers';
 import { levelName, MazeBrowserComponent, mazeTitle } from './maze-browser.component';
 
 const MAZES = [
-  { id: 'catacomb-1', width: 3, height: 2 },
-  { id: 'sunken-library', width: 2, height: 2 },
+  { id: 'catacomb-1', width: 3, height: 2, pathDifficulty: 25 },
+  { id: 'sunken-library', width: 2, height: 2, pathDifficulty: 40 },
 ];
 
 const LAYOUTS: Record<string, MazeLayout> = {
