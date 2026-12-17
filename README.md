@@ -61,7 +61,7 @@ Server line coverage is **98.9%** (JaCoCo; nothing excluded). The copies in `doc
 
 | Method and path | Does |
 |---|---|
-| `GET /api/mazes` | List the mazes (id, width, height) |
+| `GET /api/mazes` | List the mazes (id, width, height, pathDifficulty), easiest path first |
 | `GET /api/mazes/{id}` | A maze's layout: `{id, width, height, cells}`, where `cells[y][x]` is `WALL`, `FLOOR`, `ENTRANCE`, `EXIT`, `WELL` or `LOOPHOLE` |
 | `POST /api/games` | Start a game: `{playerName, mazeId, level, seed?}` → 201 + game state |
 | `GET /api/games/{id}` | Current game state |
@@ -80,7 +80,7 @@ Every error has the same JSON shape: `{status, error, message}`.
 |---|---|
 | `/` start screen | Asks your name on the first visit (kept in the browser), then Start Game, Settings and Credits. Settings turns the menu music, the game sounds and the end-screen sounds on or off one by one, and can play the intro again |
 | `/intro` intro story | Shown the first time you start a game: the hero (named after you) is about to submit the Programming II project at 23:41 when the submission office turns out to be in the basement, and runs into the labyrinth. Skip jumps to the maze browser |
-| `/mazes` maze browser | A picture of every maze; pick one and a difficulty to start a game |
+| `/mazes` maze browser | A picture of every maze, from the easiest path to the hardest; pick one and a difficulty to start a game |
 | `/game/{id}` game page | The board in the middle and the HUD on the left: hearts, compass to the nearest exit, time, turn, gems, position, level, and Pause / Resume / Restart / Quit. Arrow keys move, `P` pauses and resumes. The board follows the hero and shows the maze in fog of war |
 | end screen | Opens over the game page when you win or lose. It replays the hero's last steps, then shows the submission office stamping the project in on a win, or the deadline passing at the hero's desk on a loss, then the score: turns, gems, times died and time. Skip (or Space / Enter / Esc) jumps to the score. Restart plays the same maze again; Quit deletes the game and goes back to `/` |
 
@@ -183,6 +183,21 @@ The specification leaves the following points open; this is what we decided and 
     engine and the check, so the two cannot disagree; a test plays real games and checks that
     the engine always does something the check predicted. EASY and MEDIUM are not checked:
     their enemies wander or only chase when close, so they rarely corner the hero.
+    **Nobody waits for the check.** On a large maze the check takes about a second, so the server
+    does it in advance: once it is up, a low-priority background thread sets up HARD games with
+    new seeds, one seed per maze per round, until every maze has 30
+    (`labyrinth.hard-seeds-per-maze`, 0 turns it off). Every maze has a seed within seconds; all
+    30 take a few minutes. The check's answers are remembered (`CachingStartCheck`, a
+    decorator), so a HARD game started without a seed takes one of the prepared seeds and
+    starts at once, and so does every restart. The same seed still gives the same game. Until
+    a maze has a prepared seed, a HARD game on it is checked while the player waits, as before.
+
+13. **Mazes are listed by path difficulty.** The maze menu goes from the easiest path to the
+    hardest, judged on the layout alone (not the enemies or the level). `PathDifficulty` takes the
+    shortest route from the entrance to the nearest exit (walls and wells block, a loophole
+    carries the hero to its partner) and scores it as its number of steps plus 2 for every side
+    opening along it, since each one is a chance to take a wrong turn in the fog. Mazes with the
+    same score are listed by id.
 
 ## Patterns used
 

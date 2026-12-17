@@ -13,6 +13,7 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -92,5 +93,40 @@ public class GameConfig {
                                  StrategyRegistry strategies,
                                  InhabitantFactory factory) {
         return new GameFacade(repository, strategies, factory);
+    }
+
+    /**
+     * Once the server is up, prepares HARD games on a background thread (see
+     * {@link GameFacade#prepareHardSeeds(int)}), so a player who picks HARD does not wait for the
+     * winnable-start check. It goes in rounds, one seed per maze per round, so every maze has a
+     * prepared seed within seconds; until then a HARD game is checked while the player waits, as
+     * before. The thread is a low-priority daemon, so it never keeps the server from stopping.
+     *
+     * @param facade       the facade that keeps the prepared seeds
+     * @param seedsPerMaze how many HARD seeds to prepare per maze; {@code 30} unless the property
+     *                     {@code labyrinth.hard-seeds-per-maze} says otherwise. 0 turns it off
+     * @return the runner Spring calls at start-up
+     */
+    @Bean
+    public ApplicationRunner hardSeedWarmUp(GameFacade facade,
+                                            @Value("${labyrinth.hard-seeds-per-maze:30}") int seedsPerMaze) {
+        return args -> {
+            if (seedsPerMaze <= 0) {
+                return;
+            }
+            Thread warmUp = new Thread(() -> {
+                long start = System.nanoTime();
+                for (int round = 1; round <= seedsPerMaze && !Thread.currentThread().isInterrupted(); round++) {
+                    facade.prepareHardSeeds(round);
+                    if (round == 1) {
+                        LOG.info("Every maze has a prepared HARD seed after {} ms", (System.nanoTime() - start) / 1_000_000);
+                    }
+                }
+                LOG.info("Prepared {} HARD seeds per maze in {} s", seedsPerMaze, (System.nanoTime() - start) / 1_000_000_000);
+            }, "hard-seed-warm-up");
+            warmUp.setDaemon(true);
+            warmUp.setPriority(Thread.MIN_PRIORITY);
+            warmUp.start();
+        };
     }
 }
