@@ -39,7 +39,7 @@ describe('GameService', () => {
   });
 
   it('lists the mazes with GET /api/mazes', () => {
-    const mazes = [{ id: 'catacomb-1', width: 12, height: 10 }];
+    const mazes = [{ id: 'catacomb-1', width: 12, height: 10, pathDifficulty: 25 }];
     let result: unknown;
 
     service.listMazes().subscribe((m) => (result = m));

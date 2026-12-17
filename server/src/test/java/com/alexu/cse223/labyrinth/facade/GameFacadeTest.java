@@ -26,6 +26,7 @@ import com.alexu.cse223.labyrinth.facade.dto.HudDto;
 import com.alexu.cse223.labyrinth.facade.dto.MazeSummaryDto;
 import com.alexu.cse223.labyrinth.repository.GameRepository;
 import com.alexu.cse223.labyrinth.repository.LiveGame;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -96,6 +97,19 @@ class GameFacadeTest {
     @Test
     void listMazes_shouldReturnMazeSummariesFromRepository() {
         when(repository.allMazes()).thenReturn(List.of(maze));
+        // The 4 x 4 grid is open except the wall at (1, 0), so the route is the left and bottom
+        // edges: 6 steps, passing 4 side openings.
+        when(maze.neighbours(any())).thenAnswer(inv -> {
+            Position p = inv.getArgument(0);
+            List<Position> next = new ArrayList<>();
+            for (Direction d : Direction.values()) {
+                Position q = p.move(d);
+                if (maze.isInside(q) && maze.isWalkable(q)) {
+                    next.add(q);
+                }
+            }
+            return next;
+        });
 
         List<MazeSummaryDto> result = facade.listMazes();
 
@@ -103,6 +117,7 @@ class GameFacadeTest {
         assertEquals("maze-1", result.get(0).id());
         assertEquals(4, result.get(0).width());
         assertEquals(4, result.get(0).height());
+        assertEquals(6 + 2 * 4, result.get(0).pathDifficulty());
     }
 
     @Test
