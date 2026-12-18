@@ -1,10 +1,15 @@
 import { CellType } from './cell-type';
 
-/** One entry of the maze list. Mirrors the server's MazeSummaryDto (GET /api/mazes). */
+/**
+ * One entry of the maze list. Mirrors the server's MazeSummaryDto (GET /api/mazes), which lists
+ * the mazes from the easiest path to the hardest.
+ */
 export interface MazeSummary {
   id: string;
   width: number;
   height: number;
+  /** How hard the path is to walk, without enemies (route length + 2 per wrong turn); higher is harder. */
+  pathDifficulty: number;
 }
 
 /**

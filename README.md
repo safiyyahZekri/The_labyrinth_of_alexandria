@@ -13,8 +13,10 @@ uses an Angular client in the browser.
 |---|---|
 | `server/` | Spring Boot server: domain model, game engine, enemy strategies, REST API |
 | `server/mazes/` | Maze files (`.txt` / `.json`), loaded when the server starts |
+| `server/hard-seeds.txt` | HARD seeds prepared before deployment (decision 12) |
 | `client/` | Angular 22 client |
 | `scripts/` | The helpers behind `npm run build`, `npm start` and `npm test` |
+| `Dockerfile`, `render.yaml` | Deploying the game online (see "Deploying online") |
 | `docs/uml/` | Use-case, class and sequence diagrams: draw.io sources with PNG and PDF exports |
 | `docs/javadoc/` | The server's generated Javadoc (open `index.html`) |
 | `docs/coverage/` | The JaCoCo coverage report of the server tests (open `index.html`) |
@@ -45,6 +47,21 @@ cd client && npm install && npm start          # terminal 2: game on http://loca
 In development the Angular dev server forwards every `/api/...` request to port 8080
 (`client/proxy.conf.json`), so no CORS setup is needed.
 
+## Deploying online
+
+The `Dockerfile` builds the whole game (client inside the server jar) into one image that runs next
+to `mazes/` and `hard-seeds.txt`. The server listens on the port in the `PORT` environment variable
+(8080 if it is not set). It must run as **one** always-on instance, because games are kept in
+memory; that rules out serverless hosts such as Vercel.
+
+**Render (free):** sign in at render.com with GitHub, choose **New > Blueprint** and pick this
+repository; `render.yaml` sets up a free web service from the `Dockerfile`. Every push to `main`
+redeploys. The free plan sleeps after about 15 minutes without visitors: the next visit then takes
+up to a minute to wake it, and games in progress are lost. Open the link a minute before a demo.
+
+To try the image locally: `docker build -t labyrinth .` then
+`docker run -p 8080:8080 -m 512m labyrinth`, and open http://localhost:8080.
+
 ## Tests, coverage and Javadoc
 
 | Command | What it does |
@@ -61,7 +78,7 @@ Server line coverage is **98.9%** (JaCoCo; nothing excluded). The copies in `doc
 
 | Method and path | Does |
 |---|---|
-| `GET /api/mazes` | List the mazes (id, width, height) |
+| `GET /api/mazes` | List the mazes (id, width, height, pathDifficulty), easiest path first |
 | `GET /api/mazes/{id}` | A maze's layout: `{id, width, height, cells}`, where `cells[y][x]` is `WALL`, `FLOOR`, `ENTRANCE`, `EXIT`, `WELL` or `LOOPHOLE` |
 | `POST /api/games` | Start a game: `{playerName, mazeId, level, seed?}` → 201 + game state |
 | `GET /api/games/{id}` | Current game state |
@@ -80,7 +97,7 @@ Every error has the same JSON shape: `{status, error, message}`.
 |---|---|
 | `/` start screen | Asks your name on the first visit (kept in the browser), then Start Game, Settings and Credits. Settings turns the menu music, the game sounds and the end-screen sounds on or off one by one, and can play the intro again |
 | `/intro` intro story | Shown the first time you start a game: the hero (named after you) is about to submit the Programming II project at 23:41 when the submission office turns out to be in the basement, and runs into the labyrinth. Skip jumps to the maze browser |
-| `/mazes` maze browser | A picture of every maze; pick one and a difficulty to start a game |
+| `/mazes` maze browser | A picture of every maze, from the easiest path to the hardest; pick one and a difficulty to start a game |
 | `/game/{id}` game page | The board in the middle and the HUD on the left: hearts, compass to the nearest exit, time, turn, gems, position, level, and Pause / Resume / Restart / Quit. Arrow keys move, `P` pauses and resumes. The board follows the hero and shows the maze in fog of war |
 | end screen | Opens over the game page when you win or lose. It replays the hero's last steps, then shows the submission office stamping the project in on a win, or the deadline passing at the hero's desk on a loss, then the score: turns, gems, times died and time. Skip (or Space / Enter / Esc) jumps to the score. Restart plays the same maze again; Quit deletes the game and goes back to `/` |
 
@@ -183,6 +200,33 @@ The specification leaves the following points open; this is what we decided and 
     engine and the check, so the two cannot disagree; a test plays real games and checks that
     the engine always does something the check predicted. EASY and MEDIUM are not checked:
     their enemies wander or only chase when close, so they rarely corner the hero.
+    **Nobody waits for the check.** On a large maze the check takes about a second, so it is done
+    before deployment: `server/hard-seeds.txt` lists, for every shipped maze, 30 seeds whose HARD
+    start already passed it. The server reads the file at start-up (under 0.1 s, no search) and
+    remembers those answers (`CachingStartCheck`, a decorator), so a HARD game started without a
+    seed takes one of them and starts at once, and so does every restart. The same seed still
+    gives the same game. Each line carries a fingerprint of its maze's layout, so the seeds of a
+    maze edited since are ignored. A maze the file does not cover (new or edited) gets seeds from
+    a low-priority background thread once the server is up (`labyrinth.hard-seeds-per-maze`, 0
+    turns it off); until it has one, a HARD game on it is checked while the player waits.
+
+    **After changing a maze or the HARD rules**, regenerate the file from `server/` and commit it
+    (seeds of unchanged mazes are kept, so only changed mazes are searched; all 24 from scratch
+    take about 5 minutes):
+
+    ```
+    ./mvnw compile spring-boot:run -Dspring-boot.run.main-class=com.alexu.cse223.labyrinth.facade.PrepareHardSeeds
+    ```
+
+    `ShippedHardSeedsTest` fails if the file is out of date: a maze missing or changed, or a
+    maze's first seed no longer passing the real check.
+
+13. **Mazes are listed by path difficulty.** The maze menu goes from the easiest path to the
+    hardest, judged on the layout alone (not the enemies or the level). `PathDifficulty` takes the
+    shortest route from the entrance to the nearest exit (walls and wells block, a loophole
+    carries the hero to its partner) and scores it as its number of steps plus 2 for every side
+    opening along it, since each one is a chance to take a wrong turn in the fog. Mazes with the
+    same score are listed by id.
 
 ## Patterns used
 

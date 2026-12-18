@@ -31,8 +31,8 @@ class MazeControllerTest {
     @Test
     void listMazesReturnsEveryMazeSummary() throws Exception {
         when(facade.listMazes()).thenReturn(List.of(
-            new MazeSummaryDto("1", 10, 8),
-            new MazeSummaryDto("2", 15, 15)));
+            new MazeSummaryDto("1", 10, 8, 20),
+            new MazeSummaryDto("2", 15, 15, 42)));
 
         mockMvc.perform(get("/api/mazes"))
             .andExpect(status().isOk())
@@ -40,9 +40,11 @@ class MazeControllerTest {
             .andExpect(jsonPath("$[0].id").value("1"))
             .andExpect(jsonPath("$[0].width").value(10))
             .andExpect(jsonPath("$[0].height").value(8))
+            .andExpect(jsonPath("$[0].pathDifficulty").value(20))
             .andExpect(jsonPath("$[1].id").value("2"))
             .andExpect(jsonPath("$[1].width").value(15))
-            .andExpect(jsonPath("$[1].height").value(15));
+            .andExpect(jsonPath("$[1].height").value(15))
+            .andExpect(jsonPath("$[1].pathDifficulty").value(42));
     }
 
     @Test
@@ -82,4 +84,4 @@ class MazeControllerTest {
             .andExpect(jsonPath("$.error").value("Not Found"))
             .andExpect(jsonPath("$.message").value("No maze with id 'nope'"));
     }
-}
+}

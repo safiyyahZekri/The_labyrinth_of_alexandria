@@ -63,7 +63,7 @@ export class MazeBrowserComponent {
   protected readonly title = mazeTitle;
   protected readonly levelName = levelName;
 
-  /** One card per maze, in the order the server lists them. */
+  /** One card per maze, in the order the server lists them: from the easiest path to the hardest. */
   protected readonly cards = signal<readonly MazeCard[]>([]);
 
   /** The mazes whose fog the player has lifted to preview the layout. */

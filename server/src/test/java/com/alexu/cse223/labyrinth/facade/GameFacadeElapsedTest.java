@@ -174,10 +174,11 @@ class GameFacadeElapsedTest {
     }
 
     @Test
-    void theMazeListDescribesEveryMaze() {
+    void theMazeListDescribesEveryMazeFromTheEasiestPath() {
         List<MazeSummaryDto> mazes = facade.listMazes();
 
-        assertEquals(List.of(new MazeSummaryDto(CATACOMB_1, 12, 10), new MazeSummaryDto(QUICK_WIN, 14, 8)), mazes);
+        // quick-win: one step, no wrong turn (1); catacomb-1: 17 steps and 4 side openings (17 + 2 * 4).
+        assertEquals(List.of(new MazeSummaryDto(QUICK_WIN, 14, 8, 1), new MazeSummaryDto(CATACOMB_1, 12, 10, 25)), mazes);
     }
 
     @Test
