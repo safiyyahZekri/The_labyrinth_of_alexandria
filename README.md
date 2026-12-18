@@ -5,8 +5,6 @@ to an exit while enemies hunt them. Wells cost a life, loopholes teleport the he
 partner, and gems give an extra life. The game runs on a Spring Boot server (Java 21); the player
 uses an Angular client in the browser.
 
-**Presentation video:** _link added at submission_
-
 ## Repository layout
 
 | Folder | What is in it |
