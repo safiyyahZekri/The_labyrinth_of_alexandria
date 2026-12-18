@@ -69,4 +69,17 @@ public final class CachingStartCheck implements StartCheck {
     public boolean knows(Maze maze, List<Position> enemyStarts) {
         return answers.containsKey(new Key(Objects.requireNonNull(maze, "maze"), List.copyOf(enemyStarts)));
     }
+
+    /**
+     * Remembers an answer found earlier, for example by a run before the server started, without
+     * asking the check. An answer already remembered for these starts is kept.
+     *
+     * @param maze        the maze; must not be {@code null}
+     * @param enemyStarts the enemies' start cells; must not be {@code null}
+     * @param answer      what the check answered for them
+     * @throws NullPointerException if {@code maze} or {@code enemyStarts} is {@code null}
+     */
+    public void remember(Maze maze, List<Position> enemyStarts, boolean answer) {
+        answers.putIfAbsent(new Key(Objects.requireNonNull(maze, "maze"), List.copyOf(enemyStarts)), answer);
+    }
 }

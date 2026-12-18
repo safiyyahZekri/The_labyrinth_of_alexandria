@@ -13,6 +13,7 @@ uses an Angular client in the browser.
 |---|---|
 | `server/` | Spring Boot server: domain model, game engine, enemy strategies, REST API |
 | `server/mazes/` | Maze files (`.txt` / `.json`), loaded when the server starts |
+| `server/hard-seeds.txt` | HARD seeds prepared before deployment (decision 12) |
 | `client/` | Angular 22 client |
 | `scripts/` | The helpers behind `npm run build`, `npm start` and `npm test` |
 | `docs/uml/` | Use-case, class and sequence diagrams: draw.io sources with PNG and PDF exports |
@@ -183,14 +184,26 @@ The specification leaves the following points open; this is what we decided and 
     engine and the check, so the two cannot disagree; a test plays real games and checks that
     the engine always does something the check predicted. EASY and MEDIUM are not checked:
     their enemies wander or only chase when close, so they rarely corner the hero.
-    **Nobody waits for the check.** On a large maze the check takes about a second, so the server
-    does it in advance: once it is up, a low-priority background thread sets up HARD games with
-    new seeds, one seed per maze per round, until every maze has 30
-    (`labyrinth.hard-seeds-per-maze`, 0 turns it off). Every maze has a seed within seconds; all
-    30 take a few minutes. The check's answers are remembered (`CachingStartCheck`, a
-    decorator), so a HARD game started without a seed takes one of the prepared seeds and
-    starts at once, and so does every restart. The same seed still gives the same game. Until
-    a maze has a prepared seed, a HARD game on it is checked while the player waits, as before.
+    **Nobody waits for the check.** On a large maze the check takes about a second, so it is done
+    before deployment: `server/hard-seeds.txt` lists, for every shipped maze, 30 seeds whose HARD
+    start already passed it. The server reads the file at start-up (under 0.1 s, no search) and
+    remembers those answers (`CachingStartCheck`, a decorator), so a HARD game started without a
+    seed takes one of them and starts at once, and so does every restart. The same seed still
+    gives the same game. Each line carries a fingerprint of its maze's layout, so the seeds of a
+    maze edited since are ignored. A maze the file does not cover (new or edited) gets seeds from
+    a low-priority background thread once the server is up (`labyrinth.hard-seeds-per-maze`, 0
+    turns it off); until it has one, a HARD game on it is checked while the player waits.
+
+    **After changing a maze or the HARD rules**, regenerate the file from `server/` and commit it
+    (seeds of unchanged mazes are kept, so only changed mazes are searched; all 24 from scratch
+    take about 5 minutes):
+
+    ```
+    ./mvnw compile spring-boot:run -Dspring-boot.run.main-class=com.alexu.cse223.labyrinth.facade.PrepareHardSeeds
+    ```
+
+    `ShippedHardSeedsTest` fails if the file is out of date: a maze missing or changed, or a
+    maze's first seed no longer passing the real check.
 
 13. **Mazes are listed by path difficulty.** The maze menu goes from the easiest path to the
     hardest, judged on the layout alone (not the enemies or the level). `PathDifficulty` takes the

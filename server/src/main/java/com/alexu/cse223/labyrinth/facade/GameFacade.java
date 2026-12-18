@@ -2,6 +2,7 @@ package com.alexu.cse223.labyrinth.facade;
 
 import com.alexu.cse223.labyrinth.facade.dto.MazeLayoutDto;
 import com.alexu.cse223.labyrinth.domain.creation.CachingStartCheck;
+import com.alexu.cse223.labyrinth.domain.creation.StartCheck;
 import com.alexu.cse223.labyrinth.domain.creation.GameSessionBuilder;
 import com.alexu.cse223.labyrinth.domain.creation.InhabitantFactory;
 import com.alexu.cse223.labyrinth.domain.creation.MazeNotFoundException;
@@ -30,6 +31,7 @@ import com.alexu.cse223.labyrinth.facade.dto.MazeSummaryDto;
 import com.alexu.cse223.labyrinth.repository.GameRepository;
 import com.alexu.cse223.labyrinth.repository.LiveGame;
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -304,26 +306,107 @@ public class GameFacade {
      * @return how many seeds were added; 0 if there is no HARD level
      */
     public int prepareHardSeeds(int seedsPerMaze) {
+        int added = 0;
+        for (Maze maze : repository.allMazes()) {
+            added += prepareHardSeeds(maze, seedsPerMaze);
+        }
+        return added;
+    }
+
+    /**
+     * Like {@link #prepareHardSeeds(int)}, for one maze. Different mazes may be prepared on
+     * different threads at the same time.
+     *
+     * @param mazeId       the id of a maze from {@link #listMazes()}
+     * @param seedsPerMaze how many prepared seeds the maze should have
+     * @return how many seeds were added; 0 if there is no HARD level
+     * @throws MazeNotFoundException if {@code mazeId} is not in the catalogue
+     */
+    public int prepareHardSeeds(String mazeId, int seedsPerMaze) {
+        Maze maze = repository.findMaze(mazeId).orElseThrow(() -> new MazeNotFoundException(mazeId));
+        return prepareHardSeeds(maze, seedsPerMaze);
+    }
+
+    private int prepareHardSeeds(Maze maze, int seedsPerMaze) {
         EnemyMovementStrategy hard = strategies.get(StrategyRegistry.HARD);
         if (hard == null) {
             return 0;
         }
         CachingStartCheck check = startCheckFor(hard);
         int added = 0;
-        for (Maze maze : repository.allMazes()) {
-            while (hardSeeds.size(maze) < seedsPerMaze) {
-                if (Thread.currentThread().isInterrupted()) {
-                    return added;
-                }
-                long seed = newSeed();
-                GameSession session = newSession(null, maze, StrategyRegistry.HARD, hard, seed);
-                if (check.accepts(maze, enemyStarts(session))) { // remembered: answers at once
-                    hardSeeds.add(maze, seed);
-                    added++;
-                }
+        while (hardSeeds.size(maze) < seedsPerMaze) {
+            if (Thread.currentThread().isInterrupted()) {
+                return added;
+            }
+            long seed = newSeed();
+            int[] draws = {0};
+            StartCheck counting = (m, starts) -> {
+                draws[0]++;
+                return check.accepts(m, starts);
+            };
+            GameSession session = newSession(null, maze, StrategyRegistry.HARD, hard, seed, counting);
+            if (check.accepts(maze, enemyStarts(session))) { // remembered: answers at once
+                hardSeeds.add(maze, new HardSeedFile.PreparedSeed(seed, draws[0]));
+                added++;
             }
         }
         return added;
+    }
+
+    /**
+     * Takes in seeds prepared before the server started (read from {@link HardSeedFile}), without
+     * running the slow check again: for each seed the builder's draws are replayed, and the check's
+     * answers are remembered as the file says (the {@code draw}-th draw passed, the ones before it
+     * did not). So a game with such a seed starts at once.
+     *
+     * <p>The entry is ignored if its maze is not in the catalogue or the maze's layout changed since
+     * the seeds were prepared (the fingerprints differ). A seed whose draw the builder cannot reach
+     * is skipped.
+     *
+     * @param entry the prepared seeds of one maze
+     * @return how many seeds were taken in; 0 if the entry was ignored or there is no HARD level
+     */
+    public int useHardSeeds(HardSeedFile.Entry entry) {
+        EnemyMovementStrategy hard = strategies.get(StrategyRegistry.HARD);
+        Maze maze = repository.findMaze(entry.mazeId()).orElse(null);
+        if (hard == null || maze == null || !HardSeedFile.fingerprint(maze).equals(entry.fingerprint())) {
+            return 0;
+        }
+        CachingStartCheck check = startCheckFor(hard);
+        int used = 0;
+        for (HardSeedFile.PreparedSeed prepared : entry.seeds()) {
+            List<List<Position>> drawn = new ArrayList<>();
+            StartCheck asTheFileSays = (m, starts) -> {
+                drawn.add(List.copyOf(starts));
+                return drawn.size() == prepared.draw();
+            };
+            newSession(null, maze, StrategyRegistry.HARD, hard, prepared.seed(), asTheFileSays);
+            if (drawn.size() != prepared.draw()) {
+                continue; // the builder never got to that draw: not a seed of this maze
+            }
+            for (int i = 0; i < drawn.size(); i++) {
+                check.remember(maze, drawn.get(i), i == drawn.size() - 1);
+            }
+            hardSeeds.add(maze, prepared);
+            used++;
+        }
+        return used;
+    }
+
+    /**
+     * The prepared HARD seeds of every maze, ready to be written to a {@link HardSeedFile}.
+     *
+     * @return one entry per maze that has prepared seeds, in catalogue order
+     */
+    public List<HardSeedFile.Entry> hardSeedEntries() {
+        List<HardSeedFile.Entry> entries = new ArrayList<>();
+        for (Maze maze : repository.allMazes()) {
+            List<HardSeedFile.PreparedSeed> seeds = hardSeeds.seedsFor(maze);
+            if (!seeds.isEmpty()) {
+                entries.add(new HardSeedFile.Entry(maze.getId(), HardSeedFile.fingerprint(maze), seeds));
+            }
+        }
+        return entries;
     }
 
     /**
@@ -335,7 +418,7 @@ public class GameFacade {
      */
     public List<Long> preparedHardSeeds(String mazeId) {
         Maze maze = repository.findMaze(mazeId).orElseThrow(() -> new MazeNotFoundException(mazeId));
-        return hardSeeds.seedsFor(maze);
+        return hardSeeds.seedsFor(maze).stream().map(HardSeedFile.PreparedSeed::seed).toList();
     }
 
     /** A seed for a game that did not ask for one: a prepared one for HARD when there is one. */
@@ -362,6 +445,12 @@ public class GameFacade {
      * always draws the same enemies and the remembered check answers apply.
      */
     private GameSession newSession(String id, Maze maze, String level, EnemyMovementStrategy strategy, long seed) {
+        return newSession(id, maze, level, strategy, seed, startCheckFor(strategy));
+    }
+
+    /** Builds a session; {@code hardCheck} is the start check used if the level is HARD. */
+    private GameSession newSession(String id, Maze maze, String level, EnemyMovementStrategy strategy, long seed,
+                                   StartCheck hardCheck) {
         GameSessionBuilder builder = new GameSessionBuilder(factory)
                 .maze(maze)
                 .level(level, strategy)
@@ -372,7 +461,7 @@ public class GameFacade {
         }
         if (StrategyRegistry.HARD.equals(level)) {
             // HARD enemies chase as fast as the hero moves, so only start where a perfect player can win
-            builder.startCheck(startCheckFor(strategy));
+            builder.startCheck(hardCheck);
         }
         return builder.build();
     }
