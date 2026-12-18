@@ -54,13 +54,18 @@ to `mazes/` and `hard-seeds.txt`. The server listens on the port in the `PORT` e
 (8080 if it is not set). It must run as **one** always-on instance, because games are kept in
 memory; that rules out serverless hosts such as Vercel.
 
-**Render (free):** sign in at render.com with GitHub, choose **New > Blueprint** and pick this
-repository; `render.yaml` sets up a free web service from the `Dockerfile`. Every push to `main`
-redeploys. The free plan sleeps after about 15 minutes without visitors: the next visit then takes
-up to a minute to wake it, and games in progress are lost. Open the link a minute before a demo.
+**Back4App Containers (free, no card):** sign up at back4app.com/containers with GitHub, create a
+new **Container** app from this repository (branch `main`, Dockerfile at the root, port `8080`) and
+deploy. The free plan has 256 MB of memory, which the `Dockerfile`'s Java settings fit.
+
+**Render (free, may ask for a card):** choose **New > Blueprint** and pick this repository;
+`render.yaml` sets up a free web service from the `Dockerfile`. Every push to `main` redeploys.
+
+Free plans may sleep when nobody plays for a while: the next visit then takes up to a minute to
+wake the server, and games in progress are lost. Open the link a minute before a demo.
 
 To try the image locally: `docker build -t labyrinth .` then
-`docker run -p 8080:8080 -m 512m labyrinth`, and open http://localhost:8080.
+`docker run -p 8080:8080 -m 256m labyrinth`, and open http://localhost:8080.
 
 ## Tests, coverage and Javadoc
 
