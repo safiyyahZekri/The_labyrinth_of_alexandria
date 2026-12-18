@@ -17,6 +17,7 @@ import com.alexu.cse223.labyrinth.domain.strategy.StrategyRegistry;
 import com.alexu.cse223.labyrinth.facade.dto.GameStateDto;
 import com.alexu.cse223.labyrinth.repository.GameRepository;
 import com.alexu.cse223.labyrinth.repository.LiveGame;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -24,6 +25,7 @@ import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /** HARD games started from seeds prepared in advance, so the player does not wait. */
 class GameFacadeHardSeedsTest {
@@ -100,8 +102,8 @@ class GameFacadeHardSeedsTest {
     }
 
     @Test
-    void theStartUpRunnerPreparesSeedsInTheBackground() throws Exception {
-        new GameConfig().hardSeedWarmUp(facade, 1).run(null);
+    void theStartUpRunnerPreparesSeedsInTheBackground(@TempDir Path dir) throws Exception {
+        new GameConfig().hardSeedWarmUp(facade, 1, dir.resolve("none.txt").toString()).run(null);
 
         long deadline = System.currentTimeMillis() + 10_000;
         while (facade.preparedHardSeeds(HardCodedMazes.CATACOMB_2).isEmpty() && System.currentTimeMillis() < deadline) {
@@ -112,10 +114,62 @@ class GameFacadeHardSeedsTest {
     }
 
     @Test
-    void theStartUpRunnerDoesNothingWhenTurnedOff() throws Exception {
-        new GameConfig().hardSeedWarmUp(facade, 0).run(null);
+    void theStartUpRunnerDoesNothingWhenTurnedOffAndThereIsNoFile(@TempDir Path dir) throws Exception {
+        new GameConfig().hardSeedWarmUp(facade, 0, dir.resolve("none.txt").toString()).run(null);
 
         assertTrue(facade.preparedHardSeeds(MAZE_ID).isEmpty());
+    }
+
+    @Test
+    void theStartUpRunnerReadsTheSeedFileWithoutSearching(@TempDir Path dir) throws Exception {
+        facade.prepareHardSeeds(3);
+        Path file = dir.resolve("hard-seeds.txt");
+        HardSeedFile.write(file, facade.hardSeedEntries());
+        GameFacade fresh = new GameFacade(repository, strategies, new StandardInhabitantFactory());
+
+        new GameConfig().hardSeedWarmUp(fresh, 0, file.toString()).run(null); // 0: no background search
+
+        assertEquals(facade.preparedHardSeeds(MAZE_ID), fresh.preparedHardSeeds(MAZE_ID));
+        assertEquals(facade.preparedHardSeeds(HardCodedMazes.CATACOMB_2), fresh.preparedHardSeeds(HardCodedMazes.CATACOMB_2));
+    }
+
+    @Test
+    void seedsFromTheFileGiveTheSameGameAsCheckingWhileThePlayerWaits() {
+        facade.prepareHardSeeds(5);
+        GameFacade fresh = new GameFacade(repository, strategies, new StandardInhabitantFactory());
+        facade.hardSeedEntries().forEach(fresh::useHardSeeds);
+        Maze maze = repository.mazes.get(MAZE_ID);
+        EnemyMovementStrategy hard = strategies.get(StrategyRegistry.HARD);
+
+        for (long seed : fresh.preparedHardSeeds(MAZE_ID)) {
+            List<Position> expected = new GameSessionBuilder(new StandardInhabitantFactory())
+                    .maze(maze).level(StrategyRegistry.HARD, hard).seed(seed)
+                    .startCheck(new WinnableStartCheck(hard)).build()
+                    .getEnemies().stream().map(Enemy::getPosition).toList();
+
+            assertEquals(expected, fresh.startGame("Ann", MAZE_ID, StrategyRegistry.HARD, seed).enemies(), "seed " + seed);
+        }
+    }
+
+    @Test
+    void seedsOfAMazeThatChangedAreIgnored() {
+        facade.prepareHardSeeds(2);
+        HardSeedFile.Entry entry = facade.hardSeedEntries().get(0);
+        HardSeedFile.Entry stale = new HardSeedFile.Entry(entry.mazeId(), "0000000000000000", entry.seeds());
+        GameFacade fresh = new GameFacade(repository, strategies, new StandardInhabitantFactory());
+
+        assertEquals(0, fresh.useHardSeeds(stale));
+        assertEquals(0, fresh.useHardSeeds(new HardSeedFile.Entry("no-such-maze", entry.fingerprint(), entry.seeds())));
+        assertTrue(fresh.preparedHardSeeds(entry.mazeId()).isEmpty());
+    }
+
+    @Test
+    void aSeedWhoseDrawTheBuilderNeverReachesIsSkipped() {
+        Maze maze = repository.mazes.get(MAZE_ID);
+        HardSeedFile.Entry entry = new HardSeedFile.Entry(MAZE_ID, HardSeedFile.fingerprint(maze),
+                List.of(new HardSeedFile.PreparedSeed(7, GameSessionBuilder.MAX_START_DRAWS + 1)));
+
+        assertEquals(0, facade.useHardSeeds(entry));
     }
 
     private static final class InMemoryRepository implements GameRepository {

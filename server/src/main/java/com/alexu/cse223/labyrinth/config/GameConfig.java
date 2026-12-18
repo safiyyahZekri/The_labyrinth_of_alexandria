@@ -6,6 +6,7 @@ import com.alexu.cse223.labyrinth.domain.creation.MazeSource;
 import com.alexu.cse223.labyrinth.domain.creation.StandardInhabitantFactory;
 import com.alexu.cse223.labyrinth.domain.strategy.StrategyRegistry;
 import com.alexu.cse223.labyrinth.facade.GameFacade;
+import com.alexu.cse223.labyrinth.facade.HardSeedFile;
 import com.alexu.cse223.labyrinth.repository.GameRegistry;
 import com.alexu.cse223.labyrinth.repository.GameRepository;
 import java.nio.file.Path;
@@ -96,33 +97,51 @@ public class GameConfig {
     }
 
     /**
-     * Once the server is up, prepares HARD games on a background thread (see
-     * {@link GameFacade#prepareHardSeeds(int)}), so a player who picks HARD does not wait for the
-     * winnable-start check. It goes in rounds, one seed per maze per round, so every maze has a
-     * prepared seed within seconds; until then a HARD game is checked while the player waits, as
-     * before. The thread is a low-priority daemon, so it never keeps the server from stopping.
+     * Once the server is up, makes HARD games start at once. First it reads the seeds prepared
+     * before deployment from the seed file ({@link HardSeedFile}, written by
+     * {@link com.alexu.cse223.labyrinth.facade.PrepareHardSeeds}): that takes milliseconds, and
+     * no search runs. Then, only for mazes the file does not cover (a maze added or edited since),
+     * it prepares seeds on a low-priority background thread (see
+     * {@link GameFacade#prepareHardSeeds(int)}), one seed per maze per round, so every maze soon
+     * has one. Until a maze has a seed, a HARD game on it is checked while the player waits.
      *
      * @param facade       the facade that keeps the prepared seeds
-     * @param seedsPerMaze how many HARD seeds to prepare per maze; {@code 30} unless the property
-     *                     {@code labyrinth.hard-seeds-per-maze} says otherwise. 0 turns it off
+     * @param seedsPerMaze how many HARD seeds every maze should have; {@code 30} unless the property
+     *                     {@code labyrinth.hard-seeds-per-maze} says otherwise. 0 turns the
+     *                     background preparation off (the file is still read)
+     * @param seedFile     the seed file; {@code hard-seeds.txt} (relative to {@code server/})
+     *                     unless the property {@code labyrinth.hard-seeds-file} says otherwise. A
+     *                     missing file only means everything is prepared in the background
      * @return the runner Spring calls at start-up
      */
     @Bean
     public ApplicationRunner hardSeedWarmUp(GameFacade facade,
-                                            @Value("${labyrinth.hard-seeds-per-maze:30}") int seedsPerMaze) {
+                                            @Value("${labyrinth.hard-seeds-per-maze:30}") int seedsPerMaze,
+                                            @Value("${labyrinth.hard-seeds-file:hard-seeds.txt}") String seedFile) {
         return args -> {
+            long start = System.nanoTime();
+            int used = 0;
+            for (HardSeedFile.Entry entry : HardSeedFile.read(Path.of(seedFile))) {
+                int n = facade.useHardSeeds(entry);
+                if (n == 0) {
+                    LOG.warn("Ignored the prepared HARD seeds of '{}': the maze is gone or was changed", entry.mazeId());
+                }
+                used += n;
+            }
+            LOG.info("Read {} prepared HARD seeds from {} in {} ms", used, seedFile, (System.nanoTime() - start) / 1_000_000);
             if (seedsPerMaze <= 0) {
                 return;
             }
             Thread warmUp = new Thread(() -> {
-                long start = System.nanoTime();
+                long begun = System.nanoTime();
+                int added = 0;
                 for (int round = 1; round <= seedsPerMaze && !Thread.currentThread().isInterrupted(); round++) {
-                    facade.prepareHardSeeds(round);
-                    if (round == 1) {
-                        LOG.info("Every maze has a prepared HARD seed after {} ms", (System.nanoTime() - start) / 1_000_000);
-                    }
+                    added += facade.prepareHardSeeds(round);
                 }
-                LOG.info("Prepared {} HARD seeds per maze in {} s", seedsPerMaze, (System.nanoTime() - start) / 1_000_000_000);
+                if (added > 0) {
+                    LOG.info("Prepared {} more HARD seeds in {} s; run PrepareHardSeeds to ship them",
+                            added, (System.nanoTime() - begun) / 1_000_000_000);
+                }
             }, "hard-seed-warm-up");
             warmUp.setDaemon(true);
             warmUp.setPriority(Thread.MIN_PRIORITY);

@@ -11,7 +11,8 @@ import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * The seeds whose HARD game on a maze has already been set up once, so their start checks are
- * remembered and a new game with one of them starts at once. Filled in the background by
+ * remembered and a new game with one of them starts at once. Filled from the shipped seed file
+ * ({@link GameFacade#useHardSeeds(HardSeedFile.Entry)}) and in the background by
  * {@link GameFacade#prepareHardSeeds(int)}; safe to share between threads.
  *
  * <p>Seeds are kept per maze object (see {@code CachingStartCheck}), so a maze that is loaded
@@ -19,14 +20,14 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 final class HardSeedPool {
 
-    private final Map<Maze, List<Long>> seeds = new ConcurrentHashMap<>();
+    private final Map<Maze, List<HardSeedFile.PreparedSeed>> seeds = new ConcurrentHashMap<>();
 
-    void add(Maze maze, long seed) {
+    void add(Maze maze, HardSeedFile.PreparedSeed seed) {
         seeds.computeIfAbsent(Objects.requireNonNull(maze, "maze"), m -> new CopyOnWriteArrayList<>()).add(seed);
     }
 
     int size(Maze maze) {
-        List<Long> list = seeds.get(maze);
+        List<HardSeedFile.PreparedSeed> list = seeds.get(maze);
         return list == null ? 0 : list.size();
     }
 
@@ -35,14 +36,14 @@ final class HardSeedPool {
      * game. This choice is not part of a game's replay: the chosen seed is stored with the game.
      */
     OptionalLong pick(Maze maze) {
-        List<Long> list = seeds.get(maze);
+        List<HardSeedFile.PreparedSeed> list = seeds.get(maze);
         if (list == null || list.isEmpty()) {
             return OptionalLong.empty();
         }
-        return OptionalLong.of(list.get(ThreadLocalRandom.current().nextInt(list.size())));
+        return OptionalLong.of(list.get(ThreadLocalRandom.current().nextInt(list.size())).seed());
     }
 
-    List<Long> seedsFor(Maze maze) {
+    List<HardSeedFile.PreparedSeed> seedsFor(Maze maze) {
         return List.copyOf(seeds.getOrDefault(maze, List.of()));
     }
 }
