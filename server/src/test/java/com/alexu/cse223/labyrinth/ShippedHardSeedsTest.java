@@ -23,7 +23,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 /**
  * The shipped seed file (server/hard-seeds.txt) is up to date: it covers every shipped maze as it
  * is now, and its seeds still pass the real winnable-start check. If this fails, a maze or the
- * HARD rules changed: run PrepareHardSeeds (see README, decision 12).
+ * HARD rules changed: run PrepareHardSeeds (see docs/DESIGN.md, decision 12).
  */
 class ShippedHardSeedsTest {
 

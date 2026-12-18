@@ -1,29 +1,17 @@
-==========================================
-
-Java & Maven (Spring Boot - /server)
-
-==========================================
-
+# ---- Java & Maven (server/) ----
 target/
 !.mvn/wrapper/maven-wrapper.jar
-!/src/main//target/
-!/src/test//target/
 *.jar
 *.war
 *.nar
 *.ear
 *.zip
-.tar.gz
-.rar
-hs_err_pid
-replay_pid
+*.tar.gz
+*.rar
+hs_err_pid*
+replay_pid*
 
-==========================================
-
-Node & Angular (/client)
-
-==========================================
-
+# ---- Node & Angular (client/) ----
 node_modules/
 dist/
 tmp/
@@ -35,24 +23,14 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-==========================================
-
-Test Coverage & Reports
-
-==========================================
-
+# ---- Test coverage & reports ----
 coverage/
 # ...except the JaCoCo report we submit (npm run docs writes it there).
 !/docs/coverage/
 jacoco.exec
 *.lcov
 
-==========================================
-
-IDEs & Editors (VS Code, IntelliJ, Eclipse)
-
-==========================================
-
+# ---- IDEs & editors ----
 .vscode/*
 !.vscode/extensions.json
 .idea/
@@ -64,22 +42,12 @@ IDEs & Editors (VS Code, IntelliJ, Eclipse)
 .settings/
 bin/
 
-==========================================
-
-Operating System Files
-
-==========================================
-
+# ---- Operating system ----
 .DS_Store
 Thumbs.db
 desktop.ini
 
-==========================================
-
-Environment & Local Secrets
-
-==========================================
-
+# ---- Local secrets & logs ----
 .env
 .env.local
 *.log

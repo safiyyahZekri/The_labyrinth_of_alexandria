@@ -131,7 +131,7 @@ public final class HardSeedFile {
     public static void write(Path file, List<Entry> entries) {
         List<String> lines = new ArrayList<>();
         lines.add("# HARD seeds prepared before deployment, so the server need not search for them.");
-        lines.add("# Regenerate after changing a maze or the HARD rules (see README, decision 12).");
+        lines.add("# Regenerate after changing a maze or the HARD rules (see docs/DESIGN.md, decision 12).");
         lines.add("# maze-id fingerprint seed:draw ...");
         for (Entry entry : entries) {
             StringBuilder line = new StringBuilder(entry.mazeId()).append(' ').append(entry.fingerprint());

@@ -22,7 +22,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * The maze-design rule (README, decision 9) for every maze we ship: the built-in ones and the
+ * The maze-design rule (docs/DESIGN.md, decision 9) for every maze we ship: the built-in ones and the
  * files in server/mazes/.
  *
  * <p>The hero cannot walk past an enemy: stepping onto it costs a life. So if a corridor is the

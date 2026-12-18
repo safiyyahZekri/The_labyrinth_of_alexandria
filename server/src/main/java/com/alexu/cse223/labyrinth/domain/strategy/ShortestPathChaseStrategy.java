@@ -29,7 +29,7 @@ import java.util.Queue;
  * <p>If no such path exists (for example the hero teleported into a part of the maze that only
  * a loophole leads to), the enemy cannot hunt, so it wanders instead: it steps to a uniformly
  * chosen neighbour it may enter, like the random walk of the easier levels. The specification
- * leaves this case open; this is the team's decision and is stated in the README.
+ * leaves this case open; this is the team's decision and is stated in docs/DESIGN.md (decision 2).
  */
 public class ShortestPathChaseStrategy implements EnemyMovementStrategy {
 

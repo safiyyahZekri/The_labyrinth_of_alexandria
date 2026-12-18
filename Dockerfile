@@ -1,5 +1,5 @@
 # The whole game in one image: the Angular client is packed into the Spring Boot jar, which runs
-# next to mazes/ and hard-seeds.txt (see README, "Deploying online").
+# next to mazes/ and hard-seeds.txt (see README, "Deploying").
 
 # 1. Build the client.
 FROM node:24-bookworm-slim AS client
@@ -24,8 +24,8 @@ WORKDIR /app
 COPY --from=server /app/server/target/labyrinth.jar labyrinth.jar
 COPY server/mazes mazes
 COPY server/hard-seeds.txt hard-seeds.txt
-# Free hosting plans give 256 MB (Back4App) to 512 MB (Render) of memory: these settings fit in
-# 256 MB (tested with docker run -m 256m --cpus 0.25). A host can override JAVA_OPTS.
+# Java is kept small enough for 256 MB of memory (tested with docker run -m 256m --cpus 0.25), so
+# the image also runs on small free plans. A host can override JAVA_OPTS.
 ENV JAVA_OPTS="-Xmx150m -Xss512k -XX:+UseSerialGC -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=32m -XX:TieredStopAtLevel=1"
 # The host says which port to listen on through PORT (see application.properties).
 EXPOSE 8080

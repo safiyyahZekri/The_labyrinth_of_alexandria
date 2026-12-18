@@ -12,7 +12,7 @@ import java.util.Set;
  * Checks the one maze rule that needs a graph search: every EXIT must be reachable
  * from the ENTRANCE. Uses breadth-first search (BFS) over the cells.
  *
- * <p>What "reachable" means here (a decision to state in the README):
+ * <p>What "reachable" means here (stated in docs/DESIGN.md):
  * <ul>
  *   <li>The hero walks one orthogonal step at a time and never through a WALL.</li>
  *   <li>A WELL is <em>not</em> passable. Stepping into one costs a life and sends the
