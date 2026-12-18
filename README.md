@@ -16,6 +16,7 @@ uses an Angular client in the browser.
 | `server/hard-seeds.txt` | HARD seeds prepared before deployment (decision 12) |
 | `client/` | Angular 22 client |
 | `scripts/` | The helpers behind `npm run build`, `npm start` and `npm test` |
+| `Dockerfile`, `render.yaml` | Deploying the game online (see "Deploying online") |
 | `docs/uml/` | Use-case, class and sequence diagrams: draw.io sources with PNG and PDF exports |
 | `docs/javadoc/` | The server's generated Javadoc (open `index.html`) |
 | `docs/coverage/` | The JaCoCo coverage report of the server tests (open `index.html`) |
@@ -45,6 +46,21 @@ cd client && npm install && npm start          # terminal 2: game on http://loca
 
 In development the Angular dev server forwards every `/api/...` request to port 8080
 (`client/proxy.conf.json`), so no CORS setup is needed.
+
+## Deploying online
+
+The `Dockerfile` builds the whole game (client inside the server jar) into one image that runs next
+to `mazes/` and `hard-seeds.txt`. The server listens on the port in the `PORT` environment variable
+(8080 if it is not set). It must run as **one** always-on instance, because games are kept in
+memory; that rules out serverless hosts such as Vercel.
+
+**Render (free):** sign in at render.com with GitHub, choose **New > Blueprint** and pick this
+repository; `render.yaml` sets up a free web service from the `Dockerfile`. Every push to `main`
+redeploys. The free plan sleeps after about 15 minutes without visitors: the next visit then takes
+up to a minute to wake it, and games in progress are lost. Open the link a minute before a demo.
+
+To try the image locally: `docker build -t labyrinth .` then
+`docker run -p 8080:8080 -m 512m labyrinth`, and open http://localhost:8080.
 
 ## Tests, coverage and Javadoc
 
