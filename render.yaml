@@ -1,0 +1,10 @@
+# Render blueprint: one free web service that builds the Dockerfile and serves the whole game.
+# In Render: New > Blueprint, pick this repository.
+services:
+  - type: web
+    name: labyrinth-of-alexandria
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/mazes
+    autoDeploy: true
